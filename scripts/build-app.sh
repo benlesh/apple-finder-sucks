@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
 # SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
-# Builds "build/Apple Finder Sucks.app". Add --open to start it. The icon comes from scripts/icon.sh.
+# Builds "build/Apple Finder Sucks.app". Add --open to start it. The icon is assets/AppIcon.icns.
 set -euo pipefail
 cd "${0:A:h}/.."
 swift build -c release --product FilesApp

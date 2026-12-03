@@ -16,7 +16,7 @@ Saved December 3, 2026. **Start here when picking the project back up.** Technic
 | Run the tests | `swift test` |
 | Drive the app with made-up clicks and keys | `scripts/selftest.sh` |
 | Take pictures of 18 known states | `.build/debug/FilesApp --snapshots <folder>` |
-| Rebuild the app icon from `assets/logo.svg` (needs Google Chrome) | `scripts/icon.sh` |
+| Rebuild the app icon from `assets/AppIcon.iconset` | `scripts/icon.sh` |
 | Redraw the state graphs | `scripts/graphs.sh` |
 | Print every state change while it runs | `FILES_TRACE=1 .build/debug/FilesApp` |
 
@@ -53,7 +53,7 @@ Decided later:
 - **UI first.** Build nearly all of the UI against a fake file source, then connect real files and search behind the same interface
 - **No AI chat in the app.** Ben dropped the assistant panel on December 3, 2026. Instead, buttons open the Claude or Codex command line tool in the current folder, and each shows only if that tool is installed. They start in Terminal. On sample files they only say what they would do, because those folders don't exist
 - **The name is "Apple Finder Sucks".** Ben decided this on December 3, 2026. The mockups still say [APP NAME]. The code targets keep their short `Files` names
-- **Logo: Finder sucks, literally.** A glum two-tone face sucking a pacifier whose button is the spinning beach ball. Drawn for this app, not traced from Apple's icon. Edit `assets/logo.svg`, then run `scripts/icon.sh`. Ben has not approved it yet
+- **Logo: made by Ben.** A two-tone face with X eyes and a round, sucking mouth. `assets/logo.png` is the 1024-pixel version, `assets/AppIcon.iconset` has every size
 - **License: CPAL 1.0, for Ben Lesh <ben@benlesh.com>.** Ben wants the code open source, but nobody making money from it without his name prominent in the About page. Exhibit B of `LICENSE` sets the credit; the About window (`AboutView.swift`) shows it, with the text in `AppInfo.swift`. Keep them the same. New source files need the two-line notice the others have
 - **Our own solution.** Ben does not want to use ForkLift, including as a test.
 
