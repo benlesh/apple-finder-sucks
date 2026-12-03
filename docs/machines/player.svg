@@ -1,0 +1,64 @@
+<svg width="327pt" height="340pt"
+ viewBox="0.00 0.00 327.00 340.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>Player</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 318.2)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="53.43" cy="-264.8" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- paused -->
+<g id="node2" class="node">
+
+<path d="M79.21,-192C79.21,-192 27.66,-192 27.66,-192 21.66,-192 15.66,-186 15.66,-180 15.66,-180 15.66,-168 15.66,-168 15.66,-162 21.66,-156 27.66,-156 27.66,-156 79.21,-156 79.21,-156 85.21,-156 91.21,-162 91.21,-168 91.21,-168 91.21,-180 91.21,-180 91.21,-186 85.21,-192 79.21,-192" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="27.18" y="-170.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">paused</text>
+</g>
+<!-- start&#45;&gt;paused -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M53.43,-258.77C53.43,-247.89 53.43,-221.51 53.43,-201.23" class="s-c6"/>
+<polygon points="56.06,-201.44 53.43,-193.94 50.81,-201.44 56.06,-201.44" class="f-c6 s-c6"/>
+</g>
+<!-- playing -->
+<g id="node3" class="node">
+
+<path d="M79.21,-41.4C79.21,-41.4 27.66,-41.4 27.66,-41.4 21.66,-41.4 15.66,-35.4 15.66,-29.4 15.66,-29.4 15.66,-17.4 15.66,-17.4 15.66,-11.4 21.66,-5.4 27.66,-5.4 27.66,-5.4 79.21,-5.4 79.21,-5.4 85.21,-5.4 91.21,-11.4 91.21,-17.4 91.21,-17.4 91.21,-29.4 91.21,-29.4 91.21,-35.4 85.21,-41.4 79.21,-41.4" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="27.18" y="-19.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">playing</text>
+</g>
+<!-- paused&#45;&gt;playing -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M25.33,-155.63C18.93,-150.2 12.98,-143.6 9.44,-136 -3.54,-108.12 -2.59,-95.1 9.44,-66.8 12.42,-59.78 17.2,-53.36 22.52,-47.76" class="s-c6"/>
+<polygon points="24.28,-49.71 27.87,-42.62 20.64,-45.93 24.28,-49.71" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="18.44" y="-98.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle</text>
+</g>
+<!-- playing&#45;&gt;paused -->
+<g id="edge3" class="edge">
+
+<path fill="none" d="M56.44,-41.67C57.63,-49.34 58.85,-58.49 59.43,-66.8 61.59,-97.48 61.9,-105.34 59.43,-136 59.15,-139.55 58.71,-143.27 58.2,-146.92" class="s-c6"/>
+<polygon points="55.62,-146.44 57.05,-154.26 60.8,-147.25 55.62,-146.44" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="70.17" y="-125.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle</text>
+<text xml:space="preserve" text-anchor="start" x="70.17" y="-102.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">tick (after 100 ms)</text>
+<text xml:space="preserve" text-anchor="start" x="70.17" y="-85.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if at the end</text>
+<text xml:space="preserve" text-anchor="start" x="70.17" y="-70" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ go back to the start</text>
+</g>
+<!-- playing&#45;&gt;playing -->
+<g id="edge4" class="edge">
+
+<path fill="none" d="M91.47,-37.8C108.49,-39.17 123.21,-34.37 123.21,-23.4 123.21,-14.4 113.3,-9.56 100.35,-8.86" class="s-c6"/>
+<polygon points="100.44,-6.24 92.99,-8.98 100.53,-11.48 100.44,-6.24" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="132.21" y="-36" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">tick (after 100 ms)</text>
+<text xml:space="preserve" text-anchor="start" x="132.21" y="-18.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="132.21" y="-3.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ move on a tenth of a second</text>
+</g>
+<!-- group0 -->
+<g id="node4" class="node">
+
+<path fill="none" stroke-dasharray="5,2" d="M166.05,-296.6C166.05,-296.6 102.82,-296.6 102.82,-296.6 96.82,-296.6 90.82,-290.6 90.82,-284.6 90.82,-284.6 90.82,-245 90.82,-245 90.82,-239 96.82,-233 102.82,-233 102.82,-233 166.05,-233 166.05,-233 172.05,-233 178.05,-239 178.05,-245 178.05,-245 178.05,-284.6 178.05,-284.6 178.05,-290.6 172.05,-296.6 166.05,-296.6" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="102.34" y="-278.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state</text>
+<text xml:space="preserve" text-anchor="start" x="102.34" y="-258" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">seek</text>
+<text xml:space="preserve" text-anchor="start" x="102.34" y="-242.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ jump there</text>
+</g>
+</g>
+</svg>

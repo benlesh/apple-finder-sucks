@@ -1,0 +1,12 @@
+digraph "notice" {
+  graph [rankdir=TB, nodesep=0.45, ranksep=0.55, pad=0.3, bgcolor="transparent"];
+  node [fontname="Helvetica", shape=box, style="rounded,filled", fillcolor="#ffffff", color="#9a9a9a", margin="0.16,0.1"];
+  edge [fontname="Helvetica", color="#777777", arrowsize=0.75];
+  start [shape=circle, width=0.16, label="", style=filled, fillcolor="#111111", color="#111111"];
+  start -> "hidden";
+  "hidden" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="15" COLOR="#111111"><B>hidden</B></FONT></TD></TR></TABLE>>];
+  "showing" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="15" COLOR="#111111"><B>showing</B></FONT></TD></TR></TABLE>>];
+  "showing" -> "hidden" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>time up (after 4000 ms)</B></FONT></TD></TR></TABLE>>];
+  group0 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="13" COLOR="#666666"><B>any state</B></FONT></TD></TR></TABLE>>, style="rounded,dashed", color="#9a9a9a"];
+  "group0" -> "showing" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>say</B></FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#111111">→ set the text</FONT></TD></TR></TABLE>>, style=dashed];
+}

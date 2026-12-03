@@ -1,0 +1,171 @@
+// Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
+// SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
+import AppKit
+import FilesCore
+import FilesLogic
+import Observation
+import StateMachine
+
+/// One tab. The decisions are made by its machines; this carries out what they ask for.
+@MainActor @Observable final class BrowserTab: Identifiable {
+    let id = UUID()
+    let app = AppState.shared
+    let folder: FolderMachine.Runner
+    let page: PageMachine.Runner
+    let naming = NameMachine.Runner(NameMachine.machine, context: .init())
+    /// There exactly while `page` is in its search state.
+    private(set) var search: SearchModel?
+    /// The window the tab is in now. It changes when the tab is dragged to another one.
+    @ObservationIgnored weak var owner: WindowModel?
+    var viewMode: ViewMode { didSet { app.settings.viewMode = viewMode; if viewMode.isGrid { app.lastGrid = viewMode } } }
+    @ObservationIgnored private var watchTask: Task<Void, Never>?
+
+    init(path: String, select: String? = nil, search query: SearchQuery? = nil) {
+        let s = AppState.shared.settings
+        folder = .init(FolderMachine.machine, context: .init(path: path, select: select, sort: Self.sort(for: path), showHidden: s.showHidden))
+        page = .init(PageMachine.machine, state: query == nil ? .folder : .search, context: .init())
+        search = query.map(SearchModel.init)
+        viewMode = s.viewMode
+        folder.start { [weak self] e, send in self?.perform(e, send) }
+        page.start { [weak self] e, _ in self?.perform(e); return nil }
+        naming.start { [weak self] e, send in self?.perform(e, send) }
+        let stream = app.source.changes()
+        watchTask = Task { [weak self] in
+            for await folders in stream {
+                guard let self else { return }
+                if folders.contains(self.path) { self.folder.send(.changedOnDisk) }
+            }
+        }
+    }
+    deinit { watchTask?.cancel() }
+
+    // MARK: What the views show
+    var path: String { folder.context.path }
+    var items: [FileItem] { folder.context.items }
+    var sections: [FileSection] { folder.context.sections }
+    var version: Int { folder.context.version }
+    var freeSpace: Int64? { folder.context.freeSpace }
+    var error: String? { folder.context.error }
+    var reveal: String? { folder.context.reveal }
+    var loading: Bool { folder.state == .listing || folder.state == .arranging }
+    var title: String {
+        if let search { return search.query.text.isEmpty ? "Search" : "Search: \(search.query.text)" }
+        return app.displayName(path)
+    }
+    var visibleItems: [FileItem] { sections.flatMap(\.items) }
+    var selectedItems: [FileItem] {
+        let chosen = selection
+        return chosen.isEmpty ? [] : (search.map { $0.hits.map(\.item) } ?? visibleItems).filter { chosen.contains($0.path) }
+    }
+    /// The files selected in whichever page is showing.
+    var selection: Set<String> {
+        get { search?.selection ?? folder.context.selection }
+        set { if let search { search.selection = newValue } else { folder.send(.select(newValue)) } }
+    }
+    var sort: SortSpec {
+        get { folder.context.sort }
+        set { if newValue != sort { folder.send(.sort(newValue)) } }
+    }
+    var sortScope: FolderMachine.SortScope {
+        get { folder.context.sortScope }
+        set { folder.send(.sortScope(newValue)) }
+    }
+    var canGoBack: Bool { search != nil || !folder.context.back.isEmpty }
+    var canGoForward: Bool { search == nil && !folder.context.forward.isEmpty }
+    var canGoUp: Bool { path != "/" && search == nil }
+
+    // MARK: Going places
+    func go(_ new: String, select: String? = nil) { page.send(.openFolder); travel(.go(new, select: select)) }
+    /// Leaves a search, or goes to the folder before this one.
+    func goBack() { if page.state == .search { page.send(.leave(otherTabs: (owner?.tabs.count ?? 1) > 1)) } else { travel(.back) } }
+    func goForward() { if canGoForward { travel(.forward) } }
+    func goUp() { if canGoUp { travel(.up) } }
+    private func travel(_ e: FolderMachine.Event) {
+        let was = path
+        folder.send(e)
+        if path != was { naming.send(.left) }
+    }
+
+    /// Opens whatever the path bar resolved to: a folder, or a file's folder with the file selected.
+    /// Returns a message when there is nothing there.
+    func open(typed: String) async -> String? {
+        guard let p = PathInput.resolve(typed, home: app.source.home, current: path) else { return "That isn\u{2019}t a path." }
+        guard let item = await app.source.item(p) else { return "\(PathInput.abbreviate(p, home: app.source.home)) doesn\u{2019}t exist." }
+        if item.isDirectory { go(p) } else { go(item.parent, select: p) }
+        return nil
+    }
+
+    // MARK: What the machines ask for
+    private static func sort(for path: String) -> SortSpec { AppState.shared.settings.folderSorts[path] ?? AppState.shared.settings.defaultSort }
+
+    private func perform(_ e: FolderMachine.Effect, _ send: @escaping FolderMachine.Runner.Send) -> (() -> Void)? {
+        switch e {
+        case .list(let path):
+            return job { [source = app.source] in
+                do {
+                    let list = try await source.list(path), free = await source.freeSpace(path)
+                    send(.listed(list, free: free, sort: Self.sort(for: path)))
+                } catch { send(.failed(error.localizedDescription)) }
+            }
+        case .arrange(let items, let spec, let showHidden):
+            // Off the main thread, so a huge folder never freezes the window.
+            return job {
+                send(.arranged(await Task.detached(priority: .userInitiated) { Sorter.arrange(showHidden ? items : items.filter { !$0.isHidden }, spec: spec) }.value))
+            }
+        case .visited(let p): app.visited(p)
+        case .rememberSort(let s, let p, .folder): app.settings.folderSorts[p] = s
+        case .rememberSort(let s, _, .everywhere): app.settings.defaultSort = s; app.settings.folderSorts = [:]
+        }
+        return nil
+    }
+
+    private func perform(_ e: PageMachine.Effect) {
+        switch e {
+        case .openSearchTab(let q): owner?.openSearchTab(q ?? SearchQuery(scope: path))
+        case .changeQuery(let q): search?.query = q
+        case .focusSearchField: owner?.searchFocus += 1
+        case .endSearch: search = nil
+        case .closeTab: owner?.closeSearchTab(id)
+        case .focusFiles: owner?.focusFiles()
+        }
+    }
+
+    private func perform(_ e: NameMachine.Effect, _ send: @escaping NameMachine.Runner.Send) -> (() -> Void)? {
+        guard let owner else { return nil }
+        let files = FileActions(model: owner)
+        switch e {
+        case .create(let folder):
+            return job { do { send(.created(try await files.makeFolder(in: folder))) } catch { send(.failed(error.localizedDescription)) } }
+        case .select(let p): folder.send(.reload(select: p))
+        case .save(let p, let name):
+            return job { do { try await files.applyName(name, to: p, in: self); send(.saved) } catch { send(.failed(error.localizedDescription)) } }
+        case .showError(let m): files.showError(m) {}
+        }
+        return nil
+    }
+}
+
+/// A search's machine, with the bits SwiftUI binds to.
+@MainActor @Observable final class SearchModel {
+    let machine: SearchMachine.Runner
+    init(query: SearchQuery) {
+        machine = .init(SearchMachine.machine, state: SearchMachine.start(query), context: .init(query: query))
+        machine.start { e, send in
+            guard case .search(let q) = e else { return nil }
+            return job {
+                let start = Date(); var found: [SearchHit] = []
+                do {
+                    for try await batch in AppState.shared.source.search(q) { found += batch }
+                    send(.results(found, seconds: Date().timeIntervalSince(start)))
+                } catch { send(.failed(q.regex ? "That regular expression isn\u{2019}t valid." : error.localizedDescription)) }
+            }
+        }
+    }
+    var query: SearchQuery { get { machine.context.query } set { machine.send(.ask(newValue)) } }
+    var selection: Set<String> { get { machine.context.selection } set { machine.send(.select(newValue)) } }
+    var hits: [SearchHit] { machine.context.hits }
+    var seconds: Double? { machine.context.seconds }
+    var error: String? { machine.context.error }
+    var running: Bool { machine.state == .waiting || machine.state == .searching }
+    func run() { machine.send(.again) }
+}

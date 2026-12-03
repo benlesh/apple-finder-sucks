@@ -1,0 +1,51 @@
+<svg width="251pt" height="279pt"
+ viewBox="0.00 0.00 251.00 279.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>Notice</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 257.6)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="9.1" cy="-110.4" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- hidden -->
+<g id="node2" class="node">
+
+<path d="M60.2,-36C60.2,-36 12,-36 12,-36 6,-36 0,-30 0,-24 0,-24 0,-12 0,-12 0,-6 6,0 12,0 12,0 60.2,0 60.2,0 66.2,0 72.2,-6 72.2,-12 72.2,-12 72.2,-24 72.2,-24 72.2,-30 66.2,-36 60.2,-36" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-14.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">hidden</text>
+</g>
+<!-- start&#45;&gt;hidden -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M10.55,-104.54C13.87,-93.44 22.2,-65.56 28.45,-44.62" class="s-c6"/>
+<polygon points="30.92,-45.53 30.55,-37.59 25.89,-44.03 30.92,-45.53" class="f-c6 s-c6"/>
+</g>
+<!-- showing -->
+<g id="node3" class="node">
+
+<path d="M119.03,-128.4C119.03,-128.4 59.17,-128.4 59.17,-128.4 53.17,-128.4 47.17,-122.4 47.17,-116.4 47.17,-116.4 47.17,-104.4 47.17,-104.4 47.17,-98.4 53.17,-92.4 59.17,-92.4 59.17,-92.4 119.03,-92.4 119.03,-92.4 125.03,-92.4 131.03,-98.4 131.03,-104.4 131.03,-104.4 131.03,-116.4 131.03,-116.4 131.03,-122.4 125.03,-128.4 119.03,-128.4" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="58.69" y="-106.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">showing</text>
+</g>
+<!-- showing&#45;&gt;hidden -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M78.88,-91.97C70.89,-78.34 59.67,-59.2 50.73,-43.95" class="s-c6"/>
+<polygon points="53.11,-42.82 47.05,-37.68 48.58,-45.48 53.11,-42.82" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="76.35" y="-61.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">time up (after 4000 ms)</text>
+</g>
+<!-- group0 -->
+<g id="node4" class="node">
+
+<path fill="none" stroke-dasharray="5,2" d="M116.8,-236C116.8,-236 61.4,-236 61.4,-236 55.4,-236 49.4,-230 49.4,-224 49.4,-224 49.4,-212 49.4,-212 49.4,-206 55.4,-200 61.4,-200 61.4,-200 116.8,-200 116.8,-200 122.8,-200 128.8,-206 128.8,-212 128.8,-212 128.8,-224 128.8,-224 128.8,-230 122.8,-236 116.8,-236" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="60.92" y="-215.1" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state</text>
+</g>
+<!-- group0&#45;&gt;showing -->
+<g id="edge3" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M89.1,-199.56C89.1,-182.75 89.1,-157.08 89.1,-137.77" class="s-c6"/>
+<polygon points="91.73,-137.88 89.1,-130.38 86.48,-137.88 91.73,-137.88" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="98.1" y="-169.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">say</text>
+<text xml:space="preserve" text-anchor="start" x="98.1" y="-151.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ set the text</text>
+</g>
+</g>
+</svg>

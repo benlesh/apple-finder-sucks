@@ -1,0 +1,15 @@
+digraph "panel" {
+  graph [rankdir=TB, nodesep=0.45, ranksep=0.55, pad=0.3, bgcolor="transparent"];
+  node [fontname="Helvetica", shape=box, style="rounded,filled", fillcolor="#ffffff", color="#9a9a9a", margin="0.16,0.1"];
+  edge [fontname="Helvetica", color="#777777", arrowsize=0.75];
+  start [shape=circle, width=0.16, label="", style=filled, fillcolor="#111111", color="#111111"];
+  start -> "automatic";
+  "automatic" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="15" COLOR="#111111"><B>automatic</B></FONT></TD></TR></TABLE>>];
+  "previewOpen" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="15" COLOR="#111111"><B>preview open</B></FONT></TD></TR></TABLE>>];
+  "previewClosed" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="15" COLOR="#111111"><B>preview closed</B></FONT></TD></TR></TABLE>>];
+  "automatic" -> "previewOpen" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>toggle preview</B></FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#666666">otherwise</FONT></TD></TR></TABLE>>];
+  "automatic" -> "previewClosed" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>toggle preview</B></FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#666666">if the selection previews by</FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#666666">itself</FONT></TD></TR></TABLE>>];
+  "previewOpen" -> "previewClosed" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>toggle preview</B></FONT></TD></TR></TABLE>>];
+  "previewClosed" -> "automatic" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>toggle preview</B></FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#666666">if the selection previews by</FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#666666">itself</FONT></TD></TR></TABLE>>];
+  "previewClosed" -> "previewOpen" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>toggle preview</B></FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#666666">otherwise</FONT></TD></TR></TABLE>>];
+}

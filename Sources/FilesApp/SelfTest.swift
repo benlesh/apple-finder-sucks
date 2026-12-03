@@ -1,0 +1,226 @@
+// Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
+// SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
+import AppKit
+import FilesCore
+
+/// `--selftest` sends mouse and key events to a window, checks what happened, prints the results, and quits.
+/// It needs no permissions and does not take the keyboard from whoever is using the Mac.
+@MainActor enum SelfTest {
+    static var isOn: Bool { CommandLine.arguments.contains("--selftest") }
+    private static var w: NSWindow!
+    private static var m: WindowModel!
+    private static var failures = 0
+    private static var number = 100
+
+    static func run() { Task { await all(); print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED"); exit(failures == 0 ? 0 : 1) } }
+
+    private static func wait(_ ms: Int = 350) async { try? await Task.sleep(for: .milliseconds(ms)) }
+    private static func check(_ what: String, _ ok: Bool, _ extra: @autoclosure () -> String = "") {
+        print(ok ? "ok    \(what)" : "FAIL  \(what)  \(extra())"); if !ok {
+            failures += 1
+            if let d = ProcessInfo.processInfo.environment["SELFTEST_PICTURES"] { Snapshots.save(w, "fail-\(failures) \(what.prefix(40))", URL(fileURLWithPath: d)) }
+        }
+    }
+
+    // Points are measured from the window's top left, as in a screenshot.
+    private static func at(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: x, y: w.frame.height - y) }
+    /// Made from a system-level event that names the window, so gestures and headers see the same fields a real mouse fills in.
+    private static func mouse(_ t: NSEvent.EventType, _ p: NSPoint, _ clicks: Int, _ mods: NSEvent.ModifierFlags) -> NSEvent {
+        let s = w.convertPoint(toScreen: p), top = NSScreen.screens[0].frame.maxY
+        let kind: CGEventType = t == .leftMouseDown ? .leftMouseDown : t == .leftMouseUp ? .leftMouseUp : .leftMouseDragged
+        let c = CGEvent(mouseEventSource: CGEventSource(stateID: .privateState), mouseType: kind, mouseCursorPosition: CGPoint(x: s.x, y: top - s.y), mouseButton: .left)!
+        c.flags = CGEventFlags(rawValue: UInt64(mods.rawValue))
+        c.timestamp = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        c.setIntegerValueField(.mouseEventClickState, value: Int64(clicks))
+        c.setIntegerValueField(.mouseEventNumber, value: Int64(number))
+        c.setDoubleValueField(.mouseEventPressure, value: t == .leftMouseUp ? 0 : 1)
+        for f in [51, 91, 92] as [UInt32] { c.setIntegerValueField(CGEventField(rawValue: f)!, value: Int64(w.windowNumber)) }
+        // Where in the window, from its top left. Only tests use this call; the app itself does not.
+        typealias SetPoint = @convention(c) (CGEvent, CGPoint) -> Void
+        if let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGEventSetWindowLocation") { unsafeBitCast(f, to: SetPoint.self)(c, CGPoint(x: p.x, y: w.frame.height - p.y)) }
+        return NSEvent(cgEvent: c)!
+    }
+    private static func click(_ x: CGFloat, _ y: CGFloat, _ count: Int = 1, _ mods: NSEvent.ModifierFlags = []) async {
+        for n in 1...count {
+            // The release waits in the queue, because lists run their own loop until they see it.
+            number += 1
+            let down = mouse(.leftMouseDown, at(x, y), n, mods)
+            later(0.06) { mouse(.leftMouseUp, at(x, y), n, mods) }
+            NSApp.postEvent(down, atStart: false)
+            await wait(140)
+        }
+        await wait()
+    }
+    /// Timers fire even while a list is running its own loop waiting for the mouse.
+    private static func later(_ s: Double, _ e: @escaping @MainActor () -> NSEvent) {
+        let t = Timer(timeInterval: s, repeats: false) { _ in MainActor.assumeIsolated { NSApp.postEvent(e(), atStart: false) } }
+        RunLoop.main.add(t, forMode: .common)
+    }
+    private static func drag(_ points: [(CGFloat, CGFloat)]) async {
+        number += 1
+        let down = mouse(.leftMouseDown, at(points[0].0, points[0].1), 1, [])
+        for (n, p) in points.enumerated().dropFirst() { later(0.05 * Double(n)) { mouse(.leftMouseDragged, at(p.0, p.1), 1, []) } }
+        later(0.05 * Double(points.count)) { mouse(.leftMouseUp, at(points.last!.0, points.last!.1), 1, []) }
+        NSApp.postEvent(down, atStart: false)
+        await wait(600)
+    }
+    /// Shortcuts are built from the key's position on the keyboard, so macOS fills in the characters as for a real key.
+    private static func key(_ name: String, _ code: UInt16, _ mods: NSEvent.ModifierFlags = [], throughApp: Bool = false) async {
+        if !mods.contains(.command) {
+            let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, characters: name, charactersIgnoringModifiers: name, isARepeat: false, keyCode: code)!
+            // Key monitors only see events that go through the app.
+            if throughApp { NSApp.sendEvent(e) } else { w.sendEvent(e) }
+            await wait(); return
+        }
+        let c = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true)!
+        c.flags = CGEventFlags(rawValue: UInt64(mods.rawValue))
+        guard let e = NSEvent(cgEvent: c) else { check("key \(name)", false); return }
+        if mods.contains(.command), NSApp.mainMenu?.performKeyEquivalent(with: e) == true {} else { w.sendEvent(e) }
+        await wait()
+    }
+    private static func type(_ s: String) async {
+        if let t = w.firstResponder as? NSTextView { t.insertText(s, replacementRange: t.selectedRange()) } else { check("a text field has the keyboard for \u{201C}\(s)\u{201D}", false, "\(String(describing: w.firstResponder))") }
+        await wait()
+    }
+    private static func find<T: NSView>(_ t: T.Type, in v: NSView? = nil) -> T? {
+        let v = v ?? w.contentView!
+        if let x = v as? T { return x }
+        for s in v.subviews { if let x = find(t, in: s) { return x } }
+        return nil
+    }
+    /// Middle of a file's name in the list or grid.
+    private static func spot(_ name: String) -> (CGFloat, CGFloat) {
+        var r = NSRect.zero
+        if let t = find(FileTable.TableView.self), let i = t.coordinator?.rows.firstIndex(where: { if case .item(let f) = $0 { f.name == name } else { false } }) {
+            t.scrollRowToVisible(i); r = t.convert(t.frameOfCell(atColumn: 0, row: i), to: nil); r.size.width = 120
+        } else if let g = find(FileGrid.GridView.self), let p = g.coordinator?.sections.enumerated().lazy.compactMap({ s, x in x.items.firstIndex { $0.name == name }.map { IndexPath(item: $0, section: s) } }).first {
+            g.scrollToItems(at: [p], scrollPosition: .nearestHorizontalEdge); r = g.convert(g.layoutAttributesForItem(at: p)!.frame, to: nil)
+        } else { check("\(name) is on screen", false); return (0, 0) }
+        return (r.midX, w.frame.height - r.midY)
+    }
+    private static var names: [String] { m.tab.selectedItems.map(\.name).sorted() }
+    private static func exists(_ p: String) async -> Bool { await AppState.shared.source.item(p) != nil }
+
+    private static func all() async {
+        let app = AppState.shared, h = app.source.home, dl = h + "/Downloads"
+        let c = BrowserWindowController.open(tabs: [BrowserTab(path: dl)], frame: NSRect(x: 60, y: 60, width: 1280, height: 800))
+        w = c.window!; m = c.model; SelfTestApplication.window = w
+        await wait(1200)
+
+        if ProcessInfo.processInfo.environment["SELFTEST_HITS"] != nil {
+            for q in [(600.0, 68.0), (85, 434), (75, 226), (1120, 106), (300, 106), (500, 248), (27, 68)] {
+                var v = w.contentView!.superview!.hitTest(at(q.0, q.1)), chain = ""
+                for _ in 0..<4 { if let x = v { chain += "\(Swift.type(of: x)) \(x.gestureRecognizers.count)g < "; v = x.superview } }
+                print("HIT", q, chain)
+            }
+        }
+        if ProcessInfo.processInfo.environment["SELFTEST_HITS"] != nil { let e = mouse(.leftMouseDown, at(600, 68), 1, []); print("HIT", e.windowNumber, w.windowNumber, e.locationInWindow, at(600, 68), e.clickCount) }
+        print("-- list")
+        var p = spot("ridge-sunset.heic"); await click(p.0, p.1)
+        check("click selects", names == ["ridge-sunset.heic"], "\(names)")
+        check("preview opens by itself for an image", m.previewOpen)
+        p = spot("harbor.jpg"); await click(p.0, p.1, 1, .command)
+        check("Command-click adds", names == ["harbor.jpg", "ridge-sunset.heic"], "\(names)")
+        p = spot("aurora.jpg"); await click(p.0, p.1); p = spot("deploy.sh"); await click(p.0, p.1, 1, .shift)
+        check("Shift-click selects a range", names == ["aurora.jpg", "budget-2027.xlsx", "deploy.sh"], "\(names)")
+        await key("\u{F701}", 125); check("down arrow moves the selection", names.count == 1, "\(names)")
+        await key("r", 15); await wait(1000); check("typing jumps to a name", names.first?.hasPrefix("r") == true, "\(names)")
+        p = spot("fonts"); await click(p.0, p.1, 2)
+        check("double-click opens a folder", m.tab.path == dl + "/fonts", m.tab.path)
+        await click(27, 68); check("back button", m.tab.path == dl, m.tab.path); check("the folder you left is selected", names == ["fonts"], "\(names)")
+        await key("\r", 36); check("Return opens", m.tab.path == dl + "/fonts", m.tab.path)
+        await key("[", 33, .command); check("Command-[ goes back", m.tab.path == dl, m.tab.path)
+        await click(1120, 106); check("header click sorts by size", m.tab.sort.levels.first?.field == .size, "\(m.tab.sort.levels)")
+        await click(300, 106); check("header click sorts by name", m.tab.sort.levels.first?.field == .name)
+
+        print("-- path bar")
+        await click(600, 68); check("click edits the path", m.editingPath)
+        await type("~/Doc"); check("suggestion list does not change the folder", m.tab.path == dl)
+        await key("\t", 48); await wait()
+        check("Tab completes", (w.firstResponder as? NSTextView)?.string == "~/Documents/", (w.firstResponder as? NSTextView)?.string ?? "-")
+        await key("\r", 36); check("Return goes there", m.tab.path == h + "/Documents" && !m.editingPath, m.tab.path)
+        await key("l", 37, .command); await type("\(dl)/harbor.jpg"); await key("\r", 36); await wait()
+        check("pasting a file path selects the file", m.tab.path == dl && names == ["harbor.jpg"], "\(m.tab.path) \(names)")
+        await key("l", 37, .command); await type("/nowhere"); await key("\r", 36); check("a wrong path stays open with an error", m.editingPath && m.tab.path == dl)
+        await key("\u{1b}", 53); check("Escape cancels", !m.editingPath)
+        await click(600, 68); await type("~/Pic"); await click(250, 130); check("clicking a suggestion goes there", m.tab.path == h + "/Pictures", m.tab.path)
+        await click(152, 68); check("clicking a crumb goes there", m.tab.path == h, m.tab.path)
+
+        print("-- sidebar")
+        await click(75, 226); check("favorite opens", m.tab.path == dl, m.tab.path)
+        await click(85, 434); check("drive opens", m.tab.path == "/Volumes/SanDisk 64GB", m.tab.path)
+        await click(190, 434); await wait(); check("eject removes the drive and leaves it", !app.locations.contains { $0.name == "SanDisk 64GB" } && m.tab.path == h, m.tab.path)
+        m.tab.go(h + "/Projects"); await wait(); await click(187, 113); check("plus keeps one copy of a favorite", app.settings.favorites.filter { $0 == h + "/Projects" }.count == 1)
+
+        print("-- files")
+        m.tab.go(dl); await wait()
+        await key("n", 45, [.command, .shift]); await wait(500)
+        check("new folder starts a rename", m.tab.naming.state == .editing && w.firstResponder is NSTextView)
+        await type("My stuff"); await key("\r", 36); await wait(500)
+        check("folder gets its name", await exists(dl + "/My stuff")); check("renamed item stays selected", names == ["My stuff"], "\(names)")
+        await key("z", 6, .command); await wait(); check("Undo takes back the name", await !exists(dl + "/My stuff"))
+        p = spot("harbor.jpg"); await click(p.0, p.1); await key("\u{F705}", 120); await type("port"); await key("\r", 36); await wait(500)
+        check("F2 renames and keeps the extension", await exists(dl + "/port.jpg"))
+        await key("d", 2, .command); await wait(); check("duplicate", names.count == 1 && names[0].hasPrefix("port") && names[0] != "port.jpg", "\(names)")
+        await key("\u{7f}", 51); check("Delete asks first", w.attachedSheet != nil)
+        if let s = w.attachedSheet { w.endSheet(s, returnCode: .alertFirstButtonReturn) }; await wait(500)
+        check("then moves to the Trash", m.tab.visibleItems.filter { $0.name.hasPrefix("port") }.count == 1)
+        await key("z", 6, .command); await wait(); check("Undo brings it back", m.tab.visibleItems.filter { $0.name.hasPrefix("port") }.count == 2)
+        p = spot("deploy.sh"); await click(p.0, p.1); await key("\u{8}", 51, .command); check("Command-Delete asks too", w.attachedSheet != nil)
+        if let s = w.attachedSheet { w.endSheet(s, returnCode: .alertSecondButtonReturn) }; await wait(); check("Cancel keeps it", await exists(dl + "/deploy.sh"))
+        await key(" ", 49); check("Space opens Quick Look", QuickLook.isOpen); await key(" ", 49); check("Space closes it", !QuickLook.isOpen)
+        FileActions(model: m).move([dl + "/deploy.sh"], to: dl + "/fonts", copy: false); await wait()
+        check("move", await exists(dl + "/fonts/deploy.sh")); await key("z", 6, .command); await wait(); check("Undo move", await exists(dl + "/deploy.sh"))
+        await key(".", 47, [.command, .shift]); await wait(); check("hidden files hide", !m.tab.visibleItems.contains(where: \.isHidden))
+        await key(".", 47, [.command, .shift]); await wait(); check("and come back", m.tab.visibleItems.contains(where: \.isHidden))
+
+        print("-- icons")
+        await key("4", 21, .command); await wait(600); check("Command-4 shows large icons", m.tab.viewMode == .large && find(FileGrid.GridView.self) != nil)
+        p = spot("aurora.jpg"); await click(p.0, p.1); check("click selects", names == ["aurora.jpg"], "\(names)")
+        p = spot("deploy.sh"); await click(p.0, p.1, 1, .shift); check("Shift-click selects a range", names == ["aurora.jpg", "budget-2027.xlsx", "deploy.sh"], "\(names)")
+        p = spot("budget-2027.xlsx"); await click(p.0, p.1, 1, .command); check("Command-click removes", names == ["aurora.jpg", "deploy.sh"], "\(names)")
+        p = spot("aurora.jpg"); await click(p.0, p.1); await key("\u{F703}", 124); check("right arrow moves", names == ["budget-2027.xlsx"], "\(names)")
+        p = spot("aurora.jpg"); await click(p.0, p.1); await key("\u{F705}", 120); await type("lights"); await key("\r", 36); await wait(500); check("rename in icon view", await exists(dl + "/lights.jpg"))
+        p = spot("fonts"); await click(p.0, p.1, 2); check("double-click opens", m.tab.path == dl + "/fonts", m.tab.path)
+        await key("1", 18, .command); check("Command-1 shows details", m.tab.viewMode == .details)
+
+        print("-- tabs")
+        let first = m.activeID
+        await key("t", 17, .command); check("Command-T opens a tab", m.tabs.count == 2 && m.activeID != first)
+        m.tab.go(h + "/Music"); await wait()
+        await click(150, 23); check("clicking a tab switches", m.activeID == first)
+        await drag([(150, 23), (200, 23), (300, 23), (420, 23)]); check("dragging reorders", m.tabs.last?.id == first, "\(m.tabs.map(\.title))")
+        await key("w", 13, .command); check("Command-W closes", m.tabs.count == 1)
+        await key("t", 17, [.command, .shift]); check("Shift-Command-T reopens", m.tabs.count == 2)
+        let windows = BrowserWindowController.all.count
+        await drag([(150, 23), (170, 60), (200, 200), (260, 320)]); await wait(500)
+        check("pulling a tab out makes a window", BrowserWindowController.all.count == windows + 1 && m.tabs.count == 1, "\(BrowserWindowController.all.count) windows, \(m.tabs.count) tabs")
+        for x in BrowserWindowController.all where x !== c { x.window?.close() }
+        w.makeKeyAndOrderFront(nil); await wait()
+
+        print("-- search")
+        m.tab.go(h); await wait()
+        await key("f", 3, .command); await wait(500); check("Command-F opens a search tab", m.tab.search != nil && m.tabs.count == 2)
+        await type("invoice"); await wait(700)
+        let hits = m.tab.search?.hits ?? []
+        check("finds names, contents and dot files", hits.contains { $0.place == .name } && hits.contains { $0.item.name == ".billing.json" }, "\(hits.map(\.item.name))")
+        await click(500, 248); check("clicking a result selects it", names.count == 1, "\(names)")
+        await click(985, 68); check("the search button closes the tab", m.tab.search == nil && m.tabs.count == 1)
+
+        print("-- panels")
+        await click(1184, 68); check("Claude button", m.notice?.hasPrefix("Claude would open in ~") == true, m.notice ?? "-")
+        await click(1218, 68); check("Codex button", m.notice?.hasPrefix("Codex would open in ~") == true, m.notice ?? "-")
+        await click(1252, 68); check("preview button opens it", m.previewOpen); await click(1252, 68); check("and closes it", !m.previewOpen)
+        await click(1101, 68); await wait(); check("sort popover opens", m.sortOpen)
+        await key("\u{1b}", 53, throughApp: true); await wait(); check("Escape closes the sort popover", !m.sortOpen); m.sortOpen = false; await wait()
+        await click(1067, 68); check("icon button", m.tab.viewMode.isGrid); await click(1033, 68); check("details button", m.tab.viewMode == .details)
+    }
+}
+
+/// Behaves as the active app without taking focus, so the test can run while someone works in another app.
+final class SelfTestApplication: NSApplication {
+    nonisolated(unsafe) static weak var window: NSWindow?
+    override var isActive: Bool { true }
+    override var keyWindow: NSWindow? { Self.window }
+    override var mainWindow: NSWindow? { Self.window }
+}

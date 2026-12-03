@@ -1,0 +1,48 @@
+<svg width="202pt" height="301pt"
+ viewBox="0.00 0.00 202.00 301.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>Sort options</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 279.32)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="67.46" cy="-251.96" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- closed -->
+<g id="node2" class="node">
+
+<path d="M90.74,-205.2C90.74,-205.2 44.18,-205.2 44.18,-205.2 38.18,-205.2 32.18,-199.2 32.18,-193.2 32.18,-193.2 32.18,-181.2 32.18,-181.2 32.18,-175.2 38.18,-169.2 44.18,-169.2 44.18,-169.2 90.74,-169.2 90.74,-169.2 96.74,-169.2 102.74,-175.2 102.74,-181.2 102.74,-181.2 102.74,-193.2 102.74,-193.2 102.74,-199.2 96.74,-205.2 90.74,-205.2" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="43.7" y="-183.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">closed</text>
+</g>
+<!-- start&#45;&gt;closed -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M67.46,-246.04C67.46,-239.17 67.46,-226.24 67.46,-214.33" class="s-c6"/>
+<polygon points="70.09,-214.57 67.46,-207.07 64.84,-214.57 70.09,-214.57" class="f-c6 s-c6"/>
+</g>
+<!-- open -->
+<g id="node3" class="node">
+
+<path d="M122.93,-45.6C122.93,-45.6 12,-45.6 12,-45.6 6,-45.6 0,-39.6 0,-33.6 0,-33.6 0,-12 0,-12 0,-6 6,0 12,0 12,0 122.93,0 122.93,0 128.93,0 134.93,-6 134.93,-12 134.93,-12 134.93,-33.6 134.93,-33.6 134.93,-39.6 128.93,-45.6 122.93,-45.6" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-25.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">open</text>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-9.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: watch for Escape</text>
+</g>
+<!-- closed&#45;&gt;open -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M39.36,-168.83C32.96,-163.4 27.01,-156.8 23.47,-149.2 7.78,-115.52 8.81,-99.74 23.47,-65.6 25.49,-60.89 28.34,-56.45 31.62,-52.37" class="s-c6"/>
+<polygon points="33.42,-54.29 36.47,-46.95 29.51,-50.78 33.42,-54.29" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="32.47" y="-104.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle</text>
+</g>
+<!-- open&#45;&gt;closed -->
+<g id="edge3" class="edge">
+
+<path fill="none" d="M71.23,-45.86C72.15,-52.21 73,-59.16 73.46,-65.6 76.11,-102.66 76.45,-112.16 73.46,-149.2 73.18,-152.75 72.74,-156.47 72.23,-160.12" class="s-c6"/>
+<polygon points="69.65,-159.64 71.08,-167.46 74.83,-160.45 69.65,-159.64" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="84.58" y="-138.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle</text>
+<text xml:space="preserve" text-anchor="start" x="84.58" y="-116" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">escape</text>
+<text xml:space="preserve" text-anchor="start" x="84.58" y="-93.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">clicked away</text>
+<text xml:space="preserve" text-anchor="start" x="84.58" y="-71.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">tab changed</text>
+</g>
+</g>
+</svg>

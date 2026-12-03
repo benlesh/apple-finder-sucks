@@ -1,0 +1,13 @@
+digraph "player" {
+  graph [rankdir=TB, nodesep=0.45, ranksep=0.55, pad=0.3, bgcolor="transparent"];
+  node [fontname="Helvetica", shape=box, style="rounded,filled", fillcolor="#ffffff", color="#9a9a9a", margin="0.16,0.1"];
+  edge [fontname="Helvetica", color="#777777", arrowsize=0.75];
+  start [shape=circle, width=0.16, label="", style=filled, fillcolor="#111111", color="#111111"];
+  start -> "paused";
+  "paused" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="15" COLOR="#111111"><B>paused</B></FONT></TD></TR></TABLE>>];
+  "playing" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="15" COLOR="#111111"><B>playing</B></FONT></TD></TR></TABLE>>];
+  "paused" -> "playing" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>toggle</B></FONT></TD></TR></TABLE>>];
+  "playing" -> "paused" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>toggle</B></FONT></TD></TR><TR><TD HEIGHT="6"></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>tick (after 100 ms)</B></FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#666666">if at the end</FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#111111">→ go back to the start</FONT></TD></TR></TABLE>>];
+  "playing" -> "playing" [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>tick (after 100 ms)</B></FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#666666">otherwise</FONT></TD></TR><TR><TD WIDTH="8"></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#111111">→ move on a tenth of a second</FONT></TD></TR></TABLE>>];
+  group0 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="13" COLOR="#666666"><B>any state</B></FONT></TD></TR><TR><TD HEIGHT="6"></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#0a58ca"><B>seek</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#111111">→ jump there</FONT></TD></TR></TABLE>>, style="rounded,dashed", color="#9a9a9a"];
+}

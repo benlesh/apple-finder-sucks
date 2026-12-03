@@ -1,0 +1,221 @@
+// Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
+// SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
+import AppKit
+import FilesCore
+import FilesLogic
+import SwiftUI
+
+struct PreviewPanel: View {
+    let model: WindowModel
+    var body: some View {
+        let items = model.tab.selectedItems
+        Group {
+            if items.count == 1 { ScrollView { one(items[0]) }.id(items[0].path) }
+            else if items.count > 1 { many(items) }
+            else { Text("Select a file to preview it").font(.system(size: 13)).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity) }
+        }
+    }
+    private func one(_ i: FileItem) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PreviewContent(item: i, height: i.kind == .pdf || i.kind == .code || i.kind == .document ? 340 : 184)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(i.name).font(.system(size: 15, weight: .semibold)).textSelection(.enabled)
+                Text(i.kindName + (i.size.map { ", " + Format.size($0) } ?? "")).foregroundStyle(.secondary)
+            }
+            Details(item: i)
+            Flow(spacing: 8) {
+                let a = FileActions(model: model)
+                Button("Open") { a.open([i]) }
+                if model.tab.search != nil { Button("Show in folder") { a.showInFolder(i) } } else { Button("Share") { a.notYet("Sharing") } }
+                Button("Copy path") { a.copyPath() }
+            }
+        }
+        .font(.system(size: 13)).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func many(_ items: [FileItem]) -> some View {
+        VStack(spacing: 14) {
+            ZStack {
+                ForEach(Array(items.prefix(4).enumerated().reversed()), id: \.element.id) { n, i in
+                    Image(nsImage: Artwork.best(i)).resizable().scaledToFit().frame(width: 130, height: 100).clipShape(.rect(cornerRadius: 6))
+                        .rotationEffect(.degrees(Double(n) * 6 - 6)).offset(x: CGFloat(n) * 9 - 12).shadow(color: .black.opacity(0.2), radius: 5, y: 2)
+                }
+            }.frame(height: 150)
+            Text("\(items.count.formatted()) items").font(.system(size: 15, weight: .semibold))
+            let bytes = items.compactMap(\.size).reduce(0, +)
+            if bytes > 0 { Text(Format.size(bytes)).foregroundStyle(.secondary) }
+            Spacer()
+        }.font(.system(size: 13)).padding(16).frame(maxWidth: .infinity)
+    }
+}
+
+/// Lays buttons out in rows, wrapping when the panel is narrow.
+struct Flow: Layout {
+    var spacing: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { place(proposal.width ?? .infinity, subviews).0 }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (s, p) in zip(subviews, place(b.width, subviews).1) { s.place(at: CGPoint(x: b.minX + p.x, y: b.minY + p.y), proposal: .unspecified) }
+    }
+    private func place(_ width: CGFloat, _ subs: Subviews) -> (CGSize, [CGPoint]) {
+        var at = CGPoint.zero, row: CGFloat = 0, widest: CGFloat = 0, out: [CGPoint] = []
+        for s in subs {
+            let z = s.sizeThatFits(.unspecified)
+            if at.x > 0, at.x + z.width > width { at = CGPoint(x: 0, y: at.y + row + spacing); row = 0 }
+            out.append(at); at.x += z.width + spacing; row = max(row, z.height); widest = max(widest, at.x - spacing)
+        }
+        return (CGSize(width: widest, height: at.y + row), out)
+    }
+}
+
+struct Details: View {
+    let item: FileItem
+    var body: some View {
+        let order = ["Dimensions", "Duration", "Codec", "Camera", "Sample rate", "Bit rate", "Pages", "Permissions"]
+        var rows = order.compactMap { k in item.details[k].map { (k, $0) } }
+        rows += [("Modified", Format.date(item.modified)), ("Created", Format.date(item.created)), ("Where", PathInput.abbreviate(item.parent, home: AppState.shared.source.home))]
+        return Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 5) {
+            ForEach(rows, id: \.0) { r in GridRow { Text(r.0).foregroundStyle(.secondary); Text(r.1).textSelection(.enabled) } }
+        }.font(.system(size: 12)).monospacedDigit()
+    }
+}
+
+/// The picture, player, page or text for one file. Used by the panel and by Quick Look.
+struct PreviewContent: View {
+    let item: FileItem
+    let height: CGFloat
+    @State private var text: String?
+    var body: some View {
+        Group {
+            switch item.kind {
+            case .movie where Artwork.thumbnail(item) != nil:
+                picture.overlay(alignment: .bottom) { Player(item: item, wave: false).padding(8) }
+            case .audio: Player(item: item, wave: true).frame(height: min(height, 190))
+            case .pdf: page
+            default:
+                if Artwork.thumbnail(item) != nil { picture }
+                else if let text { code(text) }
+                else { Image(nsImage: Artwork.icon(item)).resizable().scaledToFit().frame(maxWidth: 128, maxHeight: 128).frame(maxWidth: .infinity).frame(height: min(height, 184)) }
+            }
+        }
+        .task(id: item.path) { text = await AppState.shared.source.text(item.path) }
+    }
+    private var picture: some View { Image(nsImage: Artwork.best(item)).resizable().scaledToFit().clipShape(.rect(cornerRadius: 9)).frame(maxWidth: .infinity).accessibilityLabel("Preview of \(item.name)") }
+    private var page: some View {
+        VStack(spacing: 8) {
+            let lines = (text ?? "").split(separator: "\n").map(String.init)
+            VStack(alignment: .leading, spacing: 9) {
+                Text(lines.first ?? item.name).font(.system(size: height > 400 ? 24 : 15, weight: .bold))
+                ForEach(Array(lines.dropFirst().enumerated()), id: \.offset) { Text($0.element) }
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: height > 400 ? 15 : 11)).lineSpacing(3).foregroundStyle(.black)
+            .padding(22).frame(maxWidth: .infinity, alignment: .topLeading).frame(height: height)
+            .background(.white, in: .rect(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator)).shadow(color: .black.opacity(0.12), radius: 5, y: 2)
+            if let n = item.details["Pages"] { Text("Page 1 of \(n)").font(.system(size: 12)).foregroundStyle(.secondary) }
+        }
+    }
+    private func code(_ s: String) -> some View {
+        ScrollView([.vertical, .horizontal]) {
+            Text(s).font(.system(size: height > 400 ? 13 : 11, design: .monospaced)).lineSpacing(5).textSelection(.enabled).fixedSize().padding(14)
+        }
+        .defaultScrollAnchor(.topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: height).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8))
+    }
+}
+
+/// Looks and behaves like a player, but there is no sound or video behind sample files.
+private struct Player: View {
+    let item: FileItem, wave: Bool
+    @State private var machine: PlayerMachine.Runner
+    init(item: FileItem, wave: Bool) {
+        self.item = item; self.wave = wave
+        let p = (item.details["Duration"] ?? "0:30").split(separator: ":").compactMap { Int($0) }
+        _machine = State(initialValue: .init(PlayerMachine.machine, context: .init(length: p.reduce(0) { $0 * 60 + $1 } * 10)))
+    }
+    private var playing: Bool { machine.state == .playing }
+    private var at: Double { Double(machine.context.at) / 10 }
+    private var length: Double { Double(machine.context.length) / 10 }
+    private func clock(_ s: Double) -> String { String(format: "%d:%02d", Int(s) / 60, Int(s) % 60) }
+    var body: some View {
+        Group {
+            if wave {
+                VStack(spacing: 12) {
+                    GeometryReader { g in
+                        HStack(spacing: 3) {
+                            ForEach(0..<42, id: \.self) { i in
+                                Capsule().fill(Double(i) / 42 < at / length ? Color.accentColor : Color.secondary.opacity(0.6))
+                                    .frame(height: g.size.height * (0.14 + 0.7 * abs(sin(Double(i) * 1.7) * cos(Double(i) * 0.31))))
+                            }
+                        }.frame(maxHeight: .infinity).contentShape(Rectangle())
+                            .gesture(DragGesture(minimumDistance: 0).onChanged { machine.send(.seek($0.location.x / g.size.width)) })
+                    }
+                    HStack { button.frame(width: 30, height: 30).background(Color.accentColor, in: .circle).foregroundStyle(.white); Text(clock(at)); Spacer(); Text(clock(length)).foregroundStyle(.secondary) }
+                }
+                .padding(14).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 9))
+            } else {
+                HStack(spacing: 8) {
+                    button; Text(clock(at))
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.35)); Capsule().fill(.white).frame(width: g.size.width * at / length) }
+                            .frame(height: 3).frame(maxHeight: .infinity).contentShape(Rectangle())
+                            .gesture(DragGesture(minimumDistance: 0).onChanged { machine.send(.seek($0.location.x / g.size.width)) })
+                    }
+                    Text(clock(length))
+                }
+                .font(.system(size: 11)).foregroundStyle(.white).padding(.horizontal, 10).frame(height: 30).background(.black.opacity(0.7), in: .rect(cornerRadius: 8))
+            }
+        }
+        .monospacedDigit()
+        .onAppear { machine.start() }
+    }
+    private var button: some View {
+        Button { machine.send(.toggle) } label: { Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 12)).frame(width: 20, height: 20).contentShape(Rectangle()) }
+            .buttonStyle(.plain).accessibilityLabel(playing ? "Pause" : "Play")
+    }
+}
+
+/// The big preview that Space opens. It follows the selection.
+@MainActor enum QuickLook {
+    private static var panel: NSPanel?
+    static var isOpen: Bool { panel?.isVisible == true }
+    static func close() { panel?.close(); panel = nil }
+    static func toggle(_ model: WindowModel) {
+        if isOpen { close(); return }
+        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 820, height: 620), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .utilityWindow], backing: .buffered, defer: false)
+        p.isFloatingPanel = true; p.becomesKeyOnlyIfNeeded = true; p.isReleasedWhenClosed = false; p.title = "Quick Look"
+        p.contentView = NSHostingView(rootView: Content(model: model))
+        p.setContentSize(NSSize(width: 820, height: 620))
+        if let f = model.window?.frame { p.setFrameOrigin(NSPoint(x: f.midX - p.frame.width / 2, y: f.midY - p.frame.height / 2)) } else { p.center() }
+        p.orderFront(nil); panel = p
+    }
+    private struct Content: View {
+        let model: WindowModel
+        var body: some View {
+            let items = model.tab.selectedItems
+            VStack(spacing: 14) {
+                if let i = items.first {
+                    PreviewContent(item: i, height: 500).id(i.path).frame(maxHeight: .infinity)
+                    Text(items.count > 1 ? "\(i.name) and \(items.count - 1) more" : i.name).font(.system(size: 13, weight: .medium))
+                } else { Text("Nothing selected").foregroundStyle(.secondary) }
+            }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+@MainActor enum InfoWindow {
+    private static var open: [String: NSPanel] = [:]
+    static func show(_ i: FileItem) {
+        if let p = open[i.path], p.isVisible { p.makeKeyAndOrderFront(nil); return }
+        let p = NSPanel(contentRect: .zero, styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
+        p.title = "\(i.name) Info"; p.isReleasedWhenClosed = false
+        let v = NSHostingView(rootView: VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(nsImage: Artwork.best(i)).resizable().scaledToFit().frame(width: 48, height: 48)
+                VStack(alignment: .leading) { Text(i.name).font(.system(size: 14, weight: .semibold)); Text(i.kindName + (i.size.map { ", " + Format.size($0) } ?? "")).foregroundStyle(.secondary) }
+            }
+            Divider(); Details(item: i)
+        }.padding(18).frame(width: 320, alignment: .leading))
+        p.contentView = v; p.setContentSize(v.fittingSize)
+        if let f = NSApp.keyWindow?.frame { p.setFrameTopLeftPoint(NSPoint(x: f.midX + CGFloat(open.count % 5) * 24, y: f.maxY - 120 - CGFloat(open.count % 5) * 24)) } else { p.center() }
+        p.makeKeyAndOrderFront(nil); open[i.path] = p
+    }
+}

@@ -1,0 +1,355 @@
+// Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
+// SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
+import Foundation
+
+/// A made-up disk held in memory. It never touches real files.
+public actor SampleFileSource: FileSource {
+    public nonisolated let home = "/Users/sample"
+    public nonisolated let isSample = true
+    public static let bigFolderName = "100,000 files"
+
+    private var items: [String: FileItem] = [:]
+    private var children: [String: Set<String>] = [:]
+    private var texts: [String: String] = [:]
+    private var places: [Location] = []
+    private var listeners: [UUID: AsyncStream<Set<String>>.Continuation] = [:]
+    private var bigFolderReady = false
+    private let now: Date
+
+    public init(now: Date = Date()) {
+        self.now = now
+        var b = Builder(home: "/Users/sample", now: now)
+        b.build()
+        items = b.items; children = b.children; texts = b.texts; places = b.places
+    }
+
+    // MARK: Reading
+
+    public func list(_ folder: String) throws -> [FileItem] {
+        guard let f = items[folder] else { throw FileSourceError.notFound(folder) }
+        guard f.isDirectory else { throw FileSourceError.notAFolder(folder) }
+        if !bigFolderReady, folder == home + "/" + Self.bigFolderName { fillBigFolder(folder) }
+        return (children[folder] ?? []).compactMap { items[$0] }
+    }
+
+    public func item(_ path: String) -> FileItem? { items[path] }
+    public func text(_ path: String) -> String? { texts[path] }
+    public func locations() -> [Location] { places }
+    public func freeSpace(_ path: String) -> Int64? { path.hasPrefix("/Volumes/SanDisk") ? 21_400_000_000 : 212_000_000_000 }
+
+    public func eject(_ location: Location) {
+        places.removeAll { $0.id == location.id }
+        notify([location.path, "/Volumes"])
+    }
+
+    private func fillBigFolder(_ folder: String) {
+        bigFolderReady = true
+        let exts = ["jpg", "txt", "pdf", "json", "mov", "md"]
+        var kids = Set<String>(minimumCapacity: 100_000)
+        for i in 1...100_000 {
+            let p = "\(folder)/item \(i).\(exts[i % exts.count])"
+            items[p] = FileItem(path: p, isDirectory: false, size: Int64((i &* 7919) % 9_000_000 + 400),
+                                modified: now.addingTimeInterval(-Double((i &* 104_729) % 60_000_000)))
+            kids.insert(p)
+        }
+        children[folder] = kids
+    }
+
+    public nonisolated func search(_ query: SearchQuery) -> AsyncThrowingStream<[SearchHit], Error> {
+        AsyncThrowingStream { c in
+            let task = Task {
+                do {
+                    let matcher = try SearchMatcher(query)
+                    for hits in await self.find(query, matcher) {
+                        try Task.checkCancellation()
+                        c.yield(hits)
+                    }
+                    c.finish()
+                } catch { c.finish(throwing: error) }
+            }
+            c.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func find(_ query: SearchQuery, _ matcher: SearchMatcher) -> [[SearchHit]] {
+        let prefix = query.scope == "/" ? "/" : query.scope + "/"
+        var names: [SearchHit] = [], contents: [SearchHit] = []
+        let inTrash = trashPath + "/"
+        for (path, item) in items where path.hasPrefix(prefix) && path != "/" && !path.hasPrefix(inTrash) {
+            guard let hit = matcher.match(item, text: texts[path]) else { continue }
+            if hit.place == .name { names.append(hit) } else { contents.append(hit) }
+        }
+        let newest: (SearchHit, SearchHit) -> Bool = { ($0.item.modified, $1.item.path) > ($1.item.modified, $0.item.path) }
+        return [Array(names.sorted(by: newest).prefix(1000)), Array(contents.sorted(by: newest).prefix(1000))]
+    }
+
+    // MARK: Changing
+
+    private func requireFolder(_ path: String) throws {
+        guard let f = items[path] else { throw FileSourceError.notFound(path) }
+        guard f.isDirectory else { throw FileSourceError.notAFolder(path) }
+    }
+
+    /// "Notes.txt" becomes "Notes 2.txt" when the name is taken.
+    private func freeName(_ name: String, in folder: String) -> String {
+        guard items[folder + "/" + name] != nil else { return name }
+        let ns = name as NSString
+        let hasExt = !ns.pathExtension.isEmpty && !ns.deletingPathExtension.isEmpty
+        let base = hasExt ? ns.deletingPathExtension : name, ext = hasExt ? "." + ns.pathExtension : ""
+        var n = 2
+        while items["\(folder)/\(base) \(n)\(ext)"] != nil { n += 1 }
+        return "\(base) \(n)\(ext)"
+    }
+
+    private func subtree(_ path: String) -> [String] {
+        var out = [path], i = 0
+        while i < out.count { out.append(contentsOf: children[out[i]] ?? []); i += 1 }
+        return out
+    }
+
+    private func relocate(_ from: String, to: String, copy: Bool) {
+        let paths = subtree(from)
+        let moved = paths.map { p in (p, to + p.dropFirst(from.count)) }
+        var newItems: [(String, FileItem, Set<String>?, String?)] = []
+        for (old, new) in moved {
+            guard var item = items[old] else { continue }
+            item.path = new
+            newItems.append((new, item, children[old].map { Set($0.map { to + $0.dropFirst(from.count) }) }, texts[old]))
+        }
+        if !copy { remove(from) }
+        for (new, item, kids, text) in newItems { items[new] = item; children[new] = kids; texts[new] = text }
+        children[(to as NSString).deletingLastPathComponent, default: []].insert(to)
+    }
+
+    private func remove(_ path: String) {
+        for p in subtree(path) { items[p] = nil; children[p] = nil; texts[p] = nil }
+        children[(path as NSString).deletingLastPathComponent]?.remove(path)
+    }
+
+    public func newFolder(in folder: String) throws -> String {
+        try requireFolder(folder)
+        let path = folder + "/" + freeName("New Folder", in: folder)
+        items[path] = FileItem(path: path, isDirectory: true, size: 0, modified: Date())
+        children[path] = []
+        children[folder, default: []].insert(path)
+        notify([folder])
+        return path
+    }
+
+    public func rename(_ path: String, to name: String) throws -> String {
+        guard let item = items[path] else { throw FileSourceError.notFound(path) }
+        guard !name.isEmpty, !name.contains("/"), name != ".", name != ".." else { throw FileSourceError.badName(name) }
+        guard name != item.name else { return path }
+        let new = item.parent + "/" + name
+        guard items[new] == nil else { throw FileSourceError.nameTaken(name) }
+        relocate(path, to: new, copy: false)
+        if !item.isDirectory { items[new]?.kind = .from(extension: (name as NSString).pathExtension) }
+        notify([item.parent, path])
+        return new
+    }
+
+    public func duplicate(_ paths: [String]) throws -> [String] {
+        var out: [String] = []
+        for p in paths {
+            guard let item = items[p] else { throw FileSourceError.notFound(p) }
+            let new = item.parent + "/" + freeName(item.name, in: item.parent)
+            relocate(p, to: new, copy: true)
+            out.append(new)
+        }
+        notify(Set(paths.map { ($0 as NSString).deletingLastPathComponent }))
+        return out
+    }
+
+    public func transfer(_ paths: [String], to folder: String, copy: Bool) throws -> [Transfer] {
+        try requireFolder(folder)
+        // Check everything first, so a bad item does not leave the job half done.
+        for p in paths {
+            guard let item = items[p] else { throw FileSourceError.notFound(p) }
+            if folder == p || folder.hasPrefix(p + "/") { throw FileSourceError.intoItself(item.name) }
+        }
+        var out: [Transfer] = []
+        for p in paths {
+            let item = items[p]!
+            if !copy, item.parent == folder { continue }
+            let new = folder + "/" + freeName(item.name, in: folder)
+            relocate(p, to: new, copy: copy)
+            out.append(Transfer(from: p, to: new))
+        }
+        notify(Set(paths.map { ($0 as NSString).deletingLastPathComponent } + [folder]))
+        return out
+    }
+
+    public func trash(_ paths: [String]) throws -> [TrashedItem] {
+        for p in paths where items[p] == nil { throw FileSourceError.notFound(p) }
+        var out: [TrashedItem] = []
+        for p in paths {
+            let dest = trashPath + "/" + freeName(items[p]!.name, in: trashPath)
+            relocate(p, to: dest, copy: false)
+            out.append(TrashedItem(original: p, inTrash: dest))
+        }
+        notify(Set(paths.map { ($0 as NSString).deletingLastPathComponent } + [trashPath]))
+        return out
+    }
+
+    public func restore(_ trashed: [TrashedItem]) throws {
+        for t in trashed {
+            guard items[t.inTrash] != nil else { throw FileSourceError.notFound(t.original) }
+            let parent = (t.original as NSString).deletingLastPathComponent
+            try requireFolder(parent)
+            relocate(t.inTrash, to: parent + "/" + freeName((t.original as NSString).lastPathComponent, in: parent), copy: false)
+        }
+        notify(Set(trashed.map { ($0.original as NSString).deletingLastPathComponent } + [trashPath]))
+    }
+
+    public func emptyTrash() {
+        for p in children[trashPath] ?? [] { remove(p) }
+        notify([trashPath])
+    }
+
+    // MARK: Change notices
+
+    public nonisolated func changes() -> AsyncStream<Set<String>> {
+        AsyncStream { c in
+            let id = UUID()
+            Task { await self.add(id, c) }
+            c.onTermination = { _ in Task { await self.drop(id) } }
+        }
+    }
+    private func add(_ id: UUID, _ c: AsyncStream<Set<String>>.Continuation) { listeners[id] = c }
+    private func drop(_ id: UUID) { listeners[id] = nil }
+    private func notify(_ folders: Set<String>) { for c in listeners.values { c.yield(folders) } }
+}
+
+// MARK: - Sample content
+
+private struct Builder {
+    let home: String, now: Date
+    var items: [String: FileItem] = [:], children: [String: Set<String>] = [:], texts: [String: String] = [:], places: [Location] = []
+
+    init(home: String, now: Date) { self.home = home; self.now = now }
+
+    mutating func folder(_ path: String, days: Double = 3, bytes: Int64 = 0) {
+        guard items[path] == nil else { return }
+        if path != "/" {
+            let parent = (path as NSString).deletingLastPathComponent
+            folder(parent, days: days)
+            children[parent, default: []].insert(path)
+        }
+        items[path] = FileItem(path: path, isDirectory: true, size: bytes, modified: ago(days), created: ago(days + 200))
+        children[path] = children[path] ?? []
+    }
+
+    /// Folder sizes add up from their contents, unless a bigger made-up size was given.
+    mutating func total(_ path: String) -> Int64 {
+        guard let i = items[path] else { return 0 }
+        guard i.isDirectory else { return i.size ?? 0 }
+        var sum: Int64 = 0
+        for c in children[path] ?? [] { sum += total(c) }
+        items[path]!.size = max(sum, i.size ?? 0)
+        return items[path]!.size!
+    }
+
+    func ago(_ days: Double) -> Date { now.addingTimeInterval(-days * 86400) }
+
+    mutating func file(_ path: String, _ kb: Double, _ days: Double, art: Int? = nil, text: String? = nil, _ details: [String: String] = [:]) {
+        folder((path as NSString).deletingLastPathComponent, days: days)
+        var d = details
+        if let art { d["art"] = String(art) }
+        items[path] = FileItem(path: path, isDirectory: false, size: Int64(kb * 1000), modified: ago(days), created: ago(days + 2), details: d)
+        children[(path as NSString).deletingLastPathComponent, default: []].insert(path)
+        if let text { texts[path] = text }
+    }
+
+    mutating func build() {
+        folder("/")
+        for p in ["/Applications", "/Library", "/System", "/Users", home] { folder(p, days: 40) }
+        for p in ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures", "Projects", ".Trash"] { folder(home + "/" + p) }
+        folder(home + "/" + SampleFileSource.bigFolderName, days: 1, bytes: 450_000_000_000)
+
+        let photo = ["Dimensions": "4032 × 3024", "Camera": "iPhone 17 Pro"]
+        let d = home + "/Downloads"
+        file("\(d)/ridge-sunset.heic", 3800, 0.1, art: 1, photo)
+        file("\(d)/lease-renewal-2027.pdf", 412, 0.15, text: "Lease Renewal\nThis renewal extends the current lease for twelve months, beginning January 1, 2027.\n1. Rent. Rent is due on the first day of each month.\n2. Notice. Either party may end the lease with sixty days of written notice.\n3. Repairs. The landlord will handle repairs to heating and plumbing.", ["Pages": "6"])
+        file("\(d)/node-v26.2.0.dmg", 84100, 0.8)
+        file("\(d)/harbor.jpg", 2400, 1.0, art: 4, photo)
+        file("\(d)/.env.example", 1, 2, text: "API_URL=http://localhost:3000\nLOG_LEVEL=info")
+        folder("\(d)/.cache", days: 2, bytes: 340_000_000)
+        file("\(d)/.cache/thumbnails.db", 340_000, 2)
+        file("\(d)/standup-notes.md", 6, 2.3, text: "# Standup\n- Search filters are done\n- Path bar needs tab completion\n- Ask about the invoice for Acme")
+        file("\(d)/budget-2027.xlsx", 58, 3)
+        file("\(d)/voice-memo-14.m4a", 5200, 3.2, ["Duration": "3:05", "Sample rate": "48 kHz, mono", "Bit rate": "224 kbps"])
+        folder("\(d)/fonts", days: 4, bytes: 18_600_000)
+        for (i, n) in ["Inter.ttf", "Inter-Bold.ttf", "JetBrainsMono.ttf"].enumerated() { file("\(d)/fonts/\(n)", 6200, 4 + Double(i)) }
+        file("\(d)/aurora.jpg", 4400, 5, art: 3, photo)
+        file("\(d)/photo-export.zip", 1_200_000, 5.1)
+        file("\(d)/resume-draft.docx", 34, 7, text: "Resume draft. Ten years of building interfaces.")
+        file("\(d)/deploy.sh", 2, 8, text: "#!/bin/bash\nset -euo pipefail\n\n# Build, then upload\nTARGET=\"$1\"\n\nnpm ci\nnpm run build\n\nif [ -z \"$TARGET\" ]; then\n  echo \"No target given\"\n  exit 1\nfi\n\nrsync -az dist/ \"$TARGET\"", ["Permissions": "rwxr-xr-x"])
+        file("\(d)/.DS_Store", 6, 8)
+        file("\(d)/old-street.png", 3100, 11, art: 6, ["Dimensions": "2400 × 1600"])
+        folder("\(d)/receipts", days: 13, bytes: 7_900_000)
+        for i in 1...12 { file("\(d)/receipts/receipt-\(i).pdf", 640, 13 + Double(i), text: "Receipt \(i). Thank you for your purchase.", ["Pages": "1"]) }
+
+        let ice = home + "/Pictures/Iceland 2025"
+        folder("\(ice)/Drone clips", days: 60, bytes: 2_100_000_000)
+        file("\(ice)/Drone clips/glacier-pass.mov", 1_100_000, 60, art: 2, ["Duration": "1:32", "Dimensions": "3840 × 2160", "Codec": "HEVC, 30 fps"])
+        for (n, a, k, dy) in [("ridge-sunset.heic", 1, 3800.0, 50.0), ("glacier.jpg", 2, 3000, 51), ("aurora.jpg", 3, 4400, 52), ("harbor.jpg", 4, 2400, 53), ("old-street.png", 6, 3100, 54), ("beach-tent.jpg", 4, 2900, 55), ("evening.heic", 1, 3600, 56), ("trees.jpg", 5, 4100, 57), ("town.jpg", 6, 2700, 58)] { file("\(ice)/\(n)", k, dy, art: a, photo) }
+        for (n, a, l) in [("forest-walk.mov", 5, "0:48"), ("aurora-timelapse.mp4", 3, "2:16"), ("coast-drive.mov", 2, "1:05")] { file("\(ice)/\(n)", 148_000, 52, art: a, ["Duration": l, "Dimensions": "3840 × 2160", "Codec": "HEVC, 30 fps"]) }
+        file("\(ice)/itinerary.pdf", 220, 90, text: "Iceland itinerary\nDay 1. Arrive and rest.\nDay 2. Drive the coast.\nDay 3. Glacier walk at 9 AM.", ["Pages": "4"])
+        file("\(ice)/packing-list.md", 2, 92, text: "# Packing\n- Boots\n- Rain shell\n- Camera batteries")
+        file(home + "/Pictures/Scans/scan-0087.jpg", 1900, 104, art: 6, text: "ACME SUPPLY CO. INVOICE 1029, paid in full", ["Dimensions": "2550 × 3300"])
+
+        let doc = home + "/Documents"
+        file("\(doc)/Clients/Acme/acme-invoice-1042.pdf", 96, 50, text: "Invoice No. 1042\nBill to: Acme Supply Co.\nSite maintenance, September  $1,200.00\nHosting  $45.00\nTotal due  $1,245.00", ["Pages": "1"])
+        file("\(doc)/Clients/Acme/acme-invoice-1038.pdf", 94, 82, text: "Invoice No. 1038\nBill to: Acme Supply Co.\nTotal due  $1,245.00", ["Pages": "1"])
+        file("\(doc)/Clients/Acme/contract-2026.docx", 44, 329, text: "Acme will pay each invoice within thirty days of receipt.")
+        file("\(doc)/Clients/client-notes.md", 8, 14, text: "# Clients\nSent the October invoice to Acme on the 14th, net 30.\nCall the printer about the new signs.")
+        file("\(doc)/Templates/invoice-template-acme.xlsx", 31, 303)
+        file("\(doc)/Family/swim-registration.pdf", 120, 180, text: "Swim registration\nParticipant: Maya\nSession: Saturdays at 10 AM", ["Pages": "2"])
+        file("\(doc)/Family/letter-to-bug.docx", 14, 210, text: "Dear Bug, happy birthday. Love, Dad and Mom")
+        file("\(doc)/Taxes/2025-return.pdf", 900, 236, text: "Federal return 2025\nDependents: Maya", ["Pages": "28"])
+        file("\(doc)/Manuals/dishwasher.pdf", 5100, 274, text: "Dishwasher manual", ["Pages": "40"])
+        file("\(doc)/bug-triage.md", 14, 1, text: "# Bug triage\n- Bug 14: crash when a drive is ejected\n- Bug 19: wrong sort order for dates")
+        file("\(doc)/car-insurance.pdf", 310, 155, text: "Auto policy", ["Pages": "12"])
+        file("\(doc)/holiday-list.txt", 1, 3, text: "Maya: art set, new boots\nDad: coffee grinder\nMom: garden gloves")
+        file("\(doc)/house-measurements.xlsx", 22, 195)
+        file("\(doc)/reading-list.md", 4, 21, text: "# Reading list\n- A book about maps\n- A book about bread")
+        file("\(doc)/wifi-setup.docx", 18, 321, text: "Restart the router, then wait two minutes.")
+
+        let pr = home + "/Projects"
+        for (n, b) in [("api-server", 214), ("design-tokens", 1), ("photo-sorter", 38), ("scratch", 1), ("website", 402), (".config", 1)] { folder("\(pr)/\(n)", days: 2, bytes: Int64(b) * 1_000_000) }
+        file("\(pr)/api-server/.config/.billing.json", 1, 34, text: "{\n  \"customer\": \"acme\", \"last_invoice\": 1042, \"currency\": \"USD\"\n}")
+        file("\(pr)/api-server/server.ts", 12, 1, text: "import { createServer } from 'node:http'\n\ncreateServer((_, res) => res.end('ok')).listen(3000)")
+        file("\(pr)/api-server/package.json", 2, 6, text: "{\n  \"name\": \"api-server\",\n  \"type\": \"module\"\n}")
+        for p in [".git/HEAD", ".git/config", ".github/workflows/ci.yml", ".gitignore", "package.json", "README.md", "src/index.ts", "src/components/Button.tsx", "src/components/Card.tsx"] { file("\(pr)/website/\(p)", 3, 1, text: "Sample contents of \(p)") }
+        file("\(pr)/photo-sorter/sort.py", 5, 4, text: "def sort_photos(paths):\n    return sorted(paths)")
+        file("\(pr)/.editorconfig", 1, 124, text: "root = true\nindent_style = space")
+        file("\(pr)/ideas.md", 9, 1, text: "# Ideas\n- A file browser that can find things")
+        file("\(pr)/setup.sh", 3, 54, text: "#!/bin/bash\nbrew install ripgrep")
+        file("\(pr)/todo.txt", 2, 0.2, text: "Buy stamps\nBack up the laptop")
+
+        file(home + "/Movies/garden-tour.mov", 890_000, 33, art: 5, ["Duration": "4:10", "Dimensions": "1920 × 1080", "Codec": "H.264, 60 fps"])
+        for i in 1...12 { file(home + "/Music/Field recordings/track \(i).m4a", 4800 + Double(i) * 90, 300, ["Duration": "\(2 + i % 4):\(10 + i)", "Sample rate": "48 kHz, stereo"]) }
+        file(home + "/Desktop/screenshot.png", 900, 0.3, art: 2, ["Dimensions": "2880 × 1800"])
+        file(home + "/.zshrc", 2, 20, text: "export PATH=\"/opt/homebrew/bin:$PATH\"")
+        file(home + "/.gitconfig", 1, 90, text: "[core]\n  editor = vim")
+        file("/opt/homebrew/etc/nginx.conf", 3, 60, text: "worker_processes 1;")
+
+        places = [
+            Location(name: "Macintosh HD", path: "/", kind: .internalDisk),
+            Location(name: "SanDisk 64GB", path: "/Volumes/SanDisk 64GB", kind: .removable),
+            Location(name: "Backup Drive", path: "/Volumes/Backup Drive", kind: .external),
+            Location(name: "Home NAS", path: "/Volumes/Home NAS", kind: .network),
+            Location(name: "iCloud Drive", path: home + "/Library/Mobile Documents/com~apple~CloudDocs", kind: .cloud),
+            Location(name: "Google Drive", path: home + "/Library/CloudStorage/GoogleDrive", kind: .cloud),
+            Location(name: "Dropbox", path: home + "/Library/CloudStorage/Dropbox", kind: .cloud),
+        ]
+        file("/Volumes/SanDisk 64GB/slides.pdf", 8200, 9, text: "Slides", ["Pages": "32"])
+        file("/Volumes/SanDisk 64GB/boot-image.iso", 2_400_000, 70)
+        file("/Volumes/Backup Drive/Backups/laptop-november.zip", 88_000_000, 12)
+        file("/Volumes/Home NAS/Media/family-dinner.mov", 2_100_000, 25, art: 1, ["Duration": "9:40", "Dimensions": "3840 × 2160"])
+        file(places[4].path + "/Notes/trip-ideas.md", 3, 18, text: "# Trip ideas\n- Norway in June")
+        file(places[5].path + "/Shared with me/team-plan.docx", 40, 5, text: "Plan for the next quarter")
+        file(places[6].path + "/Camera Uploads/lake.jpg", 3300, 17, art: 2, photo)
+        _ = total("/")
+    }
+}

@@ -1,0 +1,143 @@
+<svg width="861pt" height="682pt"
+ viewBox="0.00 0.00 861.00 682.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>Naming a file</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 660.12)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="360.69" cy="-632.76" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- idle -->
+<g id="node2" class="node">
+
+<path d="M375.69,-586C375.69,-586 345.69,-586 345.69,-586 339.69,-586 333.69,-580 333.69,-574 333.69,-574 333.69,-562 333.69,-562 333.69,-556 339.69,-550 345.69,-550 345.69,-550 375.69,-550 375.69,-550 381.69,-550 387.69,-556 387.69,-562 387.69,-562 387.69,-574 387.69,-574 387.69,-580 381.69,-586 375.69,-586" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="347.77" y="-564.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">idle</text>
+</g>
+<!-- start&#45;&gt;idle -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M360.69,-626.84C360.69,-619.97 360.69,-607.04 360.69,-595.13" class="s-c6"/>
+<polygon points="363.32,-595.37 360.69,-587.87 358.07,-595.37 363.32,-595.37" class="f-c6 s-c6"/>
+</g>
+<!-- creating -->
+<g id="node3" class="node">
+
+<path d="M173.29,-456C173.29,-456 80.1,-456 80.1,-456 74.1,-456 68.1,-450 68.1,-444 68.1,-444 68.1,-422.4 68.1,-422.4 68.1,-416.4 74.1,-410.4 80.1,-410.4 80.1,-410.4 173.29,-410.4 173.29,-410.4 179.29,-410.4 185.29,-416.4 185.29,-422.4 185.29,-422.4 185.29,-444 185.29,-444 185.29,-450 179.29,-456 173.29,-456" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="79.62" y="-436.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">creating</text>
+<text xml:space="preserve" text-anchor="start" x="79.62" y="-419.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: make a folder</text>
+</g>
+<!-- idle&#45;&gt;creating -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M333.26,-566.16C254.64,-563.48 32.77,-553.83 11.33,-530 -4.72,-512.16 -2.45,-495.65 11.33,-476 22.57,-459.97 40.62,-450.06 59.13,-443.94" class="s-c6"/>
+<polygon points="59.76,-446.5 66.19,-441.83 58.25,-441.47 59.76,-446.5" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="20.33" y="-508" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">new folder</text>
+<text xml:space="preserve" text-anchor="start" x="20.33" y="-490.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember where</text>
+</g>
+<!-- waitingForRow -->
+<g id="node4" class="node">
+
+<path d="M424.54,-285C424.54,-285 318.84,-285 318.84,-285 312.84,-285 306.84,-279 306.84,-273 306.84,-273 306.84,-261 306.84,-261 306.84,-255 312.84,-249 318.84,-249 318.84,-249 424.54,-249 424.54,-249 430.54,-249 436.54,-255 436.54,-261 436.54,-261 436.54,-273 436.54,-273 436.54,-279 430.54,-285 424.54,-285" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="318.36" y="-263.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">waiting for row</text>
+</g>
+<!-- idle&#45;&gt;waitingForRow -->
+<g id="edge3" class="edge">
+
+<path fill="none" d="M345.52,-549.73C322.58,-521.46 283.03,-463.19 296.16,-410.4 307.28,-365.72 335.3,-319.65 353.91,-292.43" class="s-c6"/>
+<polygon points="355.9,-294.17 358.03,-286.52 351.59,-291.18 355.9,-294.17" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="305.16" y="-438.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">rename</text>
+<text xml:space="preserve" text-anchor="start" x="305.16" y="-420.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the item</text>
+</g>
+<!-- creating&#45;&gt;idle -->
+<g id="edge4" class="edge">
+
+<path fill="none" d="M126.69,-456.27C127.95,-478.25 133.49,-511.33 154.16,-530 178.65,-552.11 271.87,-561.45 324.31,-565.03" class="s-c6"/>
+<polygon points="324.12,-567.65 331.78,-565.51 324.46,-562.41 324.12,-567.65" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="163.16" y="-519.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">left</text>
+<text xml:space="preserve" text-anchor="start" x="163.16" y="-496.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="163.16" y="-479.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ show the error</text>
+</g>
+<!-- creating&#45;&gt;waitingForRow -->
+<g id="edge5" class="edge">
+
+<path fill="none" d="M118.32,-410.23C109.96,-384.15 101.26,-340.83 123.58,-314 145.46,-287.69 233.05,-276.36 297.99,-271.52" class="s-c6"/>
+<polygon points="297.79,-274.17 305.08,-271.02 297.41,-268.93 297.79,-274.17" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="132.58" y="-357.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">created</text>
+<text xml:space="preserve" text-anchor="start" x="132.58" y="-339.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ select the new folder</text>
+</g>
+<!-- waitingForRow&#45;&gt;idle -->
+<g id="edge6" class="edge">
+
+<path fill="none" d="M380.99,-285.37C397.56,-318.54 429.16,-393.19 414.69,-456 407.41,-487.62 389.85,-520.66 376.72,-542.39" class="s-c6"/>
+<polygon points="374.61,-540.81 372.91,-548.57 379.08,-543.56 374.61,-540.81" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="427.38" y="-441.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">too long (after 5000 ms)</text>
+<text xml:space="preserve" text-anchor="start" x="427.38" y="-419.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">left</text>
+</g>
+<!-- waitingForRow&#45;&gt;waitingForRow -->
+<g id="edge7" class="edge">
+
+<path fill="none" d="M436.87,-278.7C454.83,-278.14 468.54,-274.24 468.54,-267 468.54,-261.01 459.14,-257.3 445.71,-255.88" class="s-c6"/>
+<polygon points="446.04,-253.28 438.38,-255.4 445.69,-258.51 446.04,-253.28" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="477.54" y="-272" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">rename</text>
+<text xml:space="preserve" text-anchor="start" x="477.54" y="-254.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the item</text>
+</g>
+<!-- editing -->
+<g id="node5" class="node">
+
+<path d="M544.79,-168.4C544.79,-168.4 496.59,-168.4 496.59,-168.4 490.59,-168.4 484.59,-162.4 484.59,-156.4 484.59,-156.4 484.59,-144.4 484.59,-144.4 484.59,-138.4 490.59,-132.4 496.59,-132.4 496.59,-132.4 544.79,-132.4 544.79,-132.4 550.79,-132.4 556.79,-138.4 556.79,-144.4 556.79,-144.4 556.79,-156.4 556.79,-156.4 556.79,-162.4 550.79,-168.4 544.79,-168.4" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="496.11" y="-146.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">editing</text>
+</g>
+<!-- waitingForRow&#45;&gt;editing -->
+<g id="edge8" class="edge">
+
+<path fill="none" d="M365.24,-248.6C360.09,-231.43 355.73,-205.36 369.05,-188.4 382.12,-171.76 435.69,-161.65 475.47,-156.3" class="s-c6"/>
+<polygon points="475.64,-158.92 482.74,-155.36 474.96,-153.72 475.64,-158.92" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="378.05" y="-209.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">shown</text>
+<text xml:space="preserve" text-anchor="start" x="378.05" y="-191.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is the right row</text>
+</g>
+<!-- editing&#45;&gt;idle -->
+<g id="edge9" class="edge">
+
+<path fill="none" d="M557.13,-154.49C579.75,-158.51 607.2,-167.66 621.69,-188.4 656.34,-237.99 608.19,-407.75 571.69,-456 527.61,-514.27 444.01,-544.95 396.34,-558.39" class="s-c6"/>
+<polygon points="395.88,-555.8 389.33,-560.31 397.26,-560.86 395.88,-555.8" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="634.01" y="-379.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">finish</text>
+<text xml:space="preserve" text-anchor="start" x="634.01" y="-362" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="634.01" y="-342" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">cancel</text>
+<text xml:space="preserve" text-anchor="start" x="634.01" y="-319.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">left</text>
+</g>
+<!-- editing&#45;&gt;waitingForRow -->
+<g id="edge10" class="edge">
+
+<path fill="none" d="M511.66,-168.85C503.08,-184.01 488.95,-205.73 471.69,-220 459.58,-230.02 444.92,-238.35 430.61,-245.04" class="s-c6"/>
+<polygon points="429.86,-242.5 424.09,-247.97 432.01,-247.29 429.86,-242.5" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="507.95" y="-209.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">rename</text>
+<text xml:space="preserve" text-anchor="start" x="507.95" y="-191.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the item</text>
+</g>
+<!-- saving -->
+<g id="node6" class="node">
+
+<path d="M669.71,-45.6C669.71,-45.6 563.68,-45.6 563.68,-45.6 557.68,-45.6 551.68,-39.6 551.68,-33.6 551.68,-33.6 551.68,-12 551.68,-12 551.68,-6 557.68,0 563.68,0 563.68,0 669.71,0 669.71,0 675.71,0 681.71,-6 681.71,-12 681.71,-12 681.71,-33.6 681.71,-33.6 681.71,-39.6 675.71,-45.6 669.71,-45.6" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="563.2" y="-25.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">saving</text>
+<text xml:space="preserve" text-anchor="start" x="563.2" y="-9.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: rename the item</text>
+</g>
+<!-- editing&#45;&gt;saving -->
+<g id="edge11" class="edge">
+
+<path fill="none" d="M524.9,-132.16C529.98,-114.08 539.93,-85.57 556.19,-65.6 560.38,-60.45 565.37,-55.67 570.66,-51.31" class="s-c6"/>
+<polygon points="571.96,-53.63 576.28,-46.96 568.75,-49.48 571.96,-53.63" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="565.19" y="-101.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">finish</text>
+<text xml:space="preserve" text-anchor="start" x="565.19" y="-84" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if the name changed</text>
+<text xml:space="preserve" text-anchor="start" x="565.19" y="-68.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the new name</text>
+</g>
+<!-- saving&#45;&gt;idle -->
+<g id="edge12" class="edge">
+
+<path fill="none" d="M681.15,-45.98C690.01,-51.28 698.26,-57.75 704.69,-65.6 729.03,-95.3 725.69,-111 725.69,-149.4 725.69,-434.2 725.69,-434.2 725.69,-434.2 725.69,-503.7 489.04,-547.38 396.84,-561.76" class="s-c6"/>
+<polygon points="396.64,-559.13 389.62,-562.87 397.43,-564.32 396.64,-559.13" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="734.69" y="-283.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">saved</text>
+<text xml:space="preserve" text-anchor="start" x="734.69" y="-260.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="734.69" y="-243.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ show the error</text>
+</g>
+</g>
+</svg>

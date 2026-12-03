@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<title>Apple Finder Sucks</title>
+<defs>
+<linearGradient id="l" x2="0" y2="1"><stop stop-color="#45b8ff"/><stop offset="1" stop-color="#1268e0"/></linearGradient>
+<linearGradient id="r" x2="0" y2="1"><stop stop-color="#fbfdff"/><stop offset="1" stop-color="#c3dcf5"/></linearGradient>
+<radialGradient id="s" cx=".35" cy=".25" r=".8"><stop stop-color="#fff" stop-opacity=".6"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></radialGradient>
+<clipPath id="c"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+</defs>
+<g id="face" clip-path="url(#c)">
+<path fill="url(#r)" d="M100 100h824v824H100z"/>
+<path fill="url(#l)" d="M100 100H572C490 210 442 340 430 474Q428 498 452 498H524C520 660 536 800 574 924H100Z"/>
+<path fill="none" stroke="#12284c" stroke-width="20" stroke-linejoin="round" d="M594 70L572 100C490 210 442 340 430 474Q428 498 452 498H524C520 660 536 800 574 924L584 960"/>
+</g>
+<g id="eyes" fill="none" stroke="#12284c" stroke-width="44" stroke-linecap="round">
+<path d="M304 356v76M720 356v76"/>
+<path stroke-width="30" d="M222 300Q292 280 346 228M802 300Q732 280 678 228"/>
+</g>
+<g id="cheeks" fill="none" stroke="#12284c" stroke-width="24" stroke-linecap="round">
+<path d="M228 606Q264 676 228 746M796 606Q760 676 796 746"/>
+</g>
+<g id="pacifier" stroke="#12284c" stroke-width="20" stroke-linejoin="round">
+<path fill="#ff9db0" d="M512 576C566 576 592 546 640 546C706 546 744 606 744 676C744 776 640 838 512 838S280 776 280 676C280 606 318 546 384 546C432 546 458 576 512 576Z"/>
+<g fill="none"><circle cx="512" cy="772" r="82" stroke-width="62"/><circle cx="512" cy="772" r="82" stroke="#ffcf33" stroke-width="30"/></g>
+<circle cx="512" cy="676" r="98"/>
+<g stroke="none">
+<path fill="#ff4b4b" d="M512 676Q481 636 512 584A92 92 0 0 1 592 630Q531 629 512 676Z"/>
+<path fill="#ff9f1c" d="M512 676Q531 629 592 630A92 92 0 0 1 592 722Q562 669 512 676Z"/>
+<path fill="#ffdc2e" d="M512 676Q562 669 592 722A92 92 0 0 1 512 768Q543 716 512 676Z"/>
+<path fill="#3fcf5f" d="M512 676Q543 716 512 768A92 92 0 0 1 432 722Q493 723 512 676Z"/>
+<path fill="#22a7f2" d="M512 676Q493 723 432 722A92 92 0 0 1 432 630Q462 683 512 676Z"/>
+<path fill="#a259e6" d="M512 676Q462 683 432 630A92 92 0 0 1 512 584Q481 636 512 676Z"/>
+<circle cx="512" cy="676" r="92" fill="url(#s)"/></g>
+</g>
+</svg>
