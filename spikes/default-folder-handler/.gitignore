@@ -1,0 +1,5 @@
+backup/
+log.txt
+.DS_Store
+FolderProbe.app/Contents/MacOS/
+FolderProbe.app/Contents/_CodeSignature/
