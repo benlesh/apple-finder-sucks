@@ -6,6 +6,8 @@ import Foundation
 public enum GitAction: Hashable, Sendable {
     public enum Changes: Hashable, Sendable { case bring, stash }
     case addAll, stash, restoreStash, pull, push, fetch
+    /// For chosen files and folders. The paths start at the top of the working copy.
+    case add([String]), stashFiles([String]), discard([String]), ignore([GitIgnored])
     /// nil asks what to do with uncommitted files.
     case switchTo(GitBranch, Changes?)
     case newBranch(String)
@@ -16,7 +18,7 @@ public enum GitAction: Hashable, Sendable {
     /// Whether someone has to answer a question before anything happens.
     public var asksFirst: Bool {
         switch self {
-        case .switchTo(_, nil), .newBranch, .discardAll, .cancel: true
+        case .switchTo(_, nil), .newBranch, .discardAll, .discard, .cancel: true
         default: false
         }
     }
@@ -24,19 +26,26 @@ public enum GitAction: Hashable, Sendable {
     public var canStop: Bool { self == .fetch || self == .push || self == .pull }
     public var title: String {
         switch self {
-        case .addAll: "Adding\u{2026}"
-        case .stash: "Stashing\u{2026}"
+        case .addAll, .add: "Adding\u{2026}"
+        case .stash, .stashFiles: "Stashing\u{2026}"
         case .restoreStash: "Restoring the stash\u{2026}"
         case .pull: "Pulling\u{2026}"
         case .push: "Pushing\u{2026}"
         case .fetch: "Fetching\u{2026}"
         case .switchTo(let b, _): "Switching to \(b.name)\u{2026}"
         case .newBranch: "Making the branch\u{2026}"
-        case .discardAll: "Discarding changes\u{2026}"
+        case .ignore: "Adding to .gitignore\u{2026}"
+        case .discardAll, .discard: "Discarding changes\u{2026}"
         case .undoDiscard: "Bringing the changes back\u{2026}"
         case .cancel(let o): "Canceling the \(o.rawValue)\u{2026}"
         }
     }
+}
+
+/// A new file or folder for `.gitignore`.
+public struct GitIgnored: Hashable, Sendable {
+    public var path: String, isFolder: Bool
+    public init(path: String, isFolder: Bool) { self.path = path; self.isFolder = isFolder }
 }
 
 public struct GitCommitRequest: Hashable, Sendable {
@@ -61,12 +70,26 @@ public struct GitWorker: Sendable {
         let r = try await open(root)
         switch action {
         case .addAll:
-            // Adding a file says that its conflict is fixed.
-            let unfixed = try await reader.details(root).files.filter { $0.mark == .conflict && Self.hasConflictMarks(r.safe.root + "/" + $0.path) }.map(\.name)
-            if !unfixed.isEmpty { throw GitError("There are still conflict marks (<<<<<<<) in " + unfixed.prefix(5).joined(separator: ", ") + (unfixed.count > 5 ? " and \(unfixed.count - 5) more" : "") + ". Nothing was added.") }
+            try Self.checkFixed(try await reader.details(root).files, r.safe.root)
             try await r.git(["add", "-u", "--", "."])
             try await r.add(try await r.safe.newFiles().filter { !$0.hasSuffix("/") })
             return GitResult("All changes are staged")
+        case .add(let paths):
+            let files = try await r.safe.files(in: GitTarget(root: root, paths: paths)), more = files.filter { $0.mark != .staged }
+            try Self.checkFixed(files, r.safe.root)
+            try await r.add(more.map(\.path))
+            let what = files.count == 1 ? files[0].name : "\(files.count.formatted()) files"
+            return GitResult(files.isEmpty ? "There is nothing to add" : more.isEmpty ? "Already staged" : "Staged \(what)")
+        case .stashFiles(let paths):
+            let n = try await r.stash(paths).count
+            return GitResult(n == 1 ? "The file is stashed" : "\(n.formatted()) files are stashed")
+        case .discard(let paths):
+            let sha = try await r.stash(paths).sha
+            try await r.git(["stash", "drop", "-q", "stash@{0}"])
+            return GitResult("Changes discarded. \u{2318}Z brings them back.", discarded: sha)
+        case .ignore(let items):
+            try Self.ignore(items, in: r.safe.root)
+            return GitResult(items.count == 1 ? "Added to .gitignore" : "\(items.count.formatted()) items added to .gitignore")
         case .stash:
             guard try await r.stash() != nil else { throw GitError("There is nothing to stash.") }
             return GitResult("Your changes are stashed")
@@ -114,7 +137,7 @@ public struct GitWorker: Sendable {
 
     /// Commits exactly the chosen files. Everything else stays as it was, staged or not.
     public func commit(_ q: GitCommitRequest, in root: String) async throws -> GitResult {
-        let r = try await open(root), now = try await reader.details(root)
+        let r = try await open(root), now = try await reader.details(root, opening: q.files.map(\.path))
         let chosen = Set(q.files.map(\.path)), files = now.files.filter { chosen.contains($0.path) }
         if let gone = q.files.first(where: { f in !files.contains { $0.path == f.path } }) { throw GitError("\u{201C}\(gone.name)\u{201D} has no changes any more. Check the list and try again.") }
         if now.conflicts > 0 { throw GitError("Fix the conflicts first, then choose Add All.") }
@@ -189,14 +212,76 @@ public struct GitWorker: Sendable {
             let after = try await newestStash()
             return after == before ? nil : after
         }
+        /// Stashes only some files. The rest stay as they are, staged or not.
+        func stash(_ paths: [String]) async throws -> (sha: String, count: Int) {
+            if let o = GitReader.operation(safe.gitFolder) { throw GitError("Finish or cancel the \(o.rawValue) first.") }
+            let files = try await safe.files(in: GitTarget(root: safe.root, paths: paths))
+            guard !files.isEmpty else { throw GitError("There are no changes in what you chose.") }
+            if files.contains(where: { $0.mark == .conflict }) { throw GitError("Fix the conflicts first.") }
+            // A new folder goes as a whole, so that an empty one isn't left behind. Not when there are other repositories in it.
+            let inner = try await safe.newFiles().filter { $0.hasSuffix("/") }
+            let folders = paths.filter { p in files.contains { $0.mark == .untracked && $0.path.hasPrefix(p + "/") } && !inner.contains { $0.hasPrefix(p + "/") } && !files.contains { $0.mark != .untracked && $0.path.hasPrefix(p + "/") } }
+            let names = folders + files.flatMap { f in folders.contains { f.path.hasPrefix($0 + "/") } ? [] : [f.path] + (f.old.map { [$0] } ?? []) }
+
+            // Git puts every staged file in a stash, chosen or not. This does it in a copy of the index without the others.
+            let staged = try await git(["diff", "--cached", "--name-only", "--no-renames", "-z"]).text.split(separator: "\0").map(String.init)
+            // It also fails half way on a file whose removal is staged, as in a rename. Those go in as removed but not staged.
+            let removed = Set(try await git(["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=D", "-z"]).text.split(separator: "\0").map(String.init))
+            let mine = Set(files.flatMap { [$0.path] + ($0.old.map { [$0] } ?? []) })
+            let index = safe.gitFolder + "/index", copy = index + "-stash-" + UUID().uuidString
+            defer { try? FileManager.default.removeItem(atPath: copy) }
+            try FileManager.default.copyItem(atPath: index, toPath: copy)
+            var c = self; c.env["GIT_INDEX_FILE"] = copy
+            try await c.unstage(staged.filter { !mine.contains($0) || removed.contains($0) }, hasCommit: true)
+            let before = try await newestStash()
+            do { try await c.git(["--literal-pathspecs", "stash", "push"] + (safe.showsNew ? ["--include-untracked"] : []) + ["--pathspec-from-file=-", "--pathspec-file-nul"], input: list(names)) }
+            catch {
+                let after = try? await newestStash()
+                if after == before { throw error }
+                throw GitError(error.localizedDescription + "\n\nSome files may have gone back to the last commit already. All the changes are in the newest stash.")
+            }
+            guard let sha = try await newestStash(), sha != before else { throw GitError("There are no changes in what you chose.") }
+            // The files have changed. Stopping now must not leave the real index behind them.
+            try await Task.detached { try await unstage(Array(mine), hasCommit: true) }.value
+            return (sha, files.count)
+        }
         /// Puts staged files back as staged when that works, and as plain changes when it doesn't.
         func unstash(_ verb: [String], _ which: String? = nil) async throws {
             let name = which.map { [$0] } ?? []
+            // With other files staged, Git fails half way and unstages them.
+            if try await run(["diff", "--cached", "--quiet"]).status != 0 { try await git(["stash"] + verb + name); return }
             let o = try await run(["stash"] + verb + ["--index"] + name)
             if o.status == 0 { return }
             if (o.text + o.error).contains("Try without --index") { try await git(["stash"] + verb + name); return }
             throw GitError(GitWorker.explain(o.text, o.error, status: o.status))
         }
+    }
+
+    /// Adding a file says that its conflict is fixed.
+    private static func checkFixed(_ files: [GitFile], _ root: String) throws {
+        let unfixed = files.filter { $0.mark == .conflict && hasConflictMarks(root + "/" + $0.path) }.map(\.name)
+        if !unfixed.isEmpty { throw GitError("There are still conflict marks (<<<<<<<) in " + unfixed.prefix(5).joined(separator: ", ") + (unfixed.count > 5 ? " and \(unfixed.count - 5) more" : "") + ". Nothing was added.") }
+    }
+
+    /// The line that ignores exactly this item, and nothing else with the same name.
+    static func ignoreLine(_ i: GitIgnored) -> String {
+        var s = ""
+        for c in i.path { if "\\*?[".contains(c) { s += "\\" }; s.append(c) }
+        if !i.isFolder, s.hasSuffix(" ") { s = s.dropLast() + "\\ " }
+        return "/" + s + (i.isFolder ? "/" : "")
+    }
+    private static func ignore(_ items: [GitIgnored], in root: String) throws {
+        let file = root + "/.gitignore"
+        if items.contains(where: { $0.path.contains(where: \.isNewline) }) { throw GitError("A name with a line break in it can\u{2019}t be put in .gitignore.") }
+        // Git doesn't follow one, and it can lead anywhere.
+        if (try? FileManager.default.destinationOfSymbolicLink(atPath: file)) != nil { throw GitError(".gitignore is a link, so it wasn\u{2019}t changed.") }
+        var d = Data()
+        if FileManager.default.fileExists(atPath: file) { d = try Data(contentsOf: URL(fileURLWithPath: file)) }
+        let end = d.range(of: Data("\r\n".utf8)) == nil ? "\n" : "\r\n"
+        if let last = d.last, last != 10 { d.append(Data(end.utf8)) }
+        let have = Set(d.split(separator: 10).map { String(decoding: $0, as: UTF8.self).trimmingCharacters(in: ["\r"]) })
+        for l in items.map(ignoreLine) where !have.contains(l) { d.append(Data((l + end).utf8)) }
+        try d.write(to: URL(fileURLWithPath: file), options: .atomic)
     }
 
     static func hasConflictMarks(_ file: String) -> Bool {

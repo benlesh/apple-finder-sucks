@@ -79,7 +79,7 @@ The app lists the ones it needs in its `Info.plist`, under `InstallerSettings`. 
 | `showInFinder` | "Show in Finder" in other apps opens this app | No |
 | `drives` | Opening a drive opens this app | Yes |
 
-**The list is empty today, on purpose.** The app ignores folders it is handed, so turning these on would break "Show in Finder" for anyone who installs it. Before adding one to the list, the app must open what it is given and have a switch to turn the setting off again.
+**The list is empty today, on purpose.** The app now opens what it is handed, but there is no switch to turn these off again. Add that before adding one to the list.
 
 Not here: the default app for folders, because macOS 26 refuses it, and Full Disk Access, because only the app itself can tell if it has that. The app should ask when it starts using real files.
 

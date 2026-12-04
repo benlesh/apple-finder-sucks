@@ -31,9 +31,13 @@ import StateMachine
         folder.start { [weak self] e, send in self?.perform(e, send) }
         page.start { [weak self] e, _ in self?.perform(e); return nil }
         naming.start { [weak self] e, send in self?.perform(e, send) }
-        git.start { [source = app.source] e, send in
+        git.start { [weak self, source = app.source] e, send in
             guard case .read(let path) = e else { return nil }
-            return job { do { send(.found(try await source.git(path))) } catch { send(.failed(error.localizedDescription)) } }
+            return job {
+                do { send(.found(try await source.git(path))) } catch { send(.failed(error.localizedDescription)) }
+                // The marks can be the same while the lines in a file are not.
+                if let self, let owner = self.owner, owner.tab === self { owner.gitPanel.send(.changed) }
+            }
         }
         let stream = app.source.changes()
         watchTask = Task { [weak self] in

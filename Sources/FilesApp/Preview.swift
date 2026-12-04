@@ -9,9 +9,15 @@ import SwiftUI
 struct PreviewPanel: View {
     let model: WindowModel
     var body: some View {
-        let items = model.tab.selectedItems
-        Group {
-            if items.count == 1 { ScrollView { one(items[0]) }.id(items[0].path) }
+        let items = model.tab.selectedItems, sides = model.panelFiles?.sides ?? [], panel = model.gitPanel
+        let side = panel.state != .preview && sides.contains(panel.context.side) ? panel.context.side : .preview
+        VStack(spacing: 0) {
+            if !sides.isEmpty {
+                Picker("Show", selection: Binding(get: { side }, set: { model.show($0) })) { ForEach([.preview] + sides, id: \.self) { Text($0.title).tag($0) } }
+                    .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 16).padding(.top, 14)
+            }
+            if side != .preview, let s = model.gitSelection { GitPanel(model: model, selection: s, side: side) }
+            else if items.count == 1 { ScrollView { one(items[0]) }.id(items[0].path) }
             else if items.count > 1 { many(items) }
             else { Text("Select a file to preview it").font(.system(size: 13)).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
@@ -40,7 +46,7 @@ struct PreviewPanel: View {
                     Image(nsImage: Artwork.best(i)).resizable().scaledToFit().frame(width: 130, height: 100).clipShape(.rect(cornerRadius: 6))
                         .rotationEffect(.degrees(Double(n) * 6 - 6)).offset(x: CGFloat(n) * 9 - 12).shadow(color: .black.opacity(0.2), radius: 5, y: 2)
                 }
-            }.frame(height: 150)
+            }.frame(height: 150).accessibilityHidden(true)
             Text("\(items.count.formatted()) items").font(.system(size: 15, weight: .semibold))
             let bytes = items.compactMap(\.size).reduce(0, +)
             if bytes > 0 { Text(Format.size(bytes)).foregroundStyle(.secondary) }
@@ -103,7 +109,7 @@ struct PreviewContent: View {
         }
         .task(id: item.path) { text = await AppState.shared.source.text(item.path) }
     }
-    private var symbol: some View { Image(nsImage: Artwork.icon(item)).resizable().scaledToFit().frame(maxWidth: 128, maxHeight: 128).frame(maxWidth: .infinity).frame(height: min(height, 184)) }
+    private var symbol: some View { Image(nsImage: Artwork.icon(item)).resizable().scaledToFit().frame(maxWidth: 128, maxHeight: 128).accessibilityHidden(true).frame(maxWidth: .infinity).frame(height: min(height, 184)) }
     private var picture: some View { Image(nsImage: Artwork.best(item)).resizable().scaledToFit().clipShape(.rect(cornerRadius: 9)).frame(maxWidth: .infinity).accessibilityLabel("Preview of \(item.name)") }
     private var page: some View {
         VStack(spacing: 8) {
@@ -190,7 +196,7 @@ private struct Player: View {
     }
     private var button: some View {
         Button { machine.send(.toggle) } label: { Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 12)).frame(width: 20, height: 20).contentShape(Rectangle()) }
-            .buttonStyle(.plain).accessibilityLabel(playing ? "Pause" : "Play")
+            .buttonStyle(.plain).help(playing ? "Pause" : "Play").accessibilityLabel(playing ? "Pause" : "Play")
     }
 }
 
@@ -230,7 +236,7 @@ private struct Player: View {
         p.title = "\(i.name) Info"; p.isReleasedWhenClosed = false
         let v = NSHostingView(rootView: VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                Image(nsImage: Artwork.best(i)).resizable().scaledToFit().frame(width: 48, height: 48)
+                Image(nsImage: Artwork.best(i)).resizable().scaledToFit().frame(width: 48, height: 48).accessibilityHidden(true)
                 VStack(alignment: .leading) { Text(i.name).font(.system(size: 14, weight: .semibold)); Text(i.kindName + (i.size.map { ", " + Format.size($0) } ?? "")).foregroundStyle(.secondary) }
             }
             Divider(); Details(item: i)

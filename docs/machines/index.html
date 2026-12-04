@@ -3,7 +3,7 @@
 main{max-width:1200px;margin:auto;padding:32px 24px}h1{margin:0 0 4px;font-size:26px}h2{margin:0;font-size:19px}p{margin:2px 0 12px;color:light-dark(#555,#a8a8a8)}
 nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin:16px 0 28px}a{color:light-dark(#0a58ca,#7db4ff)}section{margin:0 0 44px;scroll-margin-top:16px}.g{overflow:auto}.g svg{max-width:100%;height:auto}</style>
 <main><h1>State machines</h1><p>Drawn from the rules the app runs. A filled dot marks the first state. Amber states run something while they last. A dashed box stands for several states. Blue is the event, gray the condition, and arrows what happens.</p>
-<nav><a href="#folder">Folder</a><a href="#page">Tab page</a><a href="#search">Search</a><a href="#name">Naming a file</a><a href="#path">Path editor</a><a href="#file-job">File job</a><a href="#tab-drag">Dragging a tab</a><a href="#panel">Side panel</a><a href="#sort-options">Sort options</a><a href="#notice">Notice</a><a href="#player">Player</a><a href="#update">App update</a><a href="#installer">Installing itself</a><a href="#git">Git</a><a href="#git-menu">Git menu</a><a href="#git-action">Git action</a><a href="#git-commit">Commit window</a></nav>
+<nav><a href="#folder">Folder</a><a href="#page">Tab page</a><a href="#search">Search</a><a href="#name">Naming a file</a><a href="#path">Path editor</a><a href="#file-job">File job</a><a href="#tab-drag">Dragging a tab</a><a href="#panel">Side panel</a><a href="#sort-options">Sort options</a><a href="#notice">Notice</a><a href="#player">Player</a><a href="#update">App update</a><a href="#installer">Installing itself</a><a href="#git">Git</a><a href="#git-menu">Git menu</a><a href="#git-action">Git action</a><a href="#git-commit">Commit window</a><a href="#git-panel">Git in the side panel</a><a href="#git-history">History</a></nav>
 <section id="folder"><h2>Folder</h2><p>One tab's folder: history, loading, sorting and selection. 4 states, 19 rules.</p><div class="g"><svg width="534pt" height="1169pt"
  viewBox="0.00 0.00 534.00 1169.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <title>Folder</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
@@ -1047,80 +1047,82 @@ nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin:16px 0 28px}a{color:light-da
 </g>
 </svg>
 </div></section>
-<section id="panel"><h2>Side panel</h2><p>The preview. Automatic opens it for the file types chosen in Settings. 3 states, 5 rules.</p><div class="g"><svg width="601pt" height="358pt"
- viewBox="0.00 0.00 601.00 358.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<section id="panel"><h2>Side panel</h2><p>The preview. Automatic opens it for the file types chosen in Settings. 3 states, 6 rules.</p><div class="g"><svg width="609pt" height="403pt"
+ viewBox="0.00 0.00 609.00 403.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <title>Side panel</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
-<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 336.12)">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 380.92)">
 
 <!-- start -->
 <g id="node1" class="node">
 
-<ellipse cx="256.5" cy="-308.76" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+<ellipse cx="261.09" cy="-353.56" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
 </g>
 <!-- automatic -->
 <g id="node2" class="node">
 
-<path d="M291.44,-262C291.44,-262 221.55,-262 221.55,-262 215.55,-262 209.55,-256 209.55,-250 209.55,-250 209.55,-238 209.55,-238 209.55,-232 215.55,-226 221.55,-226 221.55,-226 291.44,-226 291.44,-226 297.44,-226 303.44,-232 303.44,-238 303.44,-238 303.44,-250 303.44,-250 303.44,-256 297.44,-262 291.44,-262" class="f-c4 s-c5"/>
-<text xml:space="preserve" text-anchor="start" x="221.07" y="-240.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">automatic</text>
+<path d="M296.03,-306.8C296.03,-306.8 226.14,-306.8 226.14,-306.8 220.14,-306.8 214.14,-300.8 214.14,-294.8 214.14,-294.8 214.14,-282.8 214.14,-282.8 214.14,-276.8 220.14,-270.8 226.14,-270.8 226.14,-270.8 296.03,-270.8 296.03,-270.8 302.03,-270.8 308.03,-276.8 308.03,-282.8 308.03,-282.8 308.03,-294.8 308.03,-294.8 308.03,-300.8 302.03,-306.8 296.03,-306.8" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="225.66" y="-285.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">automatic</text>
 </g>
 <!-- start&#45;&gt;automatic -->
 <g id="edge1" class="edge">
 
-<path fill="none" d="M256.5,-302.84C256.5,-295.97 256.5,-283.04 256.5,-271.13" class="s-c6"/>
-<polygon points="259.12,-271.37 256.5,-263.87 253.87,-271.37 259.12,-271.37" class="f-c6 s-c6"/>
+<path fill="none" d="M261.09,-347.64C261.09,-340.77 261.09,-327.84 261.09,-315.93" class="s-c6"/>
+<polygon points="263.71,-316.17 261.09,-308.67 258.46,-316.17 263.71,-316.17" class="f-c6 s-c6"/>
 </g>
 <!-- previewOpen -->
 <g id="node3" class="node">
 
-<path d="M180.94,-149C180.94,-149 86.05,-149 86.05,-149 80.05,-149 74.05,-143 74.05,-137 74.05,-137 74.05,-125 74.05,-125 74.05,-119 80.05,-113 86.05,-113 86.05,-113 180.94,-113 180.94,-113 186.94,-113 192.94,-119 192.94,-125 192.94,-125 192.94,-137 192.94,-137 192.94,-143 186.94,-149 180.94,-149" class="f-c4 s-c5"/>
-<text xml:space="preserve" text-anchor="start" x="85.57" y="-127.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">preview open</text>
+<path d="M185.54,-171.4C185.54,-171.4 90.64,-171.4 90.64,-171.4 84.64,-171.4 78.64,-165.4 78.64,-159.4 78.64,-159.4 78.64,-147.4 78.64,-147.4 78.64,-141.4 84.64,-135.4 90.64,-135.4 90.64,-135.4 185.54,-135.4 185.54,-135.4 191.54,-135.4 197.54,-141.4 197.54,-147.4 197.54,-147.4 197.54,-159.4 197.54,-159.4 197.54,-165.4 191.54,-171.4 185.54,-171.4" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="90.16" y="-149.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">preview open</text>
 </g>
 <!-- automatic&#45;&gt;previewOpen -->
 <g id="edge2" class="edge">
 
-<path fill="none" d="M209.15,-240.8C183.78,-236.96 154.36,-227.68 137.48,-206 127.1,-192.68 126.32,-173.57 128.02,-158.1" class="s-c6"/>
-<polygon points="130.57,-158.79 129.04,-150.99 125.38,-158.04 130.57,-158.79" class="f-c6 s-c6"/>
-<text xml:space="preserve" text-anchor="start" x="146.48" y="-195.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
-<text xml:space="preserve" text-anchor="start" x="146.48" y="-177.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<path fill="none" d="M213.94,-285.73C188.47,-281.94 158.88,-272.67 142.07,-250.8 126.86,-231.02 128,-201.62 131.62,-180.49" class="s-c6"/>
+<polygon points="134.18,-181.06 133.05,-173.2 129.03,-180.05 134.18,-181.06" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="151.07" y="-240" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
+<text xml:space="preserve" text-anchor="start" x="151.07" y="-222.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="151.07" y="-202.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">open</text>
 </g>
 <!-- previewClosed -->
 <g id="node4" class="node">
 
-<path d="M251.79,-36C251.79,-36 145.2,-36 145.2,-36 139.2,-36 133.2,-30 133.2,-24 133.2,-24 133.2,-12 133.2,-12 133.2,-6 139.2,0 145.2,0 145.2,0 251.79,0 251.79,0 257.79,0 263.79,-6 263.79,-12 263.79,-12 263.79,-24 263.79,-24 263.79,-30 257.79,-36 251.79,-36" class="f-c4 s-c5"/>
-<text xml:space="preserve" text-anchor="start" x="144.72" y="-14.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">preview closed</text>
+<path d="M256.38,-36C256.38,-36 149.79,-36 149.79,-36 143.79,-36 137.79,-30 137.79,-24 137.79,-24 137.79,-12 137.79,-12 137.79,-6 143.79,0 149.79,0 149.79,0 256.38,0 256.38,0 262.38,0 268.38,-6 268.38,-12 268.38,-12 268.38,-24 268.38,-24 268.38,-30 262.38,-36 256.38,-36" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="149.31" y="-14.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">preview closed</text>
 </g>
 <!-- automatic&#45;&gt;previewClosed -->
 <g id="edge3" class="edge">
 
-<path fill="none" d="M258.21,-225.72C260.86,-191.45 263.05,-113.25 235.5,-56 233.22,-51.28 230.1,-46.81 226.62,-42.72" class="s-c6"/>
-<polygon points="228.6,-40.99 221.55,-37.31 224.77,-44.58 228.6,-40.99" class="f-c6 s-c6"/>
-<text xml:space="preserve" text-anchor="start" x="267.56" y="-143.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
-<text xml:space="preserve" text-anchor="start" x="267.56" y="-126" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if the selection previews by</text>
-<text xml:space="preserve" text-anchor="start" x="267.56" y="-110.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">itself</text>
+<path fill="none" d="M263.36,-270.48C267.83,-230.5 274.53,-129.56 240.09,-56 237.87,-51.26 234.77,-46.77 231.3,-42.67" class="s-c6"/>
+<polygon points="233.28,-40.95 226.24,-37.26 229.45,-44.53 233.28,-40.95" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="275.26" y="-166" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
+<text xml:space="preserve" text-anchor="start" x="275.26" y="-148.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if the selection previews by</text>
+<text xml:space="preserve" text-anchor="start" x="275.26" y="-133.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">itself</text>
 </g>
 <!-- previewOpen&#45;&gt;previewClosed -->
 <g id="edge4" class="edge">
 
-<path fill="none" d="M73.58,-125.11C48.62,-119.77 21.9,-109.01 6.48,-87.6 -1.73,-76.2 -2.46,-66.83 6.48,-56 21.49,-37.82 76.71,-28.48 124.1,-23.73" class="s-c6"/>
-<polygon points="124.12,-26.37 131.34,-23.04 123.63,-21.14 124.12,-26.37" class="f-c6 s-c6"/>
-<text xml:space="preserve" text-anchor="start" x="15.48" y="-69.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
+<path fill="none" d="M78.17,-147.51C53.21,-142.17 26.49,-131.41 11.07,-110 -2.96,-90.53 -4.21,-74.51 11.07,-56 26.08,-37.82 81.3,-28.48 128.69,-23.73" class="s-c6"/>
+<polygon points="128.72,-26.37 135.93,-23.04 128.22,-21.14 128.72,-26.37" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="20.07" y="-80.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
 </g>
 <!-- previewClosed&#45;&gt;automatic -->
 <g id="edge5" class="edge">
 
-<path fill="none" d="M264.05,-27.4C312.96,-37.49 376.61,-59.54 408.5,-107.6 440.9,-156.44 367.53,-198.82 311.83,-222.62" class="s-c6"/>
-<polygon points="311.06,-220.1 305.15,-225.41 313.08,-224.94 311.06,-220.1" class="f-c6 s-c6"/>
-<text xml:space="preserve" text-anchor="start" x="425.46" y="-143.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
-<text xml:space="preserve" text-anchor="start" x="425.46" y="-126" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if the selection previews by</text>
-<text xml:space="preserve" text-anchor="start" x="425.46" y="-110.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">itself</text>
+<path fill="none" d="M268.76,-33.73C318.79,-48.77 384.3,-77.59 416.09,-130 450.51,-186.76 367.77,-238.82 310.4,-266.64" class="s-c6"/>
+<polygon points="309.5,-264.16 303.85,-269.76 311.75,-268.91 309.5,-264.16" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="433.2" y="-166" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
+<text xml:space="preserve" text-anchor="start" x="433.2" y="-148.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if the selection previews by</text>
+<text xml:space="preserve" text-anchor="start" x="433.2" y="-133.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">itself</text>
 </g>
 <!-- previewClosed&#45;&gt;previewOpen -->
 <g id="edge6" class="edge">
 
-<path fill="none" d="M157.28,-36.38C149.47,-41.55 142.25,-48.03 137.48,-56 128.99,-70.17 128.01,-88.73 129.15,-103.72" class="s-c6"/>
-<polygon points="126.52,-103.83 129.92,-111.02 131.74,-103.28 126.52,-103.83" class="f-c6 s-c6"/>
-<text xml:space="preserve" text-anchor="start" x="146.48" y="-76.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
-<text xml:space="preserve" text-anchor="start" x="146.48" y="-59.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<path fill="none" d="M161.8,-36.34C153.99,-41.51 146.79,-48 142.07,-56 129.59,-77.14 130.09,-105.67 132.8,-126.2" class="s-c6"/>
+<polygon points="130.19,-126.51 133.93,-133.52 135.38,-125.7 130.19,-126.51" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="151.07" y="-99.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">toggle preview</text>
+<text xml:space="preserve" text-anchor="start" x="151.07" y="-81.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="151.07" y="-61.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">open</text>
 </g>
 </g>
 </svg>
@@ -2267,6 +2269,282 @@ nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin:16px 0 28px}a{color:light-da
 <polygon points="182.43,-24.58 174.71,-26.46 181.92,-29.81 182.43,-24.58" class="f-c6 s-c6"/>
 <text xml:space="preserve" text-anchor="start" x="420.99" y="-143.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">cancel</text>
 <text xml:space="preserve" text-anchor="start" x="420.99" y="-125.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ close</text>
+</g>
+</g>
+</svg>
+</div></section>
+<section id="git-panel"><h2>Git in the side panel</h2><p>Preview, Diff, History or Blame. What Git says is read for the selected files, and again when they change. 5 states, 9 rules.</p><div class="g"><svg width="975pt" height="368pt"
+ viewBox="0.00 0.00 975.00 368.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>Git in the side panel</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 346.4)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="60.95" cy="-306.8" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- preview -->
+<g id="node2" class="node">
+
+<path d="M163.89,-186.8C163.89,-186.8 12,-186.8 12,-186.8 6,-186.8 0,-180.8 0,-174.8 0,-174.8 0,-119.6 0,-119.6 0,-113.6 6,-107.6 12,-107.6 12,-107.6 163.89,-107.6 163.89,-107.6 169.89,-107.6 175.89,-113.6 175.89,-119.6 175.89,-119.6 175.89,-174.8 175.89,-174.8 175.89,-180.8 169.89,-186.8 163.89,-186.8" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-167.1" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">preview</text>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-145.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">select</text>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-130.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the files, and drop</text>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-117" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">what was shown for others</text>
+</g>
+<!-- start&#45;&gt;preview -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M61.78,-300.91C64.49,-285.12 73.21,-234.24 79.84,-195.51" class="s-c6"/>
+<polygon points="82.37,-196.28 81.05,-188.44 77.2,-195.39 82.37,-196.28" class="f-c6 s-c6"/>
+</g>
+<!-- nothing -->
+<g id="node3" class="node">
+
+<path d="M740.95,-165.2C740.95,-165.2 686.94,-165.2 686.94,-165.2 680.94,-165.2 674.94,-159.2 674.94,-153.2 674.94,-153.2 674.94,-141.2 674.94,-141.2 674.94,-135.2 680.94,-129.2 686.94,-129.2 686.94,-129.2 740.95,-129.2 740.95,-129.2 746.95,-129.2 752.95,-135.2 752.95,-141.2 752.95,-141.2 752.95,-153.2 752.95,-153.2 752.95,-159.2 746.95,-165.2 740.95,-165.2" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="686.46" y="-143.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">nothing</text>
+</g>
+<!-- reading -->
+<g id="node4" class="node">
+
+<path d="M391.34,-170C391.34,-170 330.55,-170 330.55,-170 324.55,-170 318.55,-164 318.55,-158 318.55,-158 318.55,-136.4 318.55,-136.4 318.55,-130.4 324.55,-124.4 330.55,-124.4 330.55,-124.4 391.34,-124.4 391.34,-124.4 397.34,-124.4 403.34,-130.4 403.34,-136.4 403.34,-136.4 403.34,-158 403.34,-158 403.34,-164 397.34,-170 391.34,-170" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="330.07" y="-150.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">reading</text>
+<text xml:space="preserve" text-anchor="start" x="330.07" y="-133.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: ask Git</text>
+</g>
+<!-- reading&#45;&gt;reading -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M403.75,-161.25C420.92,-162.05 435.34,-157.36 435.34,-147.2 435.34,-138.86 425.64,-134.22 412.68,-133.25" class="s-c6"/>
+<polygon points="412.8,-130.63 405.27,-133.17 412.74,-135.88 412.8,-130.63" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="444.34" y="-144.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">changed</text>
+</g>
+<!-- shown -->
+<g id="node5" class="node">
+
+<path d="M301.21,-36C301.21,-36 254.68,-36 254.68,-36 248.68,-36 242.68,-30 242.68,-24 242.68,-24 242.68,-12 242.68,-12 242.68,-6 248.68,0 254.68,0 254.68,0 301.21,0 301.21,0 307.21,0 313.21,-6 313.21,-12 313.21,-12 313.21,-24 313.21,-24 313.21,-30 307.21,-36 301.21,-36" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="254.2" y="-14.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">shown</text>
+</g>
+<!-- reading&#45;&gt;shown -->
+<g id="edge3" class="edge">
+
+<path fill="none" d="M318.46,-146.42C274.04,-144.09 206.27,-132.74 173.07,-87.6 164.74,-76.29 164.95,-67.46 173.07,-56 186.8,-36.59 211.59,-27.29 233.62,-22.87" class="s-c6"/>
+<polygon points="233.8,-25.5 240.73,-21.62 232.89,-20.33 233.8,-25.5" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="182.07" y="-76.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">found</text>
+<text xml:space="preserve" text-anchor="start" x="182.07" y="-59.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the answer</text>
+</g>
+<!-- failed -->
+<g id="node6" class="node">
+
+<path d="M462.05,-36C462.05,-36 423.84,-36 423.84,-36 417.84,-36 411.84,-30 411.84,-24 411.84,-24 411.84,-12 411.84,-12 411.84,-6 417.84,0 423.84,0 423.84,0 462.05,0 462.05,0 468.05,0 474.05,-6 474.05,-12 474.05,-12 474.05,-24 474.05,-24 474.05,-30 468.05,-36 462.05,-36" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="423.36" y="-14.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">failed</text>
+</g>
+<!-- reading&#45;&gt;failed -->
+<g id="edge4" class="edge">
+
+<path fill="none" d="M369.76,-123.97C377.81,-105 390.79,-77.48 406.24,-56 409.5,-51.47 413.32,-46.97 417.24,-42.76" class="s-c6"/>
+<polygon points="419.02,-44.69 422.36,-37.49 415.25,-41.03 419.02,-44.69" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="415.24" y="-76.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="415.24" y="-59.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ keep the error</text>
+</g>
+<!-- shown&#45;&gt;reading -->
+<g id="edge5" class="edge">
+
+<path fill="none" d="M288.42,-36.34C296.92,-50.29 309.31,-70.35 320.6,-87.6 326.9,-97.22 333.96,-107.6 340.38,-116.9" class="s-c6"/>
+<polygon points="338.08,-118.19 344.51,-122.86 342.4,-115.2 338.08,-118.19" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="329.6" y="-69.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">changed</text>
+</g>
+<!-- failed&#45;&gt;reading -->
+<g id="edge6" class="edge">
+
+<path fill="none" d="M474.3,-31.46C484.69,-37.27 495.09,-45.32 500.95,-56 507.7,-68.32 508.73,-75.91 500.95,-87.6 481.33,-117.07 443.74,-131.75 412.44,-139.05" class="s-c6"/>
+<polygon points="412.06,-136.44 405.28,-140.59 413.17,-141.57 412.06,-136.44" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="515.4" y="-69.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">changed</text>
+</g>
+<!-- group0 -->
+<g id="node7" class="node">
+
+<path fill="none" stroke-dasharray="5,2" d="M307.65,-324.8C307.65,-324.8 252.24,-324.8 252.24,-324.8 246.24,-324.8 240.24,-318.8 240.24,-312.8 240.24,-312.8 240.24,-300.8 240.24,-300.8 240.24,-294.8 246.24,-288.8 252.24,-288.8 252.24,-288.8 307.65,-288.8 307.65,-288.8 313.65,-288.8 319.65,-294.8 319.65,-300.8 319.65,-300.8 319.65,-312.8 319.65,-312.8 319.65,-318.8 313.65,-324.8 307.65,-324.8" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="251.76" y="-303.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state</text>
+</g>
+<!-- group0&#45;&gt;preview -->
+<g id="edge7" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M240.01,-305.54C207.47,-303.25 162.26,-295.04 132.94,-268.8 112.09,-250.13 100.87,-220.87 94.85,-195.84" class="s-c6"/>
+<polygon points="97.45,-195.42 93.26,-188.67 92.32,-196.56 97.45,-195.42" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="141.94" y="-250.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">show</text>
+<text xml:space="preserve" text-anchor="start" x="141.94" y="-232.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is the preview</text>
+<text xml:space="preserve" text-anchor="start" x="141.94" y="-217.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ drop what was shown</text>
+</g>
+<!-- group0&#45;&gt;nothing -->
+<g id="edge8" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M320.11,-302.93C347.87,-299.04 384.12,-289.96 408.95,-268.8 432.11,-249.06 414.18,-225.72 438.01,-206.8 455.73,-192.74 591.57,-168.46 665.83,-156.03" class="s-c6"/>
+<polygon points="666.1,-158.64 673.07,-154.82 665.24,-153.46 666.1,-158.64" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="447.01" y="-250.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">show</text>
+<text xml:space="preserve" text-anchor="start" x="447.01" y="-232.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="447.01" y="-217.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the side</text>
+</g>
+<!-- group0&#45;&gt;reading -->
+<g id="edge9" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M274.58,-288.56C269.18,-267.87 263.41,-232.72 276.93,-206.8 284.43,-192.43 297.23,-180.87 310.62,-171.93" class="s-c6"/>
+<polygon points="311.85,-174.26 316.8,-168.04 309.05,-169.81 311.85,-174.26" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="285.93" y="-250.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">show</text>
+<text xml:space="preserve" text-anchor="start" x="285.93" y="-232.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if the files have that side</text>
+<text xml:space="preserve" text-anchor="start" x="285.93" y="-217.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the side</text>
+</g>
+<!-- group1 -->
+<g id="node8" class="node">
+
+<path fill="none" stroke-dasharray="5,2" d="M772.06,-324.8C772.06,-324.8 619.83,-324.8 619.83,-324.8 613.83,-324.8 607.83,-318.8 607.83,-312.8 607.83,-312.8 607.83,-300.8 607.83,-300.8 607.83,-294.8 613.83,-288.8 619.83,-288.8 619.83,-288.8 772.06,-288.8 772.06,-288.8 778.06,-288.8 784.06,-294.8 784.06,-300.8 784.06,-300.8 784.06,-312.8 784.06,-312.8 784.06,-318.8 778.06,-324.8 772.06,-324.8" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="619.35" y="-303.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state except preview</text>
+</g>
+<!-- group1&#45;&gt;nothing -->
+<g id="edge10" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M740.45,-288.34C748.24,-283.23 755.33,-276.8 759.95,-268.8 773.72,-244.93 768.95,-232.84 759.95,-206.8 755.48,-193.89 746.87,-181.66 738.3,-171.74" class="s-c6"/>
+<polygon points="740.42,-170.17 733.43,-166.38 736.53,-173.7 740.42,-170.17" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="777.57" y="-258" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">select</text>
+<text xml:space="preserve" text-anchor="start" x="777.57" y="-240.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="777.57" y="-225.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the files, and drop</text>
+<text xml:space="preserve" text-anchor="start" x="777.57" y="-210" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">what was shown for others</text>
+</g>
+<!-- group1&#45;&gt;reading -->
+<g id="edge11" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M620.73,-288.4C609.26,-283.41 598.22,-277 589.09,-268.8 566.45,-248.44 583.06,-226.62 559.95,-206.8 518.51,-171.27 456.39,-157.27 412.6,-151.76" class="s-c6"/>
+<polygon points="413.08,-149.17 405.32,-150.91 412.47,-154.39 413.08,-149.17" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="598.09" y="-258" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">select</text>
+<text xml:space="preserve" text-anchor="start" x="598.09" y="-240.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if the files have that side</text>
+<text xml:space="preserve" text-anchor="start" x="598.09" y="-225.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the files, and drop</text>
+<text xml:space="preserve" text-anchor="start" x="598.09" y="-210" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">what was shown for others</text>
+</g>
+</g>
+</svg>
+</div></section>
+<section id="git-history"><h2>History</h2><p>The chosen commit and what it changed. A commit never changes, so it isn't read again when the list is. 4 states, 7 rules.</p><div class="g"><svg width="622pt" height="520pt"
+ viewBox="0.00 0.00 622.00 520.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>History</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 498.4)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="6.61" cy="-438.4" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- empty -->
+<g id="node2" class="node">
+
+<path d="M55.22,-269.8C55.22,-269.8 12,-269.8 12,-269.8 6,-269.8 0,-263.8 0,-257.8 0,-257.8 0,-245.8 0,-245.8 0,-239.8 6,-233.8 12,-233.8 12,-233.8 55.22,-233.8 55.22,-233.8 61.22,-233.8 67.22,-239.8 67.22,-245.8 67.22,-245.8 67.22,-257.8 67.22,-257.8 67.22,-263.8 61.22,-269.8 55.22,-269.8" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-248.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">empty</text>
+</g>
+<!-- start&#45;&gt;empty -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M7.33,-432.46C10.5,-410.78 23.32,-323.14 29.81,-278.79" class="s-c6"/>
+<polygon points="32.38,-279.32 30.87,-271.52 27.19,-278.56 32.38,-279.32" class="f-c6 s-c6"/>
+</g>
+<!-- reading -->
+<g id="node3" class="node">
+
+<path d="M336.06,-274.6C336.06,-274.6 195.16,-274.6 195.16,-274.6 189.16,-274.6 183.16,-268.6 183.16,-262.6 183.16,-262.6 183.16,-241 183.16,-241 183.16,-235 189.16,-229 195.16,-229 195.16,-229 336.06,-229 336.06,-229 342.06,-229 348.06,-235 348.06,-241 348.06,-241 348.06,-262.6 348.06,-262.6 348.06,-268.6 342.06,-274.6 336.06,-274.6" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="194.68" y="-254.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">reading</text>
+<text xml:space="preserve" text-anchor="start" x="194.68" y="-238.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: ask Git what it changed</text>
+</g>
+<!-- reading&#45;&gt;reading -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M348.43,-266.76C366.73,-265.36 380.06,-260.37 380.06,-251.8 380.06,-244.64 370.74,-239.98 356.99,-237.82" class="s-c6"/>
+<polygon points="357.68,-235.26 349.93,-237.01 357.08,-240.47 357.68,-235.26" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="389.06" y="-272" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">choose</text>
+<text xml:space="preserve" text-anchor="start" x="389.06" y="-254.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is another one in the</text>
+<text xml:space="preserve" text-anchor="start" x="389.06" y="-239.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">list</text>
+<text xml:space="preserve" text-anchor="start" x="389.06" y="-224" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ choose it</text>
+</g>
+<!-- shown -->
+<g id="node4" class="node">
+
+<path d="M204.31,-118.8C204.31,-118.8 46.91,-118.8 46.91,-118.8 40.91,-118.8 34.91,-112.8 34.91,-106.8 34.91,-106.8 34.91,-12 34.91,-12 34.91,-6 40.91,0 46.91,0 46.91,0 204.31,0 204.31,0 210.31,0 216.31,-6 216.31,-12 216.31,-12 216.31,-106.8 216.31,-106.8 216.31,-112.8 210.31,-118.8 204.31,-118.8" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-99.1" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">shown</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-77.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">list</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-62.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if the same commit stays</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-49" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">chosen</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-35.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the commits, and choose</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-22.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">the wanted one, the same one</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-9.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">or the newest</text>
+</g>
+<!-- reading&#45;&gt;shown -->
+<g id="edge3" class="edge">
+
+<path fill="none" d="M182.78,-240.58C134.17,-232.69 79.42,-219.86 64.52,-200.8 47.38,-178.88 54.47,-151.41 68.84,-126.6" class="s-c6"/>
+<polygon points="71.03,-128.05 72.72,-120.28 66.56,-125.3 71.03,-128.05" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="73.52" y="-174.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">found</text>
+<text xml:space="preserve" text-anchor="start" x="73.52" y="-157.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the diff</text>
+</g>
+<!-- failed -->
+<g id="node5" class="node">
+
+<path d="M430.72,-77.4C430.72,-77.4 392.5,-77.4 392.5,-77.4 386.5,-77.4 380.5,-71.4 380.5,-65.4 380.5,-65.4 380.5,-53.4 380.5,-53.4 380.5,-47.4 386.5,-41.4 392.5,-41.4 392.5,-41.4 430.72,-41.4 430.72,-41.4 436.72,-41.4 442.72,-47.4 442.72,-53.4 442.72,-53.4 442.72,-65.4 442.72,-65.4 442.72,-71.4 436.72,-77.4 430.72,-77.4" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="392.02" y="-55.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">failed</text>
+</g>
+<!-- reading&#45;&gt;failed -->
+<g id="edge4" class="edge">
+
+<path fill="none" d="M287.95,-228.93C295.92,-220.53 304.64,-210.6 311.61,-200.8 329.74,-175.31 327.27,-164.63 344.9,-138.8 358.1,-119.47 375.25,-99.4 388.85,-84.41" class="s-c6"/>
+<polygon points="390.67,-86.31 393.8,-79.01 386.8,-82.77 390.67,-86.31" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="353.9" y="-174.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="353.9" y="-157.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ keep the error</text>
+</g>
+<!-- shown&#45;&gt;reading -->
+<g id="edge5" class="edge">
+
+<path fill="none" d="M144.41,-119.17C155.59,-151.57 169.72,-187.8 180.82,-200.8 188.49,-209.8 198.21,-217.58 208.32,-224.16" class="s-c6"/>
+<polygon points="206.67,-226.22 214.43,-227.93 209.43,-221.76 206.67,-226.22" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="189.82" y="-190" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">choose</text>
+<text xml:space="preserve" text-anchor="start" x="189.82" y="-172.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is another one in the</text>
+<text xml:space="preserve" text-anchor="start" x="189.82" y="-157.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">list</text>
+<text xml:space="preserve" text-anchor="start" x="189.82" y="-142" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ choose it</text>
+</g>
+<!-- failed&#45;&gt;reading -->
+<g id="edge6" class="edge">
+
+<path fill="none" d="M422.98,-77.87C440.04,-106.49 467.42,-163.87 439.61,-200.8 428.84,-215.09 393.23,-226.57 357,-234.9" class="s-c6"/>
+<polygon points="356.51,-232.31 349.77,-236.51 357.66,-237.44 356.51,-232.31" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="460.51" y="-190" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">choose</text>
+<text xml:space="preserve" text-anchor="start" x="460.51" y="-172.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is another one in the</text>
+<text xml:space="preserve" text-anchor="start" x="460.51" y="-157.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">list</text>
+<text xml:space="preserve" text-anchor="start" x="460.51" y="-142" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ choose it</text>
+</g>
+<!-- group0 -->
+<g id="node6" class="node">
+
+<path fill="none" stroke-dasharray="5,2" d="M261.38,-476.8C261.38,-476.8 127.84,-476.8 127.84,-476.8 121.84,-476.8 115.84,-470.8 115.84,-464.8 115.84,-464.8 115.84,-412 115.84,-412 115.84,-406 121.84,-400 127.84,-400 127.84,-400 261.38,-400 261.38,-400 267.38,-400 273.38,-406 273.38,-412 273.38,-412 273.38,-464.8 273.38,-464.8 273.38,-470.8 267.38,-476.8 261.38,-476.8" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="127.36" y="-458.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state</text>
+<text xml:space="preserve" text-anchor="start" x="127.36" y="-438.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">want</text>
+<text xml:space="preserve" text-anchor="start" x="127.36" y="-422.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember it for when the</text>
+<text xml:space="preserve" text-anchor="start" x="127.36" y="-409.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">list comes</text>
+</g>
+<!-- group0&#45;&gt;empty -->
+<g id="edge7" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M115.36,-421.13C92.11,-412.59 68.78,-399.63 53.25,-380 30.46,-351.18 28.84,-306.91 30.6,-278.93" class="s-c6"/>
+<polygon points="33.21,-279.3 31.18,-271.62 27.97,-278.88 33.21,-279.3" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-369.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">list</text>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-351.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if there are none</text>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-336.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the commits, and choose</text>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-321.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">the wanted one, the same one</text>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-306" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">or the newest</text>
+</g>
+<!-- group0&#45;&gt;reading -->
+<g id="edge8" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M219.64,-399.58C223.28,-393.2 226.76,-386.52 229.61,-380 243.41,-348.39 253.41,-310.06 259.32,-283.79" class="s-c6"/>
+<polygon points="261.88,-284.4 260.92,-276.51 256.75,-283.27 261.88,-284.4" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-369.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">list</text>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-351.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-336.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the commits, and choose</text>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-321.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">the wanted one, the same one</text>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-306" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">or the newest</text>
 </g>
 </g>
 </svg>

@@ -162,7 +162,9 @@ private final class TabCell: NSView {
         label.lineBreakMode = .byTruncatingTail; label.font = .systemFont(ofSize: 13)
         closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close tab")?.withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
         closeButton.isBordered = false; closeButton.target = self; closeButton.action = #selector(closeTab)
-        closeButton.setAccessibilityLabel("Close tab")
+        closeButton.toolTip = "Close tab"
+        // The tab itself says its name.
+        icon.cell?.setAccessibilityElement(false); label.cell?.setAccessibilityElement(false)
         [icon, label, closeButton].forEach(addSubview)
         setAccessibilityElement(true); setAccessibilityRole(.radioButton)
     }
@@ -178,7 +180,7 @@ private final class TabCell: NSView {
         label.textColor = active ? .labelColor : .secondaryLabelColor
         icon.contentTintColor = label.textColor
         closeButton.contentTintColor = label.textColor
-        setAccessibilityLabel(title); setAccessibilityValue(active)
+        setAccessibilityLabel(title); setAccessibilityValue(active); closeButton.setAccessibilityLabel("Close tab \(title)")
         needsDisplay = true
     }
     override var wantsUpdateLayer: Bool { true }

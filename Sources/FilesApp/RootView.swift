@@ -18,10 +18,10 @@ struct RootView: View {
             .zIndex(2) // path suggestions hang down over the files
             HStack(spacing: 0) {
                 Sidebar(model: model).frame(width: model.sidebarWidth)
-                Splitter(width: $model.sidebarWidth, range: 160...340, direction: 1)
+                Splitter(title: "Sidebar width", width: $model.sidebarWidth, range: 160...340, direction: 1)
                 content.frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .controlBackgroundColor))
                 if model.previewOpen {
-                    Splitter(width: $model.panelWidth, range: 260...560, direction: -1)
+                    Splitter(title: "Preview panel width", width: $model.panelWidth, range: 260...560, direction: -1)
                     PreviewPanel(model: model).frame(width: model.panelWidth).background(Color(nsColor: .controlBackgroundColor))
                 }
             }
@@ -39,6 +39,8 @@ struct RootView: View {
         }
         .animation(.easeOut(duration: 0.15), value: model.notice)
         .ignoresSafeArea()
+        .onChange(of: model.notice) { _, n in if let n { announce(n) } }
+        .onChange(of: model.panelFiles, initial: true) { _, f in model.gitPanel.send(.select(f)) }
         .onChange(of: model.tab.title, initial: true) { _, t in model.window?.title = t } // shown in the Window menu and Mission Control
     }
 
@@ -62,6 +64,7 @@ struct RootView: View {
 
 /// A one-point line with a wider invisible grab area.
 struct Splitter: View {
+    let title: String
     @Binding var width: CGFloat
     let range: ClosedRange<CGFloat>, direction: CGFloat
     @State private var start: CGFloat?
@@ -75,6 +78,8 @@ struct Splitter: View {
                         .onEnded { _ in start = nil })
             }
             .zIndex(1)
+            .accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityValue("\(Int(width)) points")
+            .accessibilityAdjustableAction { d in width = min(range.upperBound, max(range.lowerBound, width + (d == .increment ? 20 : -20))) }
     }
 }
 
@@ -87,11 +92,11 @@ struct StatusBar: View {
             Spacer()
             if tab.search == nil, tab.viewMode.isGrid {
                 HStack(spacing: 6) {
-                    Image(systemName: "photo").font(.system(size: 9))
+                    Image(systemName: "photo").font(.system(size: 9)).accessibilityHidden(true)
                     Slider(value: Binding(get: { Double([.small, .medium, .large].firstIndex(of: tab.viewMode) ?? 1) },
                                           set: { tab.viewMode = [.small, .medium, .large][Int($0.rounded())] }), in: 0...2, step: 1)
-                        .controlSize(.mini).frame(width: 90).accessibilityLabel("Icon size")
-                    Image(systemName: "photo").font(.system(size: 13))
+                        .controlSize(.mini).frame(width: 90).accessibilityLabel("Icon size").accessibilityValue(tab.viewMode == .small ? "Small" : tab.viewMode == .medium ? "Medium" : "Large").help("Icon size (\u{2318}2 to \u{2318}4)")
+                    Image(systemName: "photo").font(.system(size: 13)).accessibilityHidden(true)
                 }
             }
             if tab.search == nil {
@@ -117,6 +122,9 @@ struct StatusBar: View {
         return s
     }
 }
+
+/// VoiceOver reads this out. For messages that appear away from where the person is.
+@MainActor func announce(_ s: String) { AccessibilityNotification.Announcement(s).post() }
 
 @MainActor func toggleHidden() {
     AppState.shared.settings.showHidden.toggle()

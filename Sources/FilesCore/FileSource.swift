@@ -13,7 +13,7 @@ public struct Transfer: Hashable, Sendable {
 }
 
 public enum FileSourceError: LocalizedError, Equatable {
-    case notFound(String), notAFolder(String), nameTaken(String), badName(String), intoItself(String), noPermission(String)
+    case notFound(String), notAFolder(String), nameTaken(String), badName(String), intoItself(String), noPermission(String), notText(String), tooBigToCopy(String)
     public var errorDescription: String? {
         switch self {
         case .notFound(let p): "\u{201C}\(p)\u{201D} can\u{2019}t be found."
@@ -21,6 +21,8 @@ public enum FileSourceError: LocalizedError, Equatable {
         case .nameTaken(let n): "The name \u{201C}\(n)\u{201D} is already taken in this folder."
         case .badName(let n): "\u{201C}\(n)\u{201D} can\u{2019}t be used as a name."
         case .intoItself(let n): "\u{201C}\(n)\u{201D} can\u{2019}t be moved into itself."
+        case .notText(let n): "\u{201C}\(n)\u{201D} isn\u{2019}t plain text, so its content can\u{2019}t be copied."
+        case .tooBigToCopy(let n): "\u{201C}\(n)\u{201D} is too big to copy its content. The limit is 50 MB."
         case .noPermission(let p): "macOS didn\u{2019}t allow access to \u{201C}\((p as NSString).lastPathComponent)\u{201D}. You can allow it in System Settings, under Privacy & Security, in Files & Folders or Full Disk Access."
         }
     }
@@ -33,14 +35,30 @@ public protocol FileSource: Sendable {
     var isSample: Bool { get }
     func list(_ folder: String) async throws -> [FileItem]
     func item(_ path: String) async -> FileItem?
+    /// The start of a file, for the preview.
     func text(_ path: String) async -> String?
+    /// Whether the whole file can be copied as text. Quick, because a menu waits for it.
+    func isText(_ item: FileItem) -> Bool
+    /// All of a text file, for the clipboard.
+    func wholeText(_ path: String) async throws -> String
     func locations() async -> [Location]
     func eject(_ location: Location) async throws
     func freeSpace(_ path: String) async -> Int64?
     /// The repository this folder is in, or nil when it isn't in one.
     func git(_ folder: String) async throws -> GitInfo?
     /// More about it, for the Git menu and the commit window.
-    func gitDetails(_ root: String) async throws -> GitDetails
+    /// `opening` are paths that have to be in the list by themselves, even inside a new folder.
+    func gitDetails(_ root: String, opening: [String]) async throws -> GitDetails
+    func gitDiff(_ target: GitTarget) async throws -> GitDiff
+    func gitHistory(_ target: GitTarget, isFolder: Bool) async throws -> GitHistory
+    /// What one commit changed in the file or folder.
+    func gitDiff(_ entry: GitHistory.Entry, of target: GitTarget) async throws -> GitDiff
+    func gitBlame(_ root: String, path: String) async throws -> GitBlame
+    func gitPage(_ root: String, commit: String) async throws -> URL
+    /// The web page for a file or folder, or for the branch when there is no path.
+    func gitPage(_ root: String, path: String?) async throws -> URL
+    func gitPullRequest(_ info: GitInfo) async -> GitPullRequest?
+    func gitPage(_ request: GitPullRequest, root: String, path: String) async -> URL
     func git(_ action: GitAction, in root: String) async throws -> GitResult
     func commit(_ request: GitCommitRequest, in root: String) async throws -> GitResult
     func search(_ query: SearchQuery) -> AsyncThrowingStream<[SearchHit], Error>
@@ -59,4 +77,5 @@ public protocol FileSource: Sendable {
 
 public extension FileSource {
     var trashPath: String { home + "/.Trash" }
+    func gitDetails(_ root: String) async throws -> GitDetails { try await gitDetails(root, opening: []) }
 }

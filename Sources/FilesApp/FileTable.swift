@@ -178,7 +178,7 @@ struct FileTable: NSViewRepresentable {
             init(id: NSUserInterfaceItemIdentifier) {
                 super.init(frame: .zero)
                 identifier = id; label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular); label.lineBreakMode = .byTruncatingTail
-                icon.setAccessibilityElement(false)
+                icon.cell?.setAccessibilityElement(false); label.allowsExpansionToolTips = true
                 let row = NSStackView(views: [icon, label]); row.spacing = 6; row.translatesAutoresizingMaskIntoConstraints = false
                 addSubview(row)
                 NSLayoutConstraint.activate([row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor), row.centerYAnchor.constraint(equalTo: centerYAnchor)])
@@ -201,6 +201,8 @@ struct FileTable: NSViewRepresentable {
                 label.textColor = field == .name ? .labelColor : .secondaryLabelColor
                 label.lineBreakMode = field == .name ? .byTruncatingMiddle : .byTruncatingTail
                 label.alignment = field == .size ? .right : .left
+                label.allowsExpansionToolTips = true // the whole text, when it is cut off
+                icon.cell?.setAccessibilityElement(false) // the name and kind say it
                 label.translatesAutoresizingMaskIntoConstraints = false; icon.translatesAutoresizingMaskIntoConstraints = false
                 addSubview(label)
                 var lead = label.leadingAnchor.constraint(equalTo: leadingAnchor)

@@ -18,12 +18,12 @@ import Testing
     private func settle(_ folder: String) throws {
         for (k, v) in [("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false"), ("core.hooksPath", ".git/hooks")] { try git("config", k, v, in: folder) }
     }
-    @discardableResult private func git(_ args: String..., in folder: String? = nil) throws -> String {
+    @discardableResult private func git(_ args: String..., in folder: String? = nil, mayFail: Bool = false) throws -> String {
         let p = Process(), out = Pipe()
         p.executableURL = URL(fileURLWithPath: try #require(reader.command)); p.arguments = ["-C", folder ?? root] + args
         p.standardOutput = out; p.standardError = FileHandle.nullDevice
         try p.run(); let d = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
-        try #require(p.terminationStatus == 0, "git \(args)")
+        if !mayFail { try #require(p.terminationStatus == 0, "git \(args)") }
         return String(decoding: d, as: UTF8.self).trimmingCharacters(in: .newlines)
     }
     private func write(_ p: String, _ s: String = "x\n", in folder: String? = nil) throws {
@@ -187,6 +187,85 @@ import Testing
         try write("a", "1\n"); try save(); try write("a", "mine\n"); _ = try await worker.perform(.stash, in: root); try write("a", "2\n"); try save("Two")
         do { _ = try await worker.perform(.restoreStash, in: root); Issue.record("should fail") } catch { #expect(error.localizedDescription.hasSuffix("The stash was kept.")) }
         #expect(try await details().stashes == 1)
+    }
+
+    private func sample() throws {
+        for f in ["a", "other", "work", "src/in", "src/deep/in", "src2/in", "old", "dead"] { try write(f, "1\n") }
+        try write("dead", "nothing like the others\n"); try write(".gitignore", "*.log\n"); try save()
+        for f in ["a", "other", "work", "src/in", "src/deep/in", "src2/in"] { try write(f, "2\n") }
+        try git("add", "a", "other", "src/in"); try write("a", "3\n"); try write("new/one"); try write("new/sub/two"); try write("loose *"); try write("loose x")
+    }
+
+    @Test func addsOnlyWhatIsChosen() async throws {
+        try sample(); try write("new/x.log"); try git("init", "-q", root + "/new/inner"); try write("new/inner/mine")
+        #expect(try await worker.perform(.add(["a"]), in: root).message == "Staged a")
+        #expect(try await worker.perform(.add(["other"]), in: root).message == "Already staged")
+        _ = try await worker.perform(.add(["src", "new", "loose *"]), in: root)
+        #expect(Set(try git("diff", "--cached", "--name-only").split(separator: "\n")) == ["a", "other", "src/in", "src/deep/in", "new/one", "new/sub/two", "loose *"])
+        #expect(try await worker.perform(.add(["old"]), in: root).message == "There is nothing to add")
+    }
+
+    @Test func discardsOnlyWhatIsChosen() async throws {
+        try sample(); let before = try status()
+        try git("mv", "old", "renamed"); try git("rm", "-q", "dead")
+        let r = try await worker.perform(.discard(["a", "src", "new", "renamed", "dead", "loose *"]), in: root)
+        #expect(read("a") == "1\n" && read("src/in") == "1\n" && read("src/deep/in") == "1\n" && read("old") == "1\n" && read("dead")?.hasPrefix("nothing") == true)
+        #expect(read("other") == "2\n" && read("work") == "2\n" && read("src2/in") == "2\n" && read("loose x") == "x\n" && read("loose *") == nil)
+        #expect(!FileManager.default.fileExists(atPath: root + "/new"), "an empty folder is left")
+        #expect(try status() == ["M  other", " M work", " M src2/in", "?? \"loose x\""])
+        #expect(try await details().stashes == 0)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root + "/.git").filter { $0.hasPrefix("index") } == ["index"])
+        // Changes made since then stay.
+        try write("work", "4\n")
+        _ = try await worker.perform(.undoDiscard(try #require(r.discarded)), in: root)
+        #expect(read("a") == "3\n" && read("src/in") == "2\n" && read("new/sub/two") == "x\n" && read("renamed") == "1\n" && read("old") == nil && read("dead") == nil && read("loose *") == "x\n" && read("work") == "4\n")
+        let after = try status(); #expect(after.contains("M  other"), "another file was unstaged"); #expect(after.count >= before.count)
+        await #expect(throws: GitError.self) { try await self.worker.perform(.discard(["src2/nothing"]), in: self.root) }
+    }
+
+    @Test func stashesOnlyWhatIsChosen() async throws {
+        try sample(); try git("init", "-q", root + "/new/inner"); try write("new/inner/mine")
+        #expect(try await worker.perform(.stashFiles(["work", "new"]), in: root).message == "3 files are stashed")
+        #expect(read("work") == "1\n" && read("new/one") == nil && read("new/inner/mine") == "x\n" && read("a") == "3\n")
+        #expect(try git("diff", "--name-only", "stash^1", "stash") == "work", "other staged files are in the stash")
+        // With other files staged.
+        _ = try await worker.perform(.restoreStash, in: root)
+        #expect(read("work") == "2\n" && read("new/one") == "x\n"); #expect(try status().isSuperset(of: ["M  other", "MM a", "M  src/in"]))
+        #expect(try await details().stashes == 0)
+        // Nothing chosen has changes, and an older stash must stay.
+        _ = try await worker.perform(.stashFiles(["work"]), in: root)
+        await #expect(throws: GitError.self) { try await self.worker.perform(.discard(["work"]), in: self.root) }
+        #expect(try await details().stashes == 1)
+    }
+
+    @Test func commitsOneFileOfANewFolder() async throws {
+        try sample()
+        let d = try await reader.details(root, opening: ["new/one"]), f = try #require(d.files.first { $0.path == "new/one" })
+        #expect(d.files.contains { $0.path == "new/sub/two" } && !d.files.contains { $0.path == "new/" })
+        _ = try await worker.commit(GitCommitRequest(files: [f], message: "One"), in: root)
+        #expect(try committed() == ["A\tnew/one"]); #expect(try status().isSuperset(of: ["M  other", "?? new/sub/"]))
+    }
+
+    @Test func ignoring() async throws {
+        try write("a"); try write(".gitignore", "*.log"); try save()
+        let names = ["odd [1] * ?.txt", "back\\slash", "#hash", "!bang", "space ", "dir", "sub/dir"]
+        for n in names { try write(n.hasSuffix("dir") ? n + "/x" : n); try write("keep/" + n) }
+        _ = try await worker.perform(.ignore(names.map { GitIgnored(path: $0, isFolder: $0.hasSuffix("dir")) }), in: root)
+        #expect(read(".gitignore")?.hasPrefix("*.log\n/odd ") == true)
+        let left = Set(try git("ls-files", "--others", "--exclude-standard", "-z").split(separator: "\0").map(String.init))
+        #expect(left == Set(names.map { "keep/" + $0 }), "only the ones at that exact place")
+        let once = read(".gitignore"); _ = try await worker.perform(.ignore([GitIgnored(path: "dir", isFolder: true)]), in: root); #expect(read(".gitignore") == once)
+        try FileManager.default.removeItem(atPath: root + "/.gitignore"); try "mine".write(toFile: top + "/outside", atomically: false, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(atPath: root + "/.gitignore", withDestinationPath: top + "/outside")
+        await #expect(throws: GitError.self) { try await self.worker.perform(.ignore([GitIgnored(path: "dir", isFolder: true)]), in: self.root) }
+        #expect(try String(contentsOfFile: top + "/outside", encoding: .utf8) == "mine")
+    }
+
+    @Test func midMergeNothingIsStashed() async throws {
+        try write("a", "1\n"); try write("b"); try save(); try git("switch", "-q", "-c", "o"); try write("a", "2\n"); try save("2"); try git("switch", "-q", "main"); try write("a", "3\n"); try save("3")
+        try git("merge", "o", mayFail: true); try write("b", "mine")
+        for x in [GitAction.discard(["b"]), .stashFiles(["b"]), .add(["a"])] { await #expect(throws: GitError.self) { try await self.worker.perform(x, in: self.root) } }
+        #expect(read("b") == "mine"); #expect(try await details().operation == .merge)
     }
 
     /// Opening the menu is only looking.

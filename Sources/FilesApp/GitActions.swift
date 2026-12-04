@@ -83,6 +83,12 @@ import StateMachine
             a.messageText = "Discard the changes in \(files)?"
             a.informativeText = "Changed files go back to the last commit, and new files are removed. You can undo this with \u{2318}Z until you close this window."
             a.addButton(withTitle: "Discard All Changes").hasDestructiveAction = true; buttons = [action]
+        case .discard(let paths):
+            let name = (paths[0] as NSString).lastPathComponent
+            a.alertStyle = .critical
+            a.messageText = "Discard the changes in \(paths.count == 1 ? "\u{201C}\(name)\u{201D}" : "\(paths.count.formatted()) items")?"
+            a.informativeText = "Changed files go back to the last commit, and new files are removed. You can undo this with \u{2318}Z until you close this window."
+            a.addButton(withTitle: "Discard Changes").hasDestructiveAction = true; buttons = [action]
         case .cancel(let o):
             a.messageText = "Cancel the \(o.rawValue)?"
             a.informativeText = "Everything goes back to how it was before the \(o.rawValue). Conflicts you have already fixed will be lost."
@@ -97,6 +103,47 @@ import StateMachine
                 let name = field.stringValue.trimmingCharacters(in: .whitespaces)
                 answer(name.isEmpty ? nil : .newBranch(name))
             } else { answer(buttons[i]) }
+        }
+    }
+}
+
+/// The files that are selected in a repository, and what can be done to them.
+struct GitSelection {
+    let info: GitInfo, items: [FileItem]
+    private var marks: [GitMark] { items.compactMap { info.mark($0.name) } }
+    var target: GitTarget { GitTarget(root: info.root, paths: items.map { info.path($0.name) }) }
+    var ignorable: [GitIgnored] { items.map { GitIgnored(path: info.path($0.name), isFolder: $0.isDirectory) } }
+    var canDiff: Bool { marks.contains { $0 != .ignored } }
+    var canAdd: Bool { marks.contains { $0 != .ignored && $0 != .staged } }
+    var canDiscard: Bool { canDiff && info.conflicts == 0 && info.commit != nil }
+    /// Git has none of them yet. Ignoring the others would do nothing.
+    var isNew: Bool { items.allSatisfy { info.mark($0.name) == .untracked } }
+    var isIgnored: Bool { items.contains { info.mark($0.name) == .ignored } }
+    /// Only one thing at a time has a past, and only if Git knows it.
+    var hasHistory: Bool { items.count == 1 && !isNew && !isIgnored && info.commit != nil }
+    var hasBlame: Bool { hasHistory && !items[0].isDirectory }
+    var sides: [GitPanelMachine.Side] { (canDiff ? [.diff] : []) + (hasHistory ? [.history] : []) + (hasBlame ? [.blame] : []) }
+    var these: String { items.count > 1 ? "These Items" : items[0].isDirectory ? "This Folder" : "This File" }
+}
+
+/// Remembers what GitHub or GitLab said about a commit, so a menu doesn't ask each time it opens.
+@MainActor enum PullRequests {
+    private static var answers: [String: (found: GitPullRequest?, at: Date)] = [:]
+    private static var asking: [String: [(GitPullRequest?) -> Void]] = [:]
+    private static func key(_ i: GitInfo) -> String { i.root + "\n" + (i.commit?.sha ?? "") }
+
+    static func known(_ i: GitInfo) -> GitPullRequest? { answers[key(i)]?.found }
+    /// Only ever called for a menu that someone opened. Looking at a folder asks nobody.
+    static func find(_ i: GitInfo, then: @escaping (GitPullRequest?) -> Void) {
+        let k = key(i)
+        // One can be opened or merged at any time.
+        if let a = answers[k], Date().timeIntervalSince(a.at) < 60 { return then(a.found) }
+        asking[k, default: []].append(then)
+        guard asking[k]?.count == 1 else { return }
+        Task {
+            let p = await AppState.shared.source.gitPullRequest(i)
+            answers[k] = (p, Date())
+            for t in asking.removeValue(forKey: k) ?? [] { t(p) }
         }
     }
 }

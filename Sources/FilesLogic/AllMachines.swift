@@ -7,6 +7,6 @@ public enum AllMachines {
     public static var graphs: [MachineGraph] {
         [FolderMachine.machine.graph, PageMachine.machine.graph, SearchMachine.machine.graph, NameMachine.machine.graph, PathMachine.machine.graph, JobMachine.machine.graph,
          TabDragMachine.machine.graph, PanelMachine.machine.graph, SortOptionsMachine.machine.graph, NoticeMachine.machine.graph, PlayerMachine.machine.graph, UpdateMachine.machine.graph, InstallerMachine.machine.graph, GitMachine.machine.graph,
-         GitMenuMachine.machine.graph, GitActionMachine.machine.graph, GitCommitMachine.machine.graph]
+         GitMenuMachine.machine.graph, GitActionMachine.machine.graph, GitCommitMachine.machine.graph, GitPanelMachine.machine.graph, GitHistoryMachine.machine.graph]
     }
 }

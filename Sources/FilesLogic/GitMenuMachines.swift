@@ -115,7 +115,9 @@ public enum GitCommitMachine {
         public var chosen: Set<String> = []
         public var message = "", amend = false, push = false
         public var error: String?
-        public init(root: String) { self.root = root }
+        /// Files and folders to choose at first. Empty leaves it to what is staged.
+        public var only: [String]
+        public init(root: String, only: [String] = []) { self.root = root; self.only = only }
 
         public var files: [GitFile] { details?.files ?? [] }
         /// Finishing a merge needs every changed file. Leaving one out would undo the other side's work on it.
@@ -132,14 +134,15 @@ public enum GitCommitMachine {
             let first = details == nil
             details = d
             let usable = d.files.filter { !$0.isRepository }, staged = usable.filter(\.isStaged)
-            // What was staged on purpose, or everything when nothing was.
-            if first { chosen = Set((staged.isEmpty ? usable : staged).map(\.path)); message = d.suggestedMessage }
+            // What was asked for, then what was staged on purpose, or everything when nothing was.
+            let asked = GitTarget(root: root, paths: only)
+            if first { chosen = Set((!only.isEmpty ? usable.filter { asked.contains($0.path) } : staged.isEmpty ? usable : staged).map(\.path)); message = d.suggestedMessage }
             else { chosen.formIntersection(usable.map(\.path)) }
             if d.operation != nil { chosen.formUnion(usable.filter { $0.mark != .untracked }.map(\.path)) }
             if !canAmend { amend = false }
         }
     }
-    public enum Effect: Equatable { case read(String), commit(GitCommitRequest), close(GitResult?, push: Bool) }
+    public enum Effect: Equatable { case read(String, opening: [String]), commit(GitCommitRequest), close(GitResult?, push: Bool) }
     typealias M = Machine<State, Event, Context, Effect>
 
     private static let ready = M.Guard("there is a message and something to commit") { c, _ in c.canCommit }
@@ -148,7 +151,7 @@ public enum GitCommitMachine {
         id: "git-commit", title: "Commit window", about: "Choose files, write a message, commit. After a failure the list is read again and the message stays.",
         initial: .reading,
         states: [
-            .reading: .init(runs: .init("ask Git for the files") { .read($0.root) }),
+            .reading: .init(runs: .init("ask Git for the files") { .read($0.root, opening: $0.only) }),
             .committing: .init(runs: .init("commit the chosen files") { .commit($0.request) }),
             .closed: .init(isFinal: true),
         ],

@@ -92,6 +92,27 @@ import Testing
         #expect(await disk.text(root + "/bin") == nil)
         #expect(await disk.text(root + "/a/note.txt")?.hasPrefix("one") == true)
     }
+    @Test func copyingContent() async throws {
+        func put(_ n: String, _ d: Data) throws { try d.write(to: URL(fileURLWithPath: root + "/b/" + n)) }
+        func offered(_ n: String) async -> Bool { if let i = await disk.item(root + "/b/" + n) { disk.isText(i) } else { false } }
+        let long = String(repeating: "caf\u{E9} \u{1F600}\n", count: 40_000) // longer than the preview reads
+        for n in ["long.md", "Makefile", ".env", "app.ts", "odd.zzz"] { try put(n, Data(long.utf8)); #expect(await offered(n), "\(n)") }
+        #expect(try await disk.wholeText(root + "/b/long.md") == long)
+        try put("mark.txt", Data([0xEF, 0xBB, 0xBF] + "hi".utf8)); #expect(Array(try await disk.wholeText(root + "/b/mark.txt").utf8) == Array("hi".utf8))
+
+        try put("empty.txt", Data()); try put("photo.txt", Data([0x89, 0x50, 0, 1])); try put("a.rtf", Data("{\\rtf1 hi}".utf8)); try put("a.pdf", Data("%PDF-1.4".utf8))
+        for n in ["empty.txt", "photo.txt", "a.rtf", "a.pdf"] { #expect(await !offered(n), "\(n)") }
+        for p in ["/b", "/Tool.app"] { let i = try #require(await disk.item(root + p)); #expect(!disk.isText(i)) }
+        await #expect(throws: FileSourceError.notText("photo.txt")) { try await disk.wholeText(root + "/b/photo.txt") }
+        await #expect(throws: FileSourceError.notFound(root + "/b/gone")) { try await disk.wholeText(root + "/b/gone") }
+        try put("huge.log", Data("x".utf8)); #expect(truncate(root + "/b/huge.log", 50_000_001) == 0)
+        await #expect(throws: FileSourceError.tooBigToCopy("huge.log")) { try await disk.wholeText(root + "/b/huge.log") }
+    }
+    @Test func textNames() {
+        func text(_ n: String) -> Bool { FileItem(path: "/" + n, isDirectory: false, size: 1, modified: .now).hasTextName }
+        for n in ["a.txt", "a.md", "a.ts", "a.swift", "a.csv", "a.c", "a.xml"] { #expect(text(n), "\(n)") }
+        for n in ["a.rtf", "a.pdf", "a.docx", "a.jpg", "a.zip", "a"] { #expect(!text(n), "\(n)") }
+    }
     @Test func noticesOtherApps() async throws {
         let stream = disk.changes(), folder = root + "/b"
         let seen = Task { for await s in stream where s.contains(folder) { return true }; return false }

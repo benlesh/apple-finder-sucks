@@ -33,7 +33,7 @@ struct UpdateView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.system(size: 14, weight: .bold))
                 Text(detail).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 5)

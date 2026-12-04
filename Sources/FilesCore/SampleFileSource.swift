@@ -34,6 +34,11 @@ public actor SampleFileSource: FileSource {
 
     public func item(_ path: String) -> FileItem? { items[path] }
     public func text(_ path: String) -> String? { texts[path] }
+    public nonisolated func isText(_ item: FileItem) -> Bool { item.hasTextName }
+    public func wholeText(_ path: String) throws -> String {
+        guard let t = texts[path] else { throw FileSourceError.notText((path as NSString).lastPathComponent) }
+        return t
+    }
     public func locations() -> [Location] { places }
     public func freeSpace(_ path: String) -> Int64? { path.hasPrefix("/Volumes/SanDisk") ? 21_400_000_000 : 212_000_000_000 }
 
@@ -42,6 +47,7 @@ public actor SampleFileSource: FileSource {
         let root = home + "/Projects/website"
         guard folder == root || folder.hasPrefix(root + "/") else { return nil }
         var g = GitInfo(root: root, gitFolder: root + "/.git", commit: GitCommit(sha: "4f2c91a" + String(repeating: "0", count: 33), shortSHA: "4f2c91a", subject: "Tidy the cards", date: now.addingTimeInterval(-7200)))
+        g.web = Self.gitWeb; g.webs = [Self.gitWeb]
         g.read(status: Self.gitStatus, folder: String(folder.dropFirst(root.count + 1)))
         return g
     }
@@ -49,7 +55,46 @@ public actor SampleFileSource: FileSource {
         let same = "N... 100644 100644 100644 0 0"
         return ["# branch.head master", "1 .M \(same) README.md", "1 M. \(same) package.json", "1 .M \(same) src/components/Button.tsx", "1 .M \(same) src/index.ts", "? launch-notes.md", "! node_modules/"].joined(separator: "\0")
     }()
-    public func gitDetails(_ root: String) -> GitDetails {
+    private static let gitWeb = GitWeb(remote: "git@github.com:sample/website.git")!
+    public func gitDiff(_ t: GitTarget) -> GitDiff {
+        GitDiff(files: GitFile.parse(Self.gitStatus).files.filter { $0.mark != .ignored && t.contains($0.path) }.map { f in
+            var d = GitDiff.File(path: f.path); d.isNew = f.mark == .untracked
+            let lines = f.name == "README.md" ? ["@@ -1,9 +1,11 @@", " # Website", " ", "-Run npm start to open the site.", "+Run npm run dev to open the site.", "+It reloads when you save a file.", " ", " ## Requirements", " ", "-- Node 24", "+- Node 26", "+- pnpm 11", " ", " ## Deploying"]
+                : d.isNew ? ["@@ -0,0 +1,2 @@", "+# Launch notes", "+Sample contents of \(f.path)"] : ["@@ -1 +1 @@", "-Older contents of \(f.path)", "+Sample contents of \(f.path)"]
+            d.lines = GitDiff.patches("diff --git\u{20}\n" + lines.joined(separator: "\n"))[0]
+            if d.isNew { d.lines.removeFirst() }
+            d.added = d.lines.count { $0.kind == .added }; d.removed = d.lines.count { $0.kind == .removed }
+            return d
+        })
+    }
+    private func commits(_ path: String) -> [GitHistory.Entry] {
+        [("8c1e07d", "Fix footer links", "Ana Ruiz", 0.125), ("41d9c02", "Explain how to deploy", "Ben Lesh", 5), ("b02f6ae", "Move to Node 24", "Ana Ruiz", 21), ("77e15d3", "Add requirements", "Sam Okoro", 34), ("0a4be91", "First commit", "Ben Lesh", 62)]
+            .map { .init(sha: $0.0 + String(repeating: "0", count: 33), subject: $0.1, author: $0.2, date: now.addingTimeInterval(-$0.3 * 86400), path: path) }
+    }
+    public func gitHistory(_ t: GitTarget, isFolder: Bool) -> GitHistory {
+        let path = t.paths.first ?? "", changed = !gitDiff(t).files.isEmpty
+        return GitHistory(entries: (changed ? [.uncommitted(path, date: now)] : []) + commits(path))
+    }
+    public func gitDiff(_ e: GitHistory.Entry, of t: GitTarget) -> GitDiff {
+        guard e.isCommitted else { return gitDiff(t) }
+        var d = GitDiff.File(path: e.path)
+        let lines = e.shortSHA == "41d9c02" ? ["@@ -8,3 +8,6 @@", " ", " ## Deploying", "-Ask Ana.", "+Push to master. The site updates", "+in about two minutes.", "+", "+To undo it, revert the commit."] : ["@@ -1 +1 @@", "-Before", "+\(e.subject)"]
+        d.lines = GitDiff.patches("diff --git\u{20}\n" + lines.joined(separator: "\n"))[0]
+        d.added = d.lines.count { $0.kind == .added }; d.removed = d.lines.count { $0.kind == .removed }
+        return GitDiff(files: [d])
+    }
+    public func gitBlame(_ root: String, path: String) -> GitBlame {
+        let c = commits(path); var b = GitBlame()
+        b.commits = Dictionary(uniqueKeysWithValues: ([.uncommitted(path)] + c).map { ($0.sha, $0) })
+        for (n, lines) in [(4, ["# Website", ""]), (-1, ["Run npm run dev to open the site.", "It reloads when you save a file."]), (4, [""]), (3, ["## Requirements", ""]), (-1, ["- Node 26", "- pnpm 11"]), (3, [""]),
+                           (1, ["## Deploying", "Push to master. The site updates", "in about two minutes.", "", "To undo it, revert the commit."]), (0, ["", "[Footer links](docs/footer.md)"])] { b.lines += lines.map { .init(sha: n < 0 ? "" : c[n].sha, $0) } }
+        return b
+    }
+    public func gitPage(_ root: String, commit: String) -> URL { Self.gitWeb.page(commit: commit) }
+    public func gitPage(_ root: String, path: String?) -> URL { Self.gitWeb.page(at: "master", path: path ?? "") }
+    public func gitPullRequest(_ info: GitInfo) -> GitPullRequest? { GitPullRequest(web: Self.gitWeb, number: 128) }
+    public func gitPage(_ request: GitPullRequest, root: String, path: String) -> URL { request.changes(to: path) }
+    public func gitDetails(_ root: String, opening: [String]) -> GitDetails {
         var d = GitDetails(root: root)
         (d.branch, d.files) = GitFile.parse(Self.gitStatus); d.files.removeAll { $0.mark == .ignored }
         d.stashes = 1; d.remote = "origin"; d.upstream = "origin/master"; d.ahead = 2; d.behind = 1; d.fetched = now.addingTimeInterval(-720); d.lastMessage = "Tidy the cards"

@@ -14,6 +14,7 @@ app="build/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp assets/AppIcon.icns assets/installer/jobs-*.png "$app/Contents/Resources/"
+cp scripts/open.zsh "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 cp "$(swift build -c release $arch --show-bin-path)/FilesApp" "$app/Contents/MacOS/$name"
 cat > "$app/Contents/Info.plist" <<P
@@ -38,6 +39,9 @@ cat > "$app/Contents/Info.plist" <<P
 <key>NSNetworkVolumesUsageDescription</key><string>To show the files on network drives.</string>
 <key>NSFileProviderDomainUsageDescription</key><string>To show the files in your cloud drives.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
+<key>CFBundleDocumentTypes</key><array>
+<dict><key>CFBundleTypeName</key><string>Folder</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.folder</string><string>public.volume</string></array></dict>
+</array>
 <key>UTExportedTypeDeclarations</key><array>
 <dict><key>UTTypeIdentifier</key><string>dev.local.apple-finder-sucks.path</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
 <dict><key>UTTypeIdentifier</key><string>dev.local.apple-finder-sucks.favorite</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>

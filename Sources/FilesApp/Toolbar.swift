@@ -41,7 +41,7 @@ struct Toolbar: View {
             line
             ToolButton(symbol: "list.bullet", title: "Details", keys: "\u{2318}1", on: tab.viewMode == .details && tab.search == nil, enabled: tab.search == nil) { tab.viewMode = .details }
             ToolButton(symbol: "square.grid.2x2", title: "Icons", keys: "\u{2318}2 to \u{2318}4", on: tab.viewMode.isGrid && tab.search == nil, enabled: tab.search == nil) { if !tab.viewMode.isGrid { tab.viewMode = AppState.shared.lastGrid } }
-            ToolButton(symbol: "arrow.up.arrow.down", title: "Sort and group", on: model.sortOpen, enabled: tab.search == nil) { model.toggleSortOptions() }
+            ToolButton(symbol: "arrow.up.arrow.down", title: "Sort and group", keys: "\u{2318}J", on: model.sortOpen, enabled: tab.search == nil) { model.toggleSortOptions() }
                 .popover(isPresented: $model.sortOpen, arrowEdge: .bottom) { SortPopover(tab: tab) }
             line
             ToolButton(symbol: "terminal", title: "Open Terminal here", keys: "\u{2303}\u{2318}T") { files.terminal() }
@@ -84,18 +84,18 @@ struct PathBar: View {
             Button("Copy Path") { FileActions(model: model).copyPath() }
             Button("Edit Path") { model.editPath() }
         }
-        .accessibilityElement(children: .contain).accessibilityLabel("Path")
+        .accessibilityElement(children: .contain).accessibilityLabel("Path").accessibilityAction(named: "Edit path") { model.editPath() }
     }
     private func row(_ list: [PathInput.Crumb], hidden: Int) -> some View {
         HStack(spacing: 1) {
-            if hidden > 0 { Text("\u{2026}").foregroundStyle(.secondary).padding(.leading, 6); chevron }
+            if hidden > 0 { Text("\u{2026}").foregroundStyle(.secondary).padding(.leading, 6).accessibilityHidden(true); chevron }
             ForEach(Array(list.enumerated()), id: \.element.id) { n, c in
                 if n > 0 { chevron }
                 CrumbButton(model: model, crumb: c, last: n == list.count - 1)
             }
         }.fixedSize()
     }
-    private var chevron: some View { Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(.tertiary) }
+    private var chevron: some View { Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
 }
 
 private struct CrumbButton: View {
@@ -108,6 +108,7 @@ private struct CrumbButton: View {
                 .background(hover ? Color.primary.opacity(0.07) : .clear, in: .rect(cornerRadius: 6)).contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { hover = $0 }
+        .help(last && model.tab.search == nil ? "Click to type or paste a path (\u{2318}L)" : "Go to \(PathInput.abbreviate(crumb.path, home: AppState.shared.source.home))")
         .fileDrop(model, into: crumb.path)
     }
 }
@@ -126,6 +127,8 @@ struct PathEditor: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(c.error == nil ? Color.accentColor : .red, lineWidth: 2))
+            .onChange(of: c.error) { _, e in if let e { announce(e) } }
+            .onChange(of: c.picked) { _, n in if let n, c.rows.indices.contains(n) { announce("\(c.rows[n].title), \(c.rows[n].detail)") } }
             .overlay(alignment: .topLeading) { if c.error != nil || !c.rows.isEmpty { suggestions.offset(y: 38) } }
     }
 
@@ -148,6 +151,8 @@ struct PathEditor: View {
                 .contentShape(Rectangle())
                 .onHover { if $0 { editor.send(.hover(n)) } }
                 .onTapGesture { editor.send(.pick(n)) }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(r.title), \(r.detail)").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { editor.send(.pick(n)) }
             }
             if !c.rows.isEmpty {
                 Divider().padding(.vertical, 5).padding(.horizontal, 10)

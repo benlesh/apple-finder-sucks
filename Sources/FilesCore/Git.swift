@@ -35,6 +35,12 @@ public struct GitInfo: Hashable, Sendable {
     public var branch: String?
     /// nil before the first commit.
     public var commit: GitCommit?
+    /// The folder being shown, from the top of the working copy. "" is the top.
+    public var folder = ""
+    /// Where it is on the web. nil when the remote is a folder, or there is none.
+    public var web: GitWeb?
+    /// The same, for every remote. A fork's pull requests are in the other one.
+    public var webs: [GitWeb] = []
     /// Uncommitted files. A new folder counts once, as in `git status`.
     public var changes = 0
     public var conflicts = 0
@@ -46,6 +52,8 @@ public struct GitInfo: Hashable, Sendable {
     public init(root: String, gitFolder: String, branch: String? = nil, commit: GitCommit? = nil) { self.root = root; self.gitFolder = gitFolder; self.branch = branch; self.commit = commit }
 
     public func mark(_ name: String) -> GitMark? { marks[name] ?? everything }
+    /// From the top of the working copy.
+    public func path(_ name: String) -> String { folder.isEmpty ? name : folder + "/" + name }
     /// What the path bar shows.
     public var label: String { branch ?? commit.map { "at " + $0.shortSHA } ?? "no branch" }
     public var summary: String { changes == 0 ? "Nothing to commit" : changes == 1 ? "1 uncommitted file" : "\(changes) uncommitted files" }
@@ -57,6 +65,7 @@ public struct GitInfo: Hashable, Sendable {
 
     /// Takes in the answer of `git status --porcelain=v2 --branch -z`. `folder` is the one being shown, inside `root`; "" is `root` itself.
     mutating func read(status: String, folder: String) {
+        self.folder = folder
         let prefix = folder.isEmpty ? "" : folder + "/"
         var inside: [String: Int] = [:]
         let answer = GitFile.parse(status)
@@ -165,8 +174,8 @@ public struct GitReader: Sendable {
         /// False when the user turned new files off, as people do when their whole home folder is a repository.
         fileprivate(set) var showsNew = true
 
-        func run(_ args: [String]) async throws -> Output {
-            var e = env
+        func run(_ args: [String], more: [String: String] = [:]) async throws -> Output {
+            var e = env.merging(more) { $1 }
             e["GIT_CONFIG_COUNT"] = String(settings.count)
             for (n, s) in settings.enumerated() { e["GIT_CONFIG_KEY_\(n)"] = s.0; e["GIT_CONFIG_VALUE_\(n)"] = s.1 }
             return try await GitReader.run(command, ["-C", root] + args, e)
@@ -231,6 +240,9 @@ public struct GitReader: Sendable {
         // Fails before the first commit, when there is nothing to show.
         let log = try await r.run(["log", "-1", "--no-show-signature", "--no-color", "--format=%H%x00%h%x00%ct%x00%s"])
         let f = log.text.trimmingCharacters(in: .newlines).components(separatedBy: "\0")
+        let remotes = try await r.remotes()
+        info.web = remotes.first?.web
+        for w in remotes.compactMap(\.web) where !info.webs.contains(w) { info.webs.append(w) }
         if log.status == 0, f.count == 4 { info.commit = GitCommit(sha: f[0], shortSHA: f[1], subject: f[3], date: Date(timeIntervalSince1970: Double(f[2]) ?? 0)) }
         return info
     }

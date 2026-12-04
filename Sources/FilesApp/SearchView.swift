@@ -22,7 +22,7 @@ struct SearchView: View {
 
     private var field: some View {
         HStack(spacing: 9) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.accentColor)
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.accentColor).accessibilityHidden(true)
             CommandField(text: $search.query.text, onCommand: { sel in
                 switch sel {
                 case #selector(NSResponder.cancelOperation(_:)): model.leaveSearch()
@@ -31,7 +31,7 @@ struct SearchView: View {
                 }
                 return true
             }, onEnd: {}, size: 15, label: "Search", placeholder: "Search names and contents", focus: model.searchFocus)
-            if search.running { ProgressView().controlSize(.small) }
+            if search.running { ProgressView().controlSize(.small).accessibilityLabel("Searching") }
             Chip("Aa", on: search.query.matchCase, help: "Match case") { search.query.matchCase.toggle() }
             Chip(".* Regex", on: search.query.regex, help: "Use a regular expression") { search.query.regex.toggle() }
         }
@@ -41,20 +41,20 @@ struct SearchView: View {
 
     private var filters: some View {
         HStack(spacing: 6) {
-            MenuChip(AppState.shared.displayName(search.query.scope), on: true) {
+            MenuChip(AppState.shared.displayName(search.query.scope), help: "Where to search", on: true) {
                 let spots = [tab.path, home, "/"]
                 ForEach(Array(Set(spots + [search.query.scope])).sorted(), id: \.self) { p in Button("\(AppState.shared.displayName(p))  (\(PathInput.abbreviate(p, home: home)))") { search.query.scope = p } }
                 Divider()
                 ForEach(AppState.shared.locations.filter { $0.path != "/" }) { l in Button(l.name) { search.query.scope = l.path } }
             }
-            MenuChip(search.query.target.label, on: true) { ForEach(SearchQuery.Target.allCases, id: \.self) { t in Button(t.label) { search.query.target = t } } }
+            MenuChip(search.query.target.label, help: "What to search", on: true) { ForEach(SearchQuery.Target.allCases, id: \.self) { t in Button(t.label) { search.query.target = t } } }
             if search.query.age != .any {
-                MenuChip(search.query.age.label, on: true, remove: { search.query.age = .any }) { ages }
+                MenuChip(search.query.age.label, help: "Date modified", on: true, remove: { search.query.age = .any }) { ages }
             }
-            if let k = search.query.kind { MenuChip(Self.kindLabel(k), on: true, remove: { search.query.kind = nil }) { kinds } }
-            if let m = search.query.minimumSize { MenuChip("Over \(Format.size(m))", on: true, remove: { search.query.minimumSize = nil }) { sizes } }
+            if let k = search.query.kind { MenuChip(Self.kindLabel(k), help: "Kind", on: true, remove: { search.query.kind = nil }) { kinds } }
+            if let m = search.query.minimumSize { MenuChip("Over \(Format.size(m))", help: "Size", on: true, remove: { search.query.minimumSize = nil }) { sizes } }
             Chip(search.query.includeHidden ? "Dot files included" : "Dot files skipped", on: search.query.includeHidden, help: "Include or skip dot files and folders") { search.query.includeHidden.toggle() }
-            MenuChip("Filter", symbol: "plus", on: false) {
+            MenuChip("Filter", help: "Add a filter", symbol: "plus", on: false) {
                 Menu("Date modified") { ages }
                 Menu("Kind") { kinds }
                 Menu("Size") { sizes }
@@ -123,6 +123,7 @@ struct SearchView: View {
             Button("Copy Path") { act { a.copyPath() } }
             Divider()
             Button("Copy") { act { a.copy() } }
+            if ids.count == 1, let i = search.hits.first(where: { ids.contains($0.id) })?.item, AppState.shared.source.isText(i) { Button("Copy Content") { act { a.copyContent(i) } } }
             if ids.count == 1 { Button("Rename\u{2026}") { act { a.beginRename() } } }
             Divider()
             Button("Move to Trash") { act { a.trash() } }
@@ -147,7 +148,7 @@ private struct NameRow: View {
     let hit: SearchHit, home: String
     var body: some View {
         HStack(spacing: 10) {
-            Image(nsImage: Artwork.best(hit.item)).resizable().scaledToFit().frame(width: 28, height: 28)
+            Image(nsImage: Artwork.best(hit.item)).resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(highlighted(hit.pieces)).lineLimit(1)
                 Text(PathInput.abbreviate(hit.item.parent, home: home)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -162,7 +163,7 @@ private struct TextRow: View {
     let hit: SearchHit, home: String
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(nsImage: Artwork.best(hit.item)).resizable().scaledToFit().frame(width: 28, height: 28)
+            Image(nsImage: Artwork.best(hit.item)).resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text(hit.item.name).lineLimit(1)
@@ -184,19 +185,19 @@ struct Chip: View {
     }
 }
 struct MenuChip<M: View>: View {
-    let title: String, symbol: String?, on: Bool, remove: (() -> Void)?, menu: () -> M
-    init(_ t: String, symbol: String? = nil, on: Bool, remove: (() -> Void)? = nil, @ViewBuilder menu: @escaping () -> M) { title = t; self.symbol = symbol; self.on = on; self.remove = remove; self.menu = menu }
+    let title: String, help: String, symbol: String?, on: Bool, remove: (() -> Void)?, menu: () -> M
+    init(_ t: String, help: String, symbol: String? = nil, on: Bool, remove: (() -> Void)? = nil, @ViewBuilder menu: @escaping () -> M) { title = t; self.help = help; self.symbol = symbol; self.on = on; self.remove = remove; self.menu = menu }
     var body: some View {
         HStack(spacing: 5) {
             Menu { menu() } label: {
                 HStack(spacing: 5) {
-                    if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .semibold)) }
-                    Text(title)
-                    if symbol == nil, remove == nil { Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)) }
+                    if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .semibold)).accessibilityHidden(true) }
+                    Text(title).accessibilityLabel("\(help): \(title)")
+                    if symbol == nil, remove == nil { Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).accessibilityHidden(true) }
                 }
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            if let remove { Button(action: remove) { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }.buttonStyle(.plain).accessibilityLabel("Remove filter \(title)") }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(help)
+            if let remove { Button(action: remove) { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }.buttonStyle(.plain).help("Remove this filter").accessibilityLabel("Remove filter \(title)") }
         }
         .modifier(ChipStyle(on: on))
     }

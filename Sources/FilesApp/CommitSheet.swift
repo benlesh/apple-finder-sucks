@@ -8,14 +8,14 @@ import SwiftUI
 
 /// Choose files, write a message, commit. Hangs from the window.
 @MainActor enum CommitSheet {
-    static func show(_ model: WindowModel, root: String) {
+    static func show(_ model: WindowModel, root: String, only: [String] = []) {
         guard let window = model.window, window.attachedSheet == nil else { return }
-        let run = GitCommitMachine.Runner(GitCommitMachine.machine, context: .init(root: root))
+        let run = GitCommitMachine.Runner(GitCommitMachine.machine, context: .init(root: root, only: only))
         let sheet = NSWindow(contentViewController: NSHostingController(rootView: CommitView(run: run)))
         sheet.title = "Commit"; sheet.styleMask = [.titled, .fullSizeContentView]; sheet.titleVisibility = .hidden; sheet.titlebarAppearsTransparent = true
         run.start { [weak model, weak window] e, send in
             switch e {
-            case .read(let root): return job { do { send(.found(try await AppState.shared.source.gitDetails(root))) } catch { send(.failed(error.localizedDescription)) } }
+            case .read(let root, let opening): return job { do { send(.found(try await AppState.shared.source.gitDetails(root, opening: opening))) } catch { send(.failed(error.localizedDescription)) } }
             case .commit(let q):
                 return job {
                     do { let r = try await AppState.shared.source.commit(q, in: root); GitWork.changed(root); send(.worked(r)) }
@@ -74,7 +74,7 @@ struct CommitView: View {
                 Spacer()
                 Button(run.state == .committing ? "Stop" : "Cancel") { run.send(.cancel) }.keyboardShortcut(.cancelAction)
                 if c.details?.remote != nil, c.details?.branch != nil { Button("Commit and Push") { run.send(.commit(push: true)) }.disabled(!editing || !c.canCommit || rewrites) }
-                Button("Commit") { run.send(.commit(push: false)) }.keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent).disabled(!editing || !c.canCommit).help("\u{2318}\u{21A9}")
+                Button("Commit") { run.send(.commit(push: false)) }.keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent).disabled(!editing || !c.canCommit).help("Commit (\u{2318}\u{21A9})")
             }
         }
         .font(.system(size: 13)).padding(20).frame(width: 560)

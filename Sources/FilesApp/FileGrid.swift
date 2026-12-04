@@ -158,6 +158,8 @@ struct FileGrid: NSViewRepresentable {
     final class GridView: NSCollectionView {
         weak var coordinator: Coordinator?
         private var anchor: IndexPath?
+        /// A plain press on one of several selected files. Letting go selects only that one; dragging takes them all.
+        private var pressed: IndexPath?
         private var typed = "", typedAt = Date.distantPast
 
         override func setFrameSize(_ s: NSSize) { let w = frame.width; super.setFrameSize(s); if w != s.width { collectionViewLayout?.invalidateLayout() } }
@@ -171,6 +173,7 @@ struct FileGrid: NSViewRepresentable {
 
         override func mouseDown(with e: NSEvent) {
             let hit = indexPathForItem(at: convert(e.locationInWindow, from: nil))
+            pressed = nil
             if e.clickCount == 2, hit != nil, let c = coordinator { FileActions(model: c.model).open(c.tab.selectedItems); return }
             // Shift-click selects everything from the last plain click to here, in reading order.
             if let hit, e.modifierFlags.contains(.shift) {
@@ -182,8 +185,18 @@ struct FileGrid: NSViewRepresentable {
                 return
             }
             anchor = hit
+            if let hit, selectionIndexPaths.count > 1, selectionIndexPaths.contains(hit), e.modifierFlags.intersection([.command, .control]).isEmpty { pressed = hit }
             super.mouseDown(with: e)
             coordinator?.selectionChanged()
+        }
+        override func mouseUp(with e: NSEvent) {
+            super.mouseUp(with: e)
+            if let p = pressed, selectionIndexPaths.contains(p) { selectionIndexPaths = [p]; coordinator?.selectionChanged() }
+            pressed = nil
+        }
+        override func beginDraggingSession(with items: [NSDraggingItem], event: NSEvent, source: any NSDraggingSource) -> NSDraggingSession {
+            pressed = nil
+            return super.beginDraggingSession(with: items, event: event, source: source)
         }
         override func selectAll(_ sender: Any?) { super.selectAll(sender); coordinator?.selectionChanged() }
         override func menu(for e: NSEvent) -> NSMenu? { coordinator?.rightClicked(indexPathForItem(at: convert(e.locationInWindow, from: nil))) }
@@ -238,7 +251,7 @@ final class GridItem: NSCollectionViewItem {
         Artwork.load(i) { [weak self] _ in if let self, self.shown == i.path { self.show(i, m, git: git, cut: cut) } }
         icon.alphaValue = i.isHidden || cut || git == .ignored ? 0.5 : 1
         let size: CGFloat = if case .inside = git { m == .small ? 8 : 14 } else { m == .small ? 12 : 22 }
-        mark.image = git?.image(size, ring: m == .small ? 1.5 : 2); mark.isHidden = mark.image == nil; mark.setAccessibilityElement(false)
+        mark.image = git?.image(size, ring: m == .small ? 1.5 : 2); mark.isHidden = mark.image == nil; mark.cell?.setAccessibilityElement(false); icon.cell?.setAccessibilityElement(false)
         icon.layer?.cornerRadius = photo ? (m == .large ? 7 : m == .medium ? 5 : 3) : 0
         label.stringValue = i.name; label.toolTip = i.name
         label.font = .systemFont(ofSize: m == .medium ? 12 : 13)
@@ -248,7 +261,7 @@ final class GridItem: NSCollectionViewItem {
         view.setAccessibilityElement(true); view.setAccessibilityRole(.cell); view.setAccessibilityLabel("\(i.name), \(i.kindName)" + (git.map { ", \($0.title)" } ?? ""))
         view.needsLayout = true; restyle()
     }
-    override var isSelected: Bool { didSet { restyle() } }
+    override var isSelected: Bool { didSet { view.setAccessibilitySelected(isSelected); restyle() } }
     override var highlightState: NSCollectionViewItem.HighlightState { didSet { restyle() } }
 
     func restyle() {

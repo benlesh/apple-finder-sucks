@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 import AppKit
 import FilesCore
+import FilesLogic
 
 /// `--selftest` sends mouse and key events to a window, checks what happened, prints the results, and quits.
 /// It needs no permissions and does not take the keyboard from whoever is using the Mac.
@@ -40,7 +41,27 @@ import FilesCore
         if let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGEventSetWindowLocation") { unsafeBitCast(f, to: SetPoint.self)(c, CGPoint(x: p.x, y: w.frame.height - p.y)) }
         return NSEvent(cgEvent: c)!
     }
+    /// macOS drops the first click on a window that isn't in front, unless the view under it says it wants it. This window
+    /// is never in front, so every click is a first click. Here the views under the click say yes; in the app they decide.
+    private static func takeFirstClick(_ p: NSPoint) {
+        let sel = #selector(NSView.acceptsFirstMouse(for:)), yes: @convention(block) (NSView, NSEvent?) -> Bool = { _, _ in true }
+        var view = w.contentView?.superview?.hitTest(p)
+        while let v = view {
+            var kind: AnyClass? = object_getClass(v)
+            while let k = kind, patched.insert(ObjectIdentifier(k)).inserted {
+                var n: UInt32 = 0
+                if let list = class_copyMethodList(k, &n) {
+                    for i in 0..<Int(n) where method_getName(list[i]) == sel { method_setImplementation(list[i], imp_implementationWithBlock(yes)) }
+                    free(list)
+                }
+                kind = k == NSView.self ? nil : class_getSuperclass(k)
+            }
+            view = v.superview
+        }
+    }
+    private static var patched = Set<ObjectIdentifier>()
     private static func click(_ x: CGFloat, _ y: CGFloat, _ count: Int = 1, _ mods: NSEvent.ModifierFlags = []) async {
+        takeFirstClick(at(x, y))
         for n in 1...count {
             // The release waits in the queue, because lists run their own loop until they see it.
             number += 1
@@ -57,6 +78,7 @@ import FilesCore
         RunLoop.main.add(t, forMode: .common)
     }
     private static func drag(_ points: [(CGFloat, CGFloat)]) async {
+        takeFirstClick(at(points[0].0, points[0].1))
         number += 1
         let down = mouse(.leftMouseDown, at(points[0].0, points[0].1), 1, [])
         for (n, p) in points.enumerated().dropFirst() { later(0.05 * Double(n)) { mouse(.leftMouseDragged, at(p.0, p.1), 1, []) } }
@@ -101,6 +123,35 @@ import FilesCore
     private static var names: [String] { m.tab.selectedItems.map(\.name).sorted() }
     private static func exists(_ p: String) async -> Bool { await AppState.shared.source.item(p) != nil }
 
+    /// Every screen must say what its controls are, to VoiceOver and to a resting mouse.
+    private static func accessibility() async {
+        let h = AppState.shared.source.home
+        func look(_ screen: String, _ window: NSWindow? = nil) async {
+            await wait(900)
+            let (seen, problems) = await AccessibilityCheck.run(window ?? w)
+            check("\(screen): \(seen) controls have names and hover text", seen > 0 && problems.isEmpty, "\n      " + problems.joined(separator: "\n      "))
+        }
+        m.tab.go(h + "/Downloads"); await look("details")
+        m.tab.viewMode = .medium; await look("icons"); m.tab.viewMode = .details
+        for k in [FileKind.image, .audio, .pdf] { if let i = m.tab.visibleItems.first(where: { $0.kind == k }) { m.tab.selection = [i.path]; if !m.previewOpen { m.togglePreview() }; await look("preview of \(i.name)") } }
+        m.tab.selection = Set(m.tab.visibleItems.prefix(3).map(\.path)); await look("preview of several")
+        if m.previewOpen { m.togglePreview() }; m.tab.selection = []
+        m.editPath(); await look("typing a path"); m.pathEditor.send(.cancel); await wait()
+        var q = SearchQuery(scope: h); q.text = "invoice"; q.age = .year; q.minimumSize = 1; m.startSearch(q); await look("search"); m.leaveSearch(); await wait()
+        m.tab.sort.levels = [SortLevel(.size), SortLevel(.name)]; m.toggleSortOptions(); await wait(600)
+        if let p = w.childWindows?.first { await look("sort popover", p) } else { check("sort popover has a window", false) }
+        m.sortOpen = false; await wait(600)
+        m.tab.go(h + "/Projects/website"); await wait(600); m.toggleGit(); await wait(900)
+        if let p = w.childWindows?.first { await look("Git menu", p) } else { check("Git menu has a window", false) }
+        m.toggleGit(); await wait(600); m.openCommit(); await wait(900)
+        if let s = w.attachedSheet { await look("commit window", s); w.endSheet(s) } else { check("commit window opens", false) }
+        await wait(600)
+        m.tab.selection = Set(m.tab.visibleItems.filter { $0.name == "README.md" }.map(\.path))
+        for s in [GitPanelMachine.Side.diff, .history, .blame] { m.show(s); await look("\(s)") }
+        for p in SettingsView.Page.allCases { SettingsWindow.show(p); if let s = SettingsWindow.window { await look("settings, \(p.rawValue)", s); s.close() } }
+        AboutWindow.show(); if let a = AboutWindow.window { await look("about", a); a.close() }
+    }
+
     private static func all() async {
         let app = AppState.shared, h = app.source.home, dl = h + "/Downloads"
         let c = BrowserWindowController.open(tabs: [BrowserTab(path: dl)], frame: NSRect(x: 60, y: 60, width: 1280, height: 800))
@@ -131,7 +182,7 @@ import FilesCore
         await key("\r", 36); check("Return opens", m.tab.path == dl + "/fonts", m.tab.path)
         await key("[", 33, .command); check("Command-[ goes back", m.tab.path == dl, m.tab.path)
         await click(1120, 106); check("header click sorts by size", m.tab.sort.levels.first?.field == .size, "\(m.tab.sort.levels)")
-        await click(300, 106); check("header click sorts by name", m.tab.sort.levels.first?.field == .name)
+        await click(300, 106); check("header click sorts by name", m.tab.sort.levels.first?.field == .name, "\(m.tab.sort.levels)")
 
         print("-- path bar")
         await click(600, 68); check("click edits the path", m.editingPath)
@@ -143,11 +194,11 @@ import FilesCore
         check("pasting a file path selects the file", m.tab.path == dl && names == ["harbor.jpg"], "\(m.tab.path) \(names)")
         await key("l", 37, .command); await type("/nowhere"); await key("\r", 36); check("a wrong path stays open with an error", m.editingPath && m.tab.path == dl)
         await key("\u{1b}", 53); check("Escape cancels", !m.editingPath)
-        await click(600, 68); await type("~/Pic"); await click(250, 130); check("clicking a suggestion goes there", m.tab.path == h + "/Pictures", m.tab.path)
+        await click(600, 68); await type("~/Pic"); await click(250, 110); check("clicking a suggestion goes there", m.tab.path == h + "/Pictures", m.tab.path)
         await click(152, 68); check("clicking a crumb goes there", m.tab.path == h, m.tab.path)
 
         print("-- sidebar")
-        await click(75, 226); check("favorite opens", m.tab.path == dl, m.tab.path)
+        m.tab.go(h + "/Music"); await wait(); await click(75, 226); check("favorite opens", m.tab.path == dl, m.tab.path)
         await click(85, 434); check("drive opens", m.tab.path == "/Volumes/SanDisk 64GB", m.tab.path)
         await click(190, 434); await wait(); check("eject removes the drive and leaves it", !app.locations.contains { $0.name == "SanDisk 64GB" } && m.tab.path == h, m.tab.path)
         m.tab.go(h + "/Projects"); await wait(); await click(187, 113); check("plus keeps one copy of a favorite", app.settings.favorites.filter { $0 == h + "/Projects" }.count == 1)
@@ -174,12 +225,21 @@ import FilesCore
         await key(".", 47, [.command, .shift]); await wait(); check("hidden files hide", !m.tab.visibleItems.contains(where: \.isHidden))
         await key(".", 47, [.command, .shift]); await wait(); check("and come back", m.tab.visibleItems.contains(where: \.isHidden))
 
+        func menu() -> [String] { ContextMenu(m).build(hasSelection: true).items.map(\.title) }
+        p = spot("deploy.sh"); await click(p.0, p.1); check("a text file offers Copy Content", menu().contains("Copy Content"), "\(menu())")
+        // Not the real clipboard, which belongs to whoever is using the Mac.
+        let pb = NSPasteboard.withUniqueName(); FileActions(model: m).copyContent(m.tab.selectedItems[0], to: pb); await wait()
+        let script = await app.source.text(dl + "/deploy.sh")
+        check("and copies what is in it", script != nil && pb.string(forType: .string) == script, pb.string(forType: .string) ?? "-"); pb.releaseGlobally()
+        p = spot("aurora.jpg"); await click(p.0, p.1); check("a picture does not", !menu().contains("Copy Content"))
+
         print("-- icons")
         await key("4", 21, .command); await wait(600); check("Command-4 shows large icons", m.tab.viewMode == .large && find(FileGrid.GridView.self) != nil)
         p = spot("aurora.jpg"); await click(p.0, p.1); check("click selects", names == ["aurora.jpg"], "\(names)")
         p = spot("deploy.sh"); await click(p.0, p.1, 1, .shift); check("Shift-click selects a range", names == ["aurora.jpg", "budget-2027.xlsx", "deploy.sh"], "\(names)")
         p = spot("budget-2027.xlsx"); await click(p.0, p.1, 1, .command); check("Command-click removes", names == ["aurora.jpg", "deploy.sh"], "\(names)")
-        p = spot("aurora.jpg"); await click(p.0, p.1); await key("\u{F703}", 124); check("right arrow moves", names == ["budget-2027.xlsx"], "\(names)")
+        p = spot("aurora.jpg"); await click(p.0, p.1); check("clicking one of several selects only that one", names == ["aurora.jpg"], "\(names)")
+        await key("\u{F703}", 124); check("right arrow moves", names == ["budget-2027.xlsx"], "\(names)")
         p = spot("aurora.jpg"); await click(p.0, p.1); await key("\u{F705}", 120); await type("lights"); await key("\r", 36); await wait(500); check("rename in icon view", await exists(dl + "/lights.jpg"))
         p = spot("fonts"); await click(p.0, p.1, 2); check("double-click opens", m.tab.path == dl + "/fonts", m.tab.path)
         await key("1", 18, .command); check("Command-1 shows details", m.tab.viewMode == .details)
@@ -214,6 +274,29 @@ import FilesCore
         await click(1101, 68); await wait(); check("sort popover opens", m.sortOpen)
         await key("\u{1b}", 53, throughApp: true); await wait(); check("Escape closes the sort popover", !m.sortOpen); m.sortOpen = false; await wait()
         await click(1067, 68); check("icon button", m.tab.viewMode.isGrid); await click(1033, 68); check("details button", m.tab.viewMode == .details)
+
+        print("-- accessibility")
+        await accessibility()
+
+        print("-- git")
+        m.tab.go(h + "/Projects/website"); await wait(600); p = spot("README.md"); await click(p.0, p.1)
+        func choose(_ title: String) async {
+            let git = ContextMenu(m).build(hasSelection: true).items.compactMap(\.submenu).first { $0.items.contains { $0.title == title } }
+            if let g = git { g.performActionForItem(at: g.indexOfItem(withTitle: title)) } else { check("the menu has \(title)", false) }
+            await wait(600)
+        }
+        /// Middle of something in the side panel.
+        func middle(_ v: NSView, _ r: NSRect) -> (CGFloat, CGFloat) { let q = v.convert(r, to: nil); return (q.midX, w.frame.height - q.midY) }
+        func commits(_ v: NSView? = nil) -> NSTableView? { let v = v ?? w.contentView!; if let t = v as? NSTableView, !(t is FileTable.TableView), t.numberOfRows == m.history.context.entries.count { return t }; return v.subviews.lazy.compactMap { commits($0) }.first }
+        var chosen: String { m.history.context.entry?.subject ?? "none" }
+        await choose("File History"); check("File History opens the list, at the newest", m.previewOpen && m.gitPanel.context.side == .history && chosen == "Uncommitted changes", chosen)
+        if let t = commits() { p = middle(t, t.rect(ofRow: 2)); await click(p.0, p.1) }
+        check("clicking a commit shows what it changed", chosen == "Explain how to deploy" && m.history.context.diff?.added == 4, chosen)
+        await key("\u{F701}", 125); check("down arrow goes to the one before it", chosen == "Move to Node 24" && m.history.state == .shown, chosen)
+        await choose("Blame"); check("Blame shows lines", m.gitPanel.context.side == .blame && m.gitPanel.state == .shown)
+        if let t = find(CodeView.self) { p = middle(t, NSRect(x: 30, y: 13 * DiffRows.rowHeight, width: 40, height: DiffRows.rowHeight)); await click(p.0, p.1) }
+        check("clicking who changed a line shows that commit", m.gitPanel.context.side == .history && chosen == "Explain how to deploy", chosen)
+        m.togglePreview(); p = spot("src"); await click(p.0, p.1); await choose("Folder History"); check("Folder History opens too", m.previewOpen && m.gitPanel.context.side == .history && m.gitPanel.state == .shown)
     }
 }
 

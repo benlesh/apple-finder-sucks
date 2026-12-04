@@ -18,6 +18,8 @@ import StateMachine
     private let sidePanel = PanelMachine.Runner(PanelMachine.machine, context: .init())
     private let sortOptions = SortOptionsMachine.Runner(SortOptionsMachine.machine, context: .init())
     let gitMenu = GitMenuMachine.Runner(GitMenuMachine.machine, context: .init())
+    let gitPanel = GitPanelMachine.Runner(GitPanelMachine.machine, context: .init())
+    let history = GitHistoryMachine.Runner(GitHistoryMachine.machine, context: .init())
     private let noticeBar = NoticeMachine.Runner(NoticeMachine.machine, context: .init())
     @ObservationIgnored var closedTabs: [String] = []
     @ObservationIgnored weak var window: NSWindow?
@@ -30,6 +32,27 @@ import StateMachine
         gitMenu.start { e, send in
             guard case .read(let root) = e else { return nil }
             return job { do { send(.found(try await AppState.shared.source.gitDetails(root))) } catch { send(.failed(error.localizedDescription)) } }
+        }
+        gitPanel.start { [history] e, send in
+            guard case .read(let side, let files?) = e else { return nil }
+            let source = AppState.shared.source, t = files.target
+            return job {
+                do {
+                    switch side {
+                    case .preview: break
+                    case .diff: send(.found(.diff(try await source.gitDiff(t))))
+                    case .history:
+                        let h = try await source.gitHistory(t, isFolder: files.isFolder)
+                        try Task.checkCancellation()
+                        history.send(.list(t, h)); send(.found(.history(h)))
+                    case .blame: send(.found(.blame(try await source.gitBlame(t.root, path: t.paths[0]))))
+                    }
+                } catch { send(.failed(error.localizedDescription)) }
+            }
+        }
+        history.start { e, send in
+            guard case .read(let entry?, let t?) = e else { return nil }
+            return job { do { send(.found(try await AppState.shared.source.gitDiff(entry, of: t))) } catch { send(.failed(error.localizedDescription)) } }
         }
         pathEditor.start { [weak self] e, send in self?.perform(e, send) }
     }
@@ -73,6 +96,56 @@ import StateMachine
         let root = gitMenu.context.root
         gitMenu.send(.chosen)
         CommitSheet.show(self, root: root)
+    }
+
+    /// The selected files in a repository. Search results come from anywhere, so they don't count.
+    var gitSelection: GitSelection? {
+        let tab = tab
+        guard tab.search == nil, let info = tab.git.context.info else { return nil }
+        // Until the new folder is read, the branch is there but the marks aren't.
+        guard tab.git.context.path == tab.path, !(info.folder.isEmpty ? "" : info.folder + "/").hasPrefix(".git/") else { return nil }
+        let items = tab.selectedItems
+        return items.isEmpty || items.contains { info.path($0.name) == ".git" } ? nil : GitSelection(info: info, items: items)
+    }
+    /// What the side panel can say about the selected files, when it is open.
+    var panelFiles: GitPanelMachine.Files? {
+        guard previewOpen, let s = gitSelection, !s.sides.isEmpty else { return nil }
+        return .init(target: s.target, isFolder: s.items[0].isDirectory, sides: s.sides)
+    }
+    /// Opens the panel on that side. Lines of code need more room than a picture does, and Blame has names next to them.
+    func show(_ side: GitPanelMachine.Side) {
+        let width = window?.frame.width ?? 0
+        if side != .preview, width >= 1000 { panelWidth = max(panelWidth, side == .blame && width >= 1200 ? 560 : 420) }
+        if !previewOpen { sidePanel.send(.open) }
+        gitPanel.send(.select(panelFiles)); gitPanel.send(.show(side))
+    }
+    /// From Blame to the commit in History.
+    func showInHistory(_ e: GitHistory.Entry) {
+        guard let t = gitPanel.context.files?.target else { return }
+        history.send(.want(t, e)); show(.history)
+    }
+    func gitFiles(_ action: GitAction) { if let i = tab.git.context.info { GitWork.on(i.root).start(action, self) } }
+    func commit(_ s: GitSelection) { CommitSheet.show(self, root: s.info.root, only: s.target.paths) }
+
+    // MARK: The repository on the web
+    /// `path` is a file or folder. Without one, it is the branch's page.
+    func openWeb(_ info: GitInfo, path: String?) { withPage { try await AppState.shared.source.gitPage(info.root, path: path) } then: { $0.openWeb($1) } }
+    func copyWebLink(_ info: GitInfo, path: String) {
+        withPage { try await AppState.shared.source.gitPage(info.root, path: path) } then: { m, url in
+            NSPasteboard.general.clearContents(); NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            m.say("Link copied")
+        }
+    }
+    func openWeb(_ info: GitInfo, commit: String) { withPage { try await AppState.shared.source.gitPage(info.root, commit: commit) } then: { $0.openWeb($1) } }
+    func openWeb(_ p: GitPullRequest, _ info: GitInfo, path: String) { withPage { await AppState.shared.source.gitPage(p, root: info.root, path: path) } then: { $0.openWeb($1) } }
+    private func withPage(_ find: @escaping @MainActor () async throws -> URL, then: @escaping @MainActor (WindowModel, URL) -> Void) {
+        Task { [weak self] in
+            do { let url = try await find(); if let self { then(self, url) } } catch { self?.say(error.localizedDescription) }
+        }
+    }
+    private func openWeb(_ url: URL) {
+        if AppState.shared.source.isSample { say("\(url.absoluteString) would open. That is a sample repository, so it can\u{2019}t.") }
+        else if !NSWorkspace.shared.open(url) { say("The page couldn\u{2019}t be opened.") }
     }
 
     // MARK: Notice

@@ -7,6 +7,7 @@ Saved December 3, 2026. **Start here when picking the project back up.** Technic
 - **The app works on real files** since December 4, 2026. Moving, renaming, trashing and emptying the Trash are real. Nearly every screen in the mockups exists.
 - **All non-trivial state lives in state machines**, as Ben asked. See [state-machines.md](state-machines.md) and the graphs in `docs/machines/index.html`.
 - **Still unproven: opening folders from other apps in this one**, the thing that decides the project. macOS 26.6.2 refuses the normal way. See "Where we are stuck".
+- **`open <folder>` in Terminal can open this app** (December 4, 2026), without touching the folder default. See "Opening folders from a terminal".
 - Run no experiments on system settings or Finder until Ben says so. The Finder redirect prototype is proposed, not approved.
 - The code is on GitHub at [benlesh/apple-finder-sucks](https://github.com/benlesh/apple-finder-sucks), on `main`. The settings backups and compiled programs are not committed; they exist only on Ben's Mac.
 
@@ -18,7 +19,7 @@ Saved December 3, 2026. **Start here when picking the project back up.** Technic
 | Run on sample files | `.build/debug/FilesApp --sample` |
 | Take a picture of a real folder | `.build/debug/FilesApp --picture <output folder> <path> [details\|large]` |
 | Drive the app with made-up clicks and keys | `scripts/selftest.sh` |
-| Take pictures of 18 known states | `.build/debug/FilesApp --snapshots <folder>` |
+| Take pictures of known states | `.build/debug/FilesApp --snapshots <folder>` |
 | Rebuild the app icon from `assets/AppIcon.iconset` | `scripts/icon.sh` |
 | Pack a release, or publish it with `--publish` ([updates.md](updates.md)) | `scripts/release.sh` |
 | Redraw the state graphs | `scripts/graphs.sh` |
@@ -28,7 +29,7 @@ Saved December 3, 2026. **Start here when picking the project back up.** Technic
 
 **Real files:** `DiskFileSource`. `--selftest`, `--snapshots` and `--sample` always use `SampleFileSource`, because the self-test moves and deletes things. Search reads the disk each time and skips `~/Library` unless it starts there. Listing the Trash needs Full Disk Access. The app is signed ad hoc, so macOS may ask for folder access again after each new build.
 
-**The self-test reports 15 failures.** All are clicks on headers, the path bar, sidebar rows, icons and search results, or steps that depend on them. The likely cause is that macOS ignores made-up clicks there unless the app is in front; this is not proven. Most of them have worked in the running app. One run in sixteen also failed to pull a tab out, cause unknown.
+**How the self-test clicks.** macOS drops the first click on a window that isn't in front, unless the view under it accepts it (`acceptsFirstMouse`). The self-test's window is never in front, so it makes the views it clicks accept it. Until December 4, 2026 it didn't, which caused 15 failures. One run in sixteen also failed to pull a tab out, cause unknown.
 
 **Code:** `FilesCore` is files, sorting, search matching, and the real and sample disks behind `FileSource`. `StateMachine` is the engine. `FilesLogic` is the machines. `FilesApp` is the windows and views. `InstallerKit` and `FilesApp/Installer` are how the app installs itself.
 
@@ -61,6 +62,7 @@ Decided later:
 - **The name is "Apple Finder Sucks".** Ben decided this on December 3, 2026. The mockups still say [APP NAME]. The code targets keep their short `Files` names
 - **Logo: made by Ben.** A two-tone face with X eyes and a round, sucking mouth. `assets/logo.png` is the 1024-pixel version, `assets/AppIcon.iconset` has every size
 - **License: CPAL 1.0, for Ben Lesh <ben@benlesh.com>.** Ben wants the code open source, but nobody making money from it without his name prominent in the About page. Exhibit B of `LICENSE` sets the credit; the About window (`AboutView.swift`) shows it, with the text in `AppInfo.swift`. Keep them the same. New source files need the two-line notice the others have
+- **Copy Content in the right-click menu** (December 4, 2026), also in search results. It copies all the text in one file, up to 50 MB. What is in the file decides, not its name, so `Makefile` and `.env` count. RTF, PDF and text that isn't UTF-8 are left out. For files that are only in the cloud the name decides, and copying downloads them
 - **Our own solution.** Ben does not want to use ForkLift, including as a test.
 
 ## Mockups
@@ -88,10 +90,10 @@ Decided later:
 
 - **Built: seeing Git state.** The branch control, marks on icons, the Git column, and updates as files or the branch change.
 - **Built: the whole Git menu and the commit window** (December 4, 2026). Commit, Add All, stash, pull, push, fetch, switching and making branches, Discard All. Not in the mockups: "Cancel the Merge" while Git is in the middle of one.
-- **Not built, all in the approved mockups:**
-  - Diff in the preview panel (screen 5): a Preview/Diff switch, lines added and removed, then Git Add, Commit and Discard Changes for that file.
-  - Right-click (screen 4): Git Diff, Git Add, Commit This File. Under More Git: File History, Blame, Stash This File, Add to .gitignore, View in Pull Request, View on GitHub, Copy GitHub Link, Discard Changes.
-  - View on GitHub in the Git menu (screen 2), under Fetch. The comments on the mockups say how the links work for other hosts, unpushed commits and pull requests.
+- **Built: diff, right-click items and web links** (December 4, 2026). The Preview/Diff switch in the panel, also for folders and several files. Git Diff, Git Add, Commit This File, and under More Git: Stash This File, Add to .gitignore, View in Pull Request, View on GitHub, Copy GitHub Link, Discard Changes. View on GitHub in the Git menu.
+- **Built: File History and Blame** (December 4, 2026), screens 9 and 10. More sides of the panel, for one file Git knows; folders have History only. The menu items sit at the top of More Git. Clicking who changed a line opens that commit in History.
+- History reads the newest 500 commits and follows renames of a file. A commit clicked in Blame that is older than those is added at the end. Uncommitted changes are first in the list.
+- Long lists of commits make macOS log "reentrant operation in its NSTableView delegate" once. It comes from inside SwiftUI's own list, not from this app's code.
 - **Not tested:** pull, push and fetch with GitHub itself. The tests use a folder as the remote.
 - `GitReader` (`FilesCore/Git.swift`) runs `git`, and never `/usr/bin/git`, which opens an install window on Macs without the developer tools. It changes nothing in a repository.
 - **Looking at a folder must never run its programs.** A repository's own settings can name some that `git status` starts, so the reader turns those off. `GitTests` checks it. Keep that for anything that runs without a click.
@@ -100,7 +102,12 @@ Decided later:
 - **Other repositories inside one, such as worktrees in `.worktrees`, are never added, stashed or discarded.** `git add -A` would add them, so it is not used.
 - Commit takes the chosen files in a copy of the index, so a commit that fails leaves what is staged alone. Staged files are chosen at first, or every file when none are staged.
 - Push goes to a branch of the same name, whatever the branch was started from, and is never forced. Pull merges unless the user's Git settings say otherwise.
-- Discard All makes a stash and drops it, which is how ⌘Z brings the changes back.
+- Discarding makes a stash and drops it, which is how ⌘Z brings the changes back.
+- Stashing or discarding a few files is done in a copy of the index. Git would put every other staged file in the stash too. It also fails half way when a removal is staged, and when a stash is restored as staged while other files are staged; `GitWorker` avoids both.
+- A diff compares with the last commit, staged or not. It stops at 5,000 lines and says so.
+- Web links come from `origin`, or the only remote. GitHub, GitLab and Bitbucket get file and branch links; other hosts only their main page. Files open at the checked out commit, or the newest pushed one before it.
+- **The pull request is asked for only when someone right-clicks a file**, never for looking at a folder, and is remembered for a minute. It uses `gh`'s sign-in when there is one. Without it, GitHub.com and GitLab.com are asked without signing in, so private repositories show no pull request. Private GitLab projects never do, because `glab` isn't supported yet. Checked against one public repository on each.
+- Git items are missing from the right-click menu in search results, which can come from several repositories.
 
 ### Choices in the mockups Ben has not confirmed
 
@@ -110,6 +117,28 @@ Decided later:
 - Sidebar order: Favorites, Locations (with eject buttons), Saved searches, Trash
 - Search opens as its own tab
 - F2 renames. Return is not decided: it renames in Finder and opens in many other file managers
+
+## Accessibility and hover text
+
+- **Every control needs a name, hover text if it is only an icon, and an action VoiceOver can use.** `scripts/selftest.sh` reads 20 screens the way VoiceOver does (`AccessibilityCheck.swift`) and lists what is missing. Add new screens to `accessibility()` in `SelfTest.swift`.
+- Hover text appears after 0.4 seconds (`main.swift`). The Mac's own wait measured 1.8, and it starts over when the mouse moves, so buttons seemed to have none.
+- Hide decorative symbols with `accessibilityHidden(true)`. Otherwise VoiceOver reads their names, such as "Mostly Cloudy" for a cloud drive.
+- Use `announce(_:)` for messages that appear away from the keyboard focus.
+- Not done: the names beside the lines in Blame only work with a mouse. History shows the same commits.
+
+## Opening folders from a terminal
+
+Ben asked for this on December 4, 2026: a new tab, or the tab that already shows the folder, with the app in front.
+
+- **The app opens what it is handed** (`OpenFolders.swift`, `OpenRequest.swift`). Links and other capitals count as the same folder. A file opens its folder with the file selected. This also makes `open -a`, dropping on the Dock icon and "Open With" possible; only `open -a` was tried.
+- **`scripts/open.zsh` is a zsh function named `open`**, shipped inside the app. Only folders go to this app. Files, links, options and packages such as `.app` go to the normal `open`.
+- It works only where it is loaded, with this line in `~/.zshrc`. Scripts and other apps that open a folder still get Finder. Nothing adds the line yet.
+
+```bash
+[[ -f "/Applications/Apple Finder Sucks.app/Contents/Resources/open.zsh" ]] && source "/Applications/Apple Finder Sucks.app/Contents/Resources/open.zsh"
+```
+
+- `open -a Finder .` still opens Finder.
 
 ## Where we are stuck
 

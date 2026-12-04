@@ -32,14 +32,14 @@ struct Sidebar: View {
 
                 header("Locations") { EmptyView() }
                 ForEach(app.locations) { l in
-                    SideRow(icon: icon(l), title: l.name, selected: selected(l.path)) { open(l.path) } trailing: {
+                    SideRow(icon: icon(l), title: l.name, tip: l.path, selected: selected(l.path)) { open(l.path) } trailing: {
                         if l.canEject {
                             Button { eject(l) } label: { Image(systemName: "eject").font(.system(size: 11)).frame(width: 20, height: 20).contentShape(Rectangle()) }
                                 .buttonStyle(.plain).help("Eject \(l.name)").accessibilityLabel("Eject \(l.name)")
                         }
                     }
                     .fileDrop(model, into: l.path)
-                    .contextMenu { Button("Open in New Tab") { model.newTab(l.path) }; if l.canEject { Button("Eject") { eject(l) } } }
+                    .contextMenu { Button("Open in New Tab") { model.newTab(l.path) }; Button("Copy Path") { FileActions(model: model).copyPaths([l.path]) }; if l.canEject { Button("Eject") { eject(l) } } }
                 }
                 Color.clear.frame(height: 10)
 
@@ -62,12 +62,13 @@ struct Sidebar: View {
     }
 
     private func favorite(_ path: String, _ n: Int) -> some View {
-        SideRow(icon: favoriteIcon(path), title: app.displayName(path), selected: selected(path), target: dropOn == path) { open(path) } trailing: { EmptyView() }
+        SideRow(icon: favoriteIcon(path), title: app.displayName(path), tip: PathInput.abbreviate(path, home: app.source.home), selected: selected(path), target: dropOn == path) { open(path) } trailing: { EmptyView() }
             .overlay(alignment: .top) { if insertAt == n { mark.offset(y: -1.5) } }
             .onDrag { let p = NSItemProvider(); p.registerDataRepresentation(forTypeIdentifier: UTType.favorite.identifier, visibility: .ownProcess) { $0(Data(path.utf8), nil); return nil }; return p }
             .onDrop(of: [.filePaths, .favorite], delegate: FavoriteDrop(model: model, index: n, path: path, insertAt: $insertAt, dropOn: $dropOn))
             .contextMenu {
                 Button("Open in New Tab") { model.newTab(path) }
+                Button("Copy Path") { FileActions(model: model).copyPaths([path]) }
                 Button("Move Up") { app.addFavorite(path, at: n - 1) }.disabled(n == 0)
                 Button("Move Down") { app.addFavorite(path, at: n + 2) }.disabled(n == app.settings.favorites.count - 1)
                 Divider()
@@ -103,22 +104,27 @@ struct Sidebar: View {
 }
 
 struct SideRow<T: View>: View {
-    let icon: String, title: String, selected: Bool
+    let icon: String, title: String
+    /// Hover text. Without it, the title, which may be cut off.
+    var tip: String?
+    let selected: Bool
     var target = false
     let action: () -> Void
     @ViewBuilder let trailing: () -> T
     @State private var hover = false
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 13)).foregroundStyle(Color.accentColor).frame(width: 20)
-            Text(title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+            Image(systemName: icon).font(.system(size: 13)).foregroundStyle(Color.accentColor).frame(width: 20).accessibilityHidden(true)
+            Text(title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle).accessibilityHidden(true)
             Spacer(minLength: 0)
             trailing().foregroundStyle(.secondary)
         }
         .padding(.leading, 6).padding(.trailing, 4).frame(height: 28)
         .background(target ? Color.accentColor.opacity(0.25) : selected ? Color.primary.opacity(0.1) : hover ? Color.primary.opacity(0.04) : .clear, in: .rect(cornerRadius: 7))
         .contentShape(Rectangle()).onHover { hover = $0 }
-        .onTapGesture(perform: action)
+        .onTapGesture(perform: action).help(tip ?? title)
+        // Tab stops here when "Keyboard navigation" is on in System Settings, as it does for buttons.
+        .focusable(interactions: .activate).onKeyPress(keys: [.space, .return]) { _ in action(); return .handled }
         .accessibilityElement(children: .contain).accessibilityLabel(title).accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton).accessibilityAction(.default, action)
     }
 }

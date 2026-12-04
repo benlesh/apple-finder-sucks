@@ -10,9 +10,10 @@ import FilesCore
         if CommandLine.arguments.contains("--snapshots") { Snapshots.run(); return }
         if CommandLine.arguments.contains("--picture") { Snapshots.picture(); return }
         if SelfTest.isOn { SelfTest.run(); return }
-        BrowserWindowController.open(tabs: [BrowserTab(path: AppState.shared.source.home)])
+        if BrowserWindowController.all.isEmpty { newWindow() }
         NSApp.activate()
     }
+    func application(_ a: NSApplication, open urls: [URL]) { OpenFolders.open(urls) }
     func applicationDidBecomeActive(_ n: Notification) { AppState.shared.findTools() }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows v: Bool) -> Bool { if !v { newWindow() }; return true }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }

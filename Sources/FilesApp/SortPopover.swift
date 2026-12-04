@@ -46,9 +46,9 @@ struct SortPopover: View {
             Picker("Level \(n + 1)", selection: Binding(get: { l.field }, set: { tab.sort.levels[n] = SortLevel($0) })) {
                 ForEach(unused(l.field), id: \.self) { Text($0.label).tag($0) }
             }.labelsHidden()
-            Button(l.field.directionLabel(ascending: l.ascending)) { tab.sort.levels[n].ascending.toggle() }.frame(width: 106)
+            Button(l.field.directionLabel(ascending: l.ascending)) { tab.sort.levels[n].ascending.toggle() }.frame(width: 106).help("Reverse the order")
             if tab.sort.levels.count > 1 {
-                Button { tab.sort.levels.remove(at: n) } label: { Image(systemName: "minus.circle").foregroundStyle(.secondary) }.buttonStyle(.plain).accessibilityLabel("Remove level \(n + 1)")
+                Button { tab.sort.levels.remove(at: n) } label: { Image(systemName: "minus.circle").foregroundStyle(.secondary) }.buttonStyle(.plain).help("Remove this level").accessibilityLabel("Remove level \(n + 1)")
             }
         }
     }

@@ -126,6 +126,7 @@ struct GitPopover: View {
                    enabled: free && d.branch != nil && d.hasCommit && (d.isNewToRemote || d.ahead > 0 || !same)) { model.git(.push) }
                 .help(d.branch.map { "Pushes to \(remote)/\($0)" } ?? "")
             GitRow(symbol: "arrow.clockwise", title: "Fetch", detail: d.fetched.map { GitControl.age($0, .short) } ?? "") { model.git(.fetch) }
+            if let web = info.web { GitRow(symbol: "arrow.up.forward.square", title: "View on \(web.name)") { model.gitMenu.send(.chosen); model.openWeb(info, path: nil) } }
         }
         line
         heading("Switch branch")
@@ -137,7 +138,7 @@ struct GitPopover: View {
     @ViewBuilder private func branches(_ d: GitDetails, enabled: Bool) -> some View {
         let menu = model.gitMenu, list = menu.context.branches
         HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary).accessibilityHidden(true)
             CommandField(text: Binding(get: { menu.context.search }, set: { menu.send(.search($0)) }), onCommand: { sel in
                 guard sel == #selector(NSResponder.insertNewline(_:)) else { return false }
                 if enabled, let b = menu.context.firstMatch { model.switchBranch(b) }

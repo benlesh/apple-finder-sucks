@@ -1,0 +1,126 @@
+<svg width="622pt" height="520pt"
+ viewBox="0.00 0.00 622.00 520.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>History</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 498.4)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="6.61" cy="-438.4" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- empty -->
+<g id="node2" class="node">
+
+<path d="M55.22,-269.8C55.22,-269.8 12,-269.8 12,-269.8 6,-269.8 0,-263.8 0,-257.8 0,-257.8 0,-245.8 0,-245.8 0,-239.8 6,-233.8 12,-233.8 12,-233.8 55.22,-233.8 55.22,-233.8 61.22,-233.8 67.22,-239.8 67.22,-245.8 67.22,-245.8 67.22,-257.8 67.22,-257.8 67.22,-263.8 61.22,-269.8 55.22,-269.8" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-248.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">empty</text>
+</g>
+<!-- start&#45;&gt;empty -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M7.33,-432.46C10.5,-410.78 23.32,-323.14 29.81,-278.79" class="s-c6"/>
+<polygon points="32.38,-279.32 30.87,-271.52 27.19,-278.56 32.38,-279.32" class="f-c6 s-c6"/>
+</g>
+<!-- reading -->
+<g id="node3" class="node">
+
+<path d="M336.06,-274.6C336.06,-274.6 195.16,-274.6 195.16,-274.6 189.16,-274.6 183.16,-268.6 183.16,-262.6 183.16,-262.6 183.16,-241 183.16,-241 183.16,-235 189.16,-229 195.16,-229 195.16,-229 336.06,-229 336.06,-229 342.06,-229 348.06,-235 348.06,-241 348.06,-241 348.06,-262.6 348.06,-262.6 348.06,-268.6 342.06,-274.6 336.06,-274.6" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="194.68" y="-254.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">reading</text>
+<text xml:space="preserve" text-anchor="start" x="194.68" y="-238.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: ask Git what it changed</text>
+</g>
+<!-- reading&#45;&gt;reading -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M348.43,-266.76C366.73,-265.36 380.06,-260.37 380.06,-251.8 380.06,-244.64 370.74,-239.98 356.99,-237.82" class="s-c6"/>
+<polygon points="357.68,-235.26 349.93,-237.01 357.08,-240.47 357.68,-235.26" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="389.06" y="-272" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">choose</text>
+<text xml:space="preserve" text-anchor="start" x="389.06" y="-254.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is another one in the</text>
+<text xml:space="preserve" text-anchor="start" x="389.06" y="-239.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">list</text>
+<text xml:space="preserve" text-anchor="start" x="389.06" y="-224" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ choose it</text>
+</g>
+<!-- shown -->
+<g id="node4" class="node">
+
+<path d="M204.31,-118.8C204.31,-118.8 46.91,-118.8 46.91,-118.8 40.91,-118.8 34.91,-112.8 34.91,-106.8 34.91,-106.8 34.91,-12 34.91,-12 34.91,-6 40.91,0 46.91,0 46.91,0 204.31,0 204.31,0 210.31,0 216.31,-6 216.31,-12 216.31,-12 216.31,-106.8 216.31,-106.8 216.31,-112.8 210.31,-118.8 204.31,-118.8" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-99.1" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">shown</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-77.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">list</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-62.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if the same commit stays</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-49" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">chosen</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-35.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the commits, and choose</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-22.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">the wanted one, the same one</text>
+<text xml:space="preserve" text-anchor="start" x="46.43" y="-9.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">or the newest</text>
+</g>
+<!-- reading&#45;&gt;shown -->
+<g id="edge3" class="edge">
+
+<path fill="none" d="M182.78,-240.58C134.17,-232.69 79.42,-219.86 64.52,-200.8 47.38,-178.88 54.47,-151.41 68.84,-126.6" class="s-c6"/>
+<polygon points="71.03,-128.05 72.72,-120.28 66.56,-125.3 71.03,-128.05" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="73.52" y="-174.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">found</text>
+<text xml:space="preserve" text-anchor="start" x="73.52" y="-157.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the diff</text>
+</g>
+<!-- failed -->
+<g id="node5" class="node">
+
+<path d="M430.72,-77.4C430.72,-77.4 392.5,-77.4 392.5,-77.4 386.5,-77.4 380.5,-71.4 380.5,-65.4 380.5,-65.4 380.5,-53.4 380.5,-53.4 380.5,-47.4 386.5,-41.4 392.5,-41.4 392.5,-41.4 430.72,-41.4 430.72,-41.4 436.72,-41.4 442.72,-47.4 442.72,-53.4 442.72,-53.4 442.72,-65.4 442.72,-65.4 442.72,-71.4 436.72,-77.4 430.72,-77.4" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="392.02" y="-55.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">failed</text>
+</g>
+<!-- reading&#45;&gt;failed -->
+<g id="edge4" class="edge">
+
+<path fill="none" d="M287.95,-228.93C295.92,-220.53 304.64,-210.6 311.61,-200.8 329.74,-175.31 327.27,-164.63 344.9,-138.8 358.1,-119.47 375.25,-99.4 388.85,-84.41" class="s-c6"/>
+<polygon points="390.67,-86.31 393.8,-79.01 386.8,-82.77 390.67,-86.31" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="353.9" y="-174.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="353.9" y="-157.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ keep the error</text>
+</g>
+<!-- shown&#45;&gt;reading -->
+<g id="edge5" class="edge">
+
+<path fill="none" d="M144.41,-119.17C155.59,-151.57 169.72,-187.8 180.82,-200.8 188.49,-209.8 198.21,-217.58 208.32,-224.16" class="s-c6"/>
+<polygon points="206.67,-226.22 214.43,-227.93 209.43,-221.76 206.67,-226.22" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="189.82" y="-190" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">choose</text>
+<text xml:space="preserve" text-anchor="start" x="189.82" y="-172.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is another one in the</text>
+<text xml:space="preserve" text-anchor="start" x="189.82" y="-157.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">list</text>
+<text xml:space="preserve" text-anchor="start" x="189.82" y="-142" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ choose it</text>
+</g>
+<!-- failed&#45;&gt;reading -->
+<g id="edge6" class="edge">
+
+<path fill="none" d="M422.98,-77.87C440.04,-106.49 467.42,-163.87 439.61,-200.8 428.84,-215.09 393.23,-226.57 357,-234.9" class="s-c6"/>
+<polygon points="356.51,-232.31 349.77,-236.51 357.66,-237.44 356.51,-232.31" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="460.51" y="-190" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">choose</text>
+<text xml:space="preserve" text-anchor="start" x="460.51" y="-172.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is another one in the</text>
+<text xml:space="preserve" text-anchor="start" x="460.51" y="-157.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">list</text>
+<text xml:space="preserve" text-anchor="start" x="460.51" y="-142" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ choose it</text>
+</g>
+<!-- group0 -->
+<g id="node6" class="node">
+
+<path fill="none" stroke-dasharray="5,2" d="M261.38,-476.8C261.38,-476.8 127.84,-476.8 127.84,-476.8 121.84,-476.8 115.84,-470.8 115.84,-464.8 115.84,-464.8 115.84,-412 115.84,-412 115.84,-406 121.84,-400 127.84,-400 127.84,-400 261.38,-400 261.38,-400 267.38,-400 273.38,-406 273.38,-412 273.38,-412 273.38,-464.8 273.38,-464.8 273.38,-470.8 267.38,-476.8 261.38,-476.8" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="127.36" y="-458.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state</text>
+<text xml:space="preserve" text-anchor="start" x="127.36" y="-438.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">want</text>
+<text xml:space="preserve" text-anchor="start" x="127.36" y="-422.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember it for when the</text>
+<text xml:space="preserve" text-anchor="start" x="127.36" y="-409.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">list comes</text>
+</g>
+<!-- group0&#45;&gt;empty -->
+<g id="edge7" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M115.36,-421.13C92.11,-412.59 68.78,-399.63 53.25,-380 30.46,-351.18 28.84,-306.91 30.6,-278.93" class="s-c6"/>
+<polygon points="33.21,-279.3 31.18,-271.62 27.97,-278.88 33.21,-279.3" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-369.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">list</text>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-351.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if there are none</text>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-336.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the commits, and choose</text>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-321.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">the wanted one, the same one</text>
+<text xml:space="preserve" text-anchor="start" x="62.25" y="-306" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">or the newest</text>
+</g>
+<!-- group0&#45;&gt;reading -->
+<g id="edge8" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M219.64,-399.58C223.28,-393.2 226.76,-386.52 229.61,-380 243.41,-348.39 253.41,-310.06 259.32,-283.79" class="s-c6"/>
+<polygon points="261.88,-284.4 260.92,-276.51 256.75,-283.27 261.88,-284.4" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-369.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">list</text>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-351.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-336.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the commits, and choose</text>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-321.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">the wanted one, the same one</text>
+<text xml:space="preserve" text-anchor="start" x="263.12" y="-306" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">or the newest</text>
+</g>
+</g>
+</svg>

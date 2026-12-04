@@ -53,6 +53,26 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
 
     public func text(_ path: String) async -> String? { Self.text(path, limit: 200_000) }
 
+    public func isText(_ item: FileItem) -> Bool {
+        guard !item.isDirectory, !item.isFormatted else { return false }
+        var s = stat()
+        guard stat(item.path, &s) == 0, s.st_mode & S_IFMT == S_IFREG, s.st_size > 0 else { return false }
+        // Looking into a file that is only in the cloud would download it just to show a menu.
+        return s.st_flags & UInt32(SF_DATALESS) != 0 ? item.hasTextName : Self.text(item.path, limit: 8000) != nil
+    }
+    public func wholeText(_ path: String) async throws -> String {
+        let name = (path as NSString).lastPathComponent
+        var s = stat()
+        guard stat(path, &s) == 0 else { throw FileSourceError.notFound(path) }
+        guard s.st_mode & S_IFMT == S_IFREG else { throw FileSourceError.notText(name) }
+        guard s.st_size <= 50_000_000 else { throw FileSourceError.tooBigToCopy(name) }
+        var d = try Data(contentsOf: URL(fileURLWithPath: path))
+        // The mark some Windows apps put first would be pasted as an invisible character.
+        if d.starts(with: [0xEF, 0xBB, 0xBF]) { d = d.dropFirst(3) }
+        guard !d.prefix(8000).contains(0), let t = String(data: d, encoding: .utf8) else { throw FileSourceError.notText(name) }
+        return t
+    }
+
     /// The start of a file, if it is text. Files that are only in the cloud are left there.
     private static func text(_ path: String, limit: Int) -> String? {
         var s = stat()
@@ -94,7 +114,15 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
     }
 
     public func git(_ folder: String) async throws -> GitInfo? { try await gitReader.read(folder) }
-    public func gitDetails(_ root: String) async throws -> GitDetails { try await gitReader.details(root) }
+    public func gitDetails(_ root: String, opening: [String]) async throws -> GitDetails { try await gitReader.details(root, opening: opening) }
+    public func gitDiff(_ target: GitTarget) async throws -> GitDiff { try await gitReader.diff(target) }
+    public func gitHistory(_ target: GitTarget, isFolder: Bool) async throws -> GitHistory { try await gitReader.history(target, isFolder: isFolder) }
+    public func gitDiff(_ entry: GitHistory.Entry, of target: GitTarget) async throws -> GitDiff { try await gitReader.diff(entry, of: target) }
+    public func gitBlame(_ root: String, path: String) async throws -> GitBlame { try await gitReader.blame(root, path: path) }
+    public func gitPage(_ root: String, commit: String) async throws -> URL { try await gitReader.page(root, commit: commit) }
+    public func gitPage(_ root: String, path: String?) async throws -> URL { try await gitReader.page(root, path: path) }
+    public func gitPullRequest(_ info: GitInfo) async -> GitPullRequest? { await gitReader.pullRequest(info) }
+    public func gitPage(_ request: GitPullRequest, root: String, path: String) async -> URL { await gitReader.page(request, root: root, path: path) }
     public func git(_ action: GitAction, in root: String) async throws -> GitResult { try await GitWorker(reader: gitReader).perform(action, in: root) }
     public func commit(_ request: GitCommitRequest, in root: String) async throws -> GitResult { try await GitWorker(reader: gitReader).commit(request, in: root) }
 

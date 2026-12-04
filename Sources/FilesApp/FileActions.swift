@@ -93,10 +93,19 @@ import SwiftUI
         if c.cut { app.clipboard = nil }
         move(c.paths, to: tab.path, copy: !c.cut)
     }
-    func copyPath() {
-        let paths = tab.selectedItems.isEmpty ? [tab.path] : tab.selectedItems.map(\.path)
+    func copyPath() { copyPaths(tab.selectedItems.isEmpty ? [tab.path] : tab.selectedItems.map(\.path)) }
+    func copyPaths(_ paths: [String]) {
         let pb = NSPasteboard.general; pb.clearContents(); pb.setString(paths.joined(separator: "\n"), forType: .string)
         model.say(paths.count == 1 ? "Path copied" : "\(paths.count) paths copied")
+    }
+
+    /// The text inside a file, to paste anywhere.
+    func copyContent(_ item: FileItem, to pb: NSPasteboard = .general) {
+        attempt {
+            let text = try await app.source.wholeText(item.path)
+            pb.clearContents(); pb.setString(text, forType: .string)
+            model.say("Content of \(item.name) copied")
+        }
     }
 
     func move(_ paths: [String], to folder: String, copy: Bool) {
@@ -223,6 +232,7 @@ import SwiftUI
             if tab.search != nil, items.count == 1 { add("Show in Folder") { a.showInFolder(items[0]) } }
             add("Open Terminal Here", "t", [.control, .command]) { a.terminal() }
             for t in AppState.shared.installedTools { add("Open \(t.title) Here") { a.open(t) } }
+            if let s = a.model.gitSelection { addGit(to: m, s) }
             m.addItem(.separator())
             add("Quick Look", " ", []) { a.quickLook() }
             add("Get Info", "i") { a.getInfo() }
@@ -230,6 +240,7 @@ import SwiftUI
             m.addItem(.separator())
             add("Cut", "x") { a.copy(cut: true) }
             add("Copy", "c") { a.copy() }
+            if items.count == 1, AppState.shared.source.isText(items[0]) { add("Copy Content") { a.copyContent(items[0]) } }
             add("Duplicate", "d") { a.duplicate() }
             if items.count == 1 { add("Rename", "\u{F705}", []) { a.beginRename() } }
             if items.contains(where: \.isDirectory) { m.addItem(.separator()); add("Add to Favorites") { a.addFavorites() } }
@@ -244,6 +255,45 @@ import SwiftUI
             if tab.path == AppState.shared.source.trashPath { m.addItem(.separator()); add("Empty Trash") { a.emptyTrash() } }
         }
         return m
+    }
+    /// What fits the marks on the files that were clicked. Nothing for ignored files, or ones that only have a past.
+    private func addGit(to m: NSMenu, _ s: GitSelection) {
+        let model = actions.model, paths = s.target.paths, calm = s.info.conflicts == 0
+        func item(_ title: String, in m: NSMenu, enabled: Bool = true, _ run: @escaping () -> Void) -> NSMenuItem {
+            let i = NSMenuItem(title: title, action: #selector(run(_:)), keyEquivalent: "")
+            i.target = self; i.tag = handlers.count; i.representedObject = self; i.isEnabled = enabled
+            handlers.append(run); m.addItem(i)
+            return i
+        }
+        let more = NSMenu(); more.autoenablesItems = false
+        if s.hasHistory { _ = item(s.items[0].isDirectory ? "Folder History" : "File History", in: more) { model.show(.history) } }
+        if s.hasBlame { _ = item("Blame", in: more) { model.show(.blame) } }
+        if s.canDiff {
+            m.addItem(.separator())
+            _ = item("Git Diff", in: m) { model.show(.diff) }
+            _ = item("Git Add", in: m, enabled: s.canAdd) { model.gitFiles(.add(paths)) }
+            _ = item("Commit \(s.these)\u{2026}", in: m, enabled: calm) { model.commit(s) }
+            _ = item("Stash \(s.these)", in: more, enabled: calm && s.info.commit != nil) { model.gitFiles(.stashFiles(paths)) }
+            _ = item("Add to .gitignore", in: more, enabled: s.isNew) { model.gitFiles(.ignore(s.ignorable)) }
+        }
+        if let web = s.info.web, web.hasFilePages, s.items.count == 1, !s.isNew, !s.isIgnored {
+            if !more.items.isEmpty { more.addItem(.separator()) }
+            let request = item("", in: more) { if let p = PullRequests.known(s.info) { model.openWeb(p, s.info, path: paths[0]) } }
+            // Comes in when the host has answered, also while the menu is open.
+            func show(_ p: GitPullRequest?) { request.title = p.map { "View in \($0.title)" } ?? ""; request.isHidden = p == nil }
+            show(PullRequests.known(s.info)); PullRequests.find(s.info) { show($0) }
+            _ = item("View on \(web.name)", in: more) { model.openWeb(s.info, path: paths[0]) }
+            _ = item("Copy \(web.name) Link", in: more) { model.copyWebLink(s.info, path: paths[0]) }
+        }
+        if s.canDiff {
+            more.addItem(.separator())
+            let i = item("Discard Changes\u{2026}", in: more, enabled: s.canDiscard) { model.gitFiles(.discard(paths)) }
+            if i.isEnabled { i.attributedTitle = NSAttributedString(string: i.title, attributes: [.foregroundColor: GitMark.conflict.color, .font: NSFont.menuFont(ofSize: 0)]) }
+        }
+        guard !more.items.isEmpty else { return }
+        if !s.canDiff { m.addItem(.separator()) }
+        let i = NSMenuItem(title: s.canDiff ? "More Git" : "Git", action: nil, keyEquivalent: "")
+        i.submenu = more; m.addItem(i)
     }
     @objc private func run(_ i: NSMenuItem) { handlers[i.tag]() }
 }

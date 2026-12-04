@@ -15,10 +15,10 @@ import FilesLogic
         Task { await all(out); NSApp.terminate(nil) }
     }
 
-    /// `--picture <output folder> <path> [details|large]` opens one real folder, or selects one real file, writes a picture, and quits. It changes no files.
+    /// `--picture <output folder> <path> [details|large] [diff|history|blame]` opens one real folder, or selects one real file, writes a picture, and quits. It changes no files.
     static func picture() {
         let a = Array(CommandLine.arguments.drop { $0 != "--picture" }.dropFirst())
-        guard a.count >= 2 else { print("--picture <output folder> <path> [details|large]"); exit(1) }
+        guard a.count >= 2 else { print("--picture <output folder> <path> [details|large] [diff|history|blame]"); exit(1) }
         let out = URL(fileURLWithPath: a[0])
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         Task {
@@ -27,6 +27,7 @@ import FilesLogic
             app.settings.viewMode = a.count > 2 ? ViewMode(rawValue: a[2]) ?? .details : .details
             let c = BrowserWindowController.open(tabs: [i.isDirectory ? BrowserTab(path: i.path) : BrowserTab(path: i.parent, select: i.path)], frame: NSRect(x: 60, y: 60, width: 1280, height: 800), activate: false)
             await wait(4000)
+            if let side = a.lazy.compactMap(GitPanelMachine.Side.init).last { c.model.show(side); await wait(3000) }
             let t = c.model.tab
             print("\(t.path): \(t.visibleItems.count) items, error: \(t.error ?? "none"), favorites: \(app.settings.favorites.count), locations: \(app.locations.map(\.name))")
             save(c.window!, "picture-" + (i.name == "/" ? "root" : i.name), out)
@@ -89,11 +90,38 @@ import FilesLogic
         if let b = m.gitMenu.context.firstMatch { m.switchBranch(b); await wait(1000); if let s = w.attachedSheet { save(s, "18-git-switch", out); w.endSheet(s) } }
         await wait(); m.toggleGit(); await wait(); m.openCommit(); await wait(1000)
         if let s = w.attachedSheet { save(s, "18-git-commit", out); w.endSheet(s) }
+        await wait()
+        func choose(_ names: String...) { m.tab.selection = Set(m.tab.visibleItems.filter { names.contains($0.name) }.map(\.path)) }
+        choose("README.md"); m.show(.diff); await wait(); save(w, "19-diff", out)
+        m.panelWidth = 300; await wait(); save(w, "19-diff-narrow", out); m.panelWidth = 420
+        choose("src", "launch-notes.md"); await wait(); save(w, "19-diff-many", out)
+        choose(".gitignore"); await wait(); save(w, "19-diff-unchanged", out)
+        for (n, names) in [["README.md"], ["launch-notes.md"], ["package.json"], ["src", "README.md"], [".gitignore"], ["node_modules"], [".git"]].enumerated() {
+            m.tab.selection = Set(m.tab.visibleItems.filter { names.contains($0.name) }.map(\.path))
+            _ = ContextMenu(m).build(hasSelection: true); await wait(100) // the second time, the pull request is known
+            func list(_ menu: NSMenu) -> String { menu.items.filter { !$0.isHidden }.map { $0.isSeparatorItem ? "-" : $0.title + ($0.isEnabled ? "" : " (off)") + ($0.submenu.map { " [" + list($0) + "]" } ?? "") }.joined(separator: ", ") }
+            print("menu \(n) \(names): " + list(ContextMenu(m).build(hasSelection: true)))
+        }
+        choose("README.md"); m.show(.history); await wait(); save(w, "20-history-first", out)
+        func views<V: NSView>(_ t: V.Type, _ v: NSView? = nil) -> [V] { let v = v ?? w.contentView!; return (v as? V).map { [$0] } ?? v.subviews.flatMap { views(t, $0) } }
+        func mouse(_ t: NSEvent.EventType, _ v: NSView, _ p: NSPoint) -> NSEvent { NSEvent.mouseEvent(with: t, location: v.convert(p, to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)! }
+        if let t = views(NSTableView.self).last(where: { $0.numberOfRows == m.history.context.entries.count }) { t.selectRowIndexes([2], byExtendingSelection: false) } // tables ignore made-up clicks in a window that isn't active
+        await wait(); print("chosen in History: \(m.history.context.entry?.subject ?? "none")"); save(w, "20-history", out)
+        m.show(.blame); await wait(); save(w, "21-blame", out)
+        if let t = views(CodeView.self).first {
+            let p = NSPoint(x: 40, y: 13 * DiffRows.rowHeight + 5)
+            t.mouseMoved(with: mouse(.mouseMoved, t, p)); await wait(200); save(w, "21-blame-hover", out); t.mouseDown(with: mouse(.leftMouseDown, t, p))
+        }
+        await wait(); print("clicked in Blame: \(m.gitPanel.context.side) \(m.history.context.entry?.subject ?? "none")"); save(w, "21-blame-clicked", out)
+        choose("src"); m.show(.history); await wait(); save(w, "20-history-folder", out); choose("README.md"); m.panelWidth = 300; await wait(); save(w, "20-history-narrow", out)
+        m.gitPanel.send(.show(.preview)); m.togglePreview()
+        m.gitFiles(.discard(["README.md"])); await wait(1000); if let s = w.attachedSheet { save(s, "19-discard", out); w.endSheet(s) }
         await wait(); m.tab.selection = []
         m.editPath(); await wait(); save(w, "18-git-path", out); m.pathEditor.send(.cancel)
         w.close()
         let (g, gw) = open([site], dark: true)
         for mode in [ViewMode.large, .medium, .small, .details] { g.tab.viewMode = mode; await wait(); save(gw, "18-git-dark-\(mode)", out) }
+        g.tab.selection = [site + "/README.md"]; for s in [GitPanelMachine.Side.diff, .history, .blame] { g.show(s); await wait(); save(gw, "19-dark-\(s)", out) }
         gw.close()
         let (d, dw) = open([h + "/Pictures/Iceland 2025", h + "/Downloads"], dark: true)
         d.tab.viewMode = .large; await wait(1200)

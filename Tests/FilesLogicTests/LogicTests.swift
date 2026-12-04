@@ -32,7 +32,7 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             let saved = try? String(contentsOf: dir.appendingPathComponent("\(g.id).dot"), encoding: .utf8)
             #expect(saved == g.dot, "\(g.id) changed. Run scripts/graphs.sh and look at the new graph.")
         }
-        #expect(Set(AllMachines.graphs.map(\.id)).count == 17)
+        #expect(Set(AllMachines.graphs.map(\.id)).count == 19)
     }
 
     @Test func folder() {
@@ -244,10 +244,61 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
         // Staged files are what gets committed. With none staged, it is everything.
         func first(_ d: GitDetails) -> Set<String> { GitCommitMachine.machine.next(.reading, .init(root: "/a"), .found(d))!.context.chosen }
         #expect(first(answers[0]) == ["a", "n"] && first(answers[1]) == ["s"])
+        // Commit This File chooses that file, and not what happens to be staged.
+        func asked(_ only: [String], _ d: GitDetails) -> Set<String> { GitCommitMachine.machine.next(.reading, .init(root: "/a", only: only), .found(d))!.context.chosen }
+        #expect(asked(["a"], answers[1]) == ["a"] && asked(["folder"], details([a, s, GitFile(path: "folder/x", mark: .changed), GitFile(path: "folder2/x", mark: .changed)])) == ["folder/x"])
+        #expect(asked(["inner"], answers[0]) == [] && asked(["n"], answers[2]) == ["a", "n"], "finishing a merge takes every changed file")
         // A failed commit keeps the message and the choices.
         var c = GitCommitMachine.Context(root: "/a"); c.details = answers[1]; c.chosen = ["a"]; c.message = "hi"
         let back = GitCommitMachine.machine.next(.committing, c, .failed("ugly"))!, again = GitCommitMachine.machine.next(back.state, back.context, .found(answers[1]))!
         #expect(again.state == .editing && again.context.chosen == ["a"] && again.context.message == "hi" && again.context.error == "ugly")
+    }
+
+    @Test func gitPanel() {
+        typealias P = GitPanelMachine
+        let a = GitTarget(root: "/r", paths: ["a"]), b = GitTarget(root: "/r", paths: ["b"])
+        let files: [P.Files?] = [nil, .init(target: a, sides: [.diff, .history, .blame]), .init(target: a, sides: [.history, .blame]), .init(target: b, sides: [.diff])]
+        func answer(_ s: P.Side, _ t: GitTarget) -> P.Content {
+            let p = t.paths[0]
+            switch s {
+            case .history: return .history(GitHistory(entries: [.uncommitted(p)]))
+            case .blame: var x = GitBlame(); x.note = p; return .blame(x)
+            default: return .diff(GitDiff(files: [.init(path: p)]))
+            }
+        }
+        prove(P.machine, from: .init(), events: { _, c in
+            P.Side.allCases.map { .show($0) } + files.map { .select($0) } + [.changed, .failed("no")] + (c.files.map { [.found(answer(c.side, $0.target))] } ?? [])
+        }, promise: { s, c, _ in
+            if let x = c.content, c.files.map({ answer(c.side, $0.target) }) != x { return "shows another file or side" }
+            let has = c.files?.sides.contains(c.side) == true
+            if s == .reading || s == .shown || s == .failed, !has { return "\(s) without a file that has it" }
+            if s == .nothing, has { return "nothing, with a file selected that has it" }
+            if s == .preview, c.content != nil { return "kept something that isn't watched" }
+            return s == .shown && c.content == nil ? "shown without content" : nil
+        })
+    }
+
+    @Test func gitHistory() {
+        typealias H = GitHistoryMachine
+        let a = GitTarget(root: "/r", paths: ["a"]), b = GitTarget(root: "/r", paths: ["b"])
+        func e(_ s: String, _ p: String = "a") -> GitHistory.Entry { .init(sha: s, subject: "", author: "", date: nil, path: p) }
+        let lists: [(GitTarget, GitHistory)] = [(a, .init(entries: [.uncommitted("a"), e("2"), e("1")])), (a, .init(entries: [e("3")], hasMore: true)), (a, .init(entries: [])), (b, .init(entries: [e("2", "b")]))]
+        func diff(_ c: H.Context) -> GitDiff { GitDiff(files: [.init(path: (c.target?.paths[0] ?? "") + (c.chosen ?? "-"))]) }
+        prove(H.machine, from: .init(), events: { _, c in
+            lists.map { .list($0.0, $0.1) } + [.want(a, e("1")), .want(a, e("0")), .choose(""), .choose("2"), .choose("nope"), .found(diff(c)), .failed("no")]
+        }, promise: { s, c, _ in
+            if (s == .empty) != (c.entry == nil) { return "\(s) and the chosen commit disagree" }
+            if let d = c.diff, d != diff(c) { return "shows another commit's changes" }
+            if Set(c.entries.map(\.id)).count != c.entries.count { return "the same commit twice" }
+            return s == .shown && c.diff == nil ? "shown without changes" : nil
+        })
+        // Clicking in Blame chooses that commit, even when it is too old for the list. For another file it means nothing.
+        var c = H.Context(); c.wanted = e("0"); c.wantedIn = a
+        #expect(H.machine.next(.empty, c, .list(lists[0].0, lists[0].1))?.context.chosen == "0" && H.machine.next(.empty, c, .list(lists[3].0, lists[3].1))?.context.chosen == "2")
+        // Committing elsewhere must not move the choice. A commit that was amended away goes.
+        c = H.Context(); c.take(a, lists[0].1); c.chosen = "2"; c.diff = GitDiff(files: [])
+        #expect(H.machine.next(.shown, c, .list(a, .init(entries: [e("3"), e("2")])))?.entered == false)
+        #expect(H.machine.next(.shown, c, .list(a, .init(entries: [e("2b"), e("1")])))?.context.chosen == "2b")
     }
 
     @Test func tabDrag() {
@@ -262,7 +313,8 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
     }
 
     @Test func panel() {
-        prove(PanelMachine.machine, from: .init(), events: { _, _ in [.togglePreview(previewable: true), .togglePreview(previewable: false)] })
+        prove(PanelMachine.machine, from: .init(), events: { _, _ in [.togglePreview(previewable: true), .togglePreview(previewable: false), .open] })
+        for s in PanelMachine.State.allCases { #expect((PanelMachine.machine.next(s, .init(), .open)?.state ?? s) == .previewOpen) }
         // The button always flips what is on screen.
         let m = PanelMachine.machine
         for s in PanelMachine.State.allCases { for p in [true, false] {

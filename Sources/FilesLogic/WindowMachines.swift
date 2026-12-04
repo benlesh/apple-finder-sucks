@@ -11,8 +11,10 @@ public enum PanelMachine {
     public enum Event: MachineEvent {
         /// Says whether the selection would open the preview by itself.
         case togglePreview(previewable: Bool)
-        public enum Kind: String, CaseIterable { case togglePreview }
-        public var kind: Kind { .togglePreview }
+        /// Something is about to be shown in it, such as a diff.
+        case open
+        public enum Kind: String, CaseIterable { case togglePreview, open }
+        public var kind: Kind { switch self { case .togglePreview: .togglePreview; case .open: .open } }
     }
     public struct Context: Hashable { public init() {} }
     public enum Effect: Equatable {}
@@ -29,6 +31,7 @@ public enum PanelMachine {
             .on(.togglePreview, from: .previewOpen, to: .previewClosed),
             .on(.togglePreview, from: .previewClosed, to: .automatic, if: previewable),
             .on(.togglePreview, from: .previewClosed, to: .previewOpen),
+            .on(.open, from: .automatic, .previewClosed, to: .previewOpen),
         ])
 
     /// Whether the preview is on screen.

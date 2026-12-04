@@ -19,7 +19,7 @@ import SwiftUI
 struct AboutView: View {
     var body: some View {
         VStack(spacing: 0) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112).accessibilityHidden(true)
             Text(AppInfo.name).font(.system(size: 22, weight: .bold)).padding(.top, 10)
             Text("Version \(AppInfo.version)").font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled).padding(.top, 2)
             Text(verbatim: "\(AppInfo.credit) <\(AppInfo.email)>").font(.system(size: 15, weight: .semibold)).textSelection(.enabled).padding(.top, 20)

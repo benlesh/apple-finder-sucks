@@ -18,6 +18,8 @@ Anything with more than a simple on and off goes in a finite state machine, in t
 | Git menu | Opening, reading the details, finding a branch |
 | Git action | One thing at a time in each repository, asking first when work could be lost |
 | Commit window | Choosing files, the message, committing, trying again after a failure |
+| Git in the side panel | Preview, Diff, History or Blame, and reading it again after changes |
+| History | Which commit is chosen, and what it changed |
 | Tab page | Folder or search, and what leaving a search does |
 | Search | Waiting for a pause in typing, searching, results |
 | Naming a file | New Folder and Rename |

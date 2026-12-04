@@ -51,12 +51,18 @@ public struct GitDetails: Hashable, Sendable {
 }
 
 extension GitReader {
-    public func details(_ root: String) async throws -> GitDetails {
+    /// `opening` are paths that have to be in the list by themselves. A new folder around one is listed file by file.
+    public func details(_ root: String, opening: [String] = []) async throws -> GitDetails {
         guard let r = try await safely(DiskFileSource.real(root)), let status = try await r.status(ignored: false) else { throw GitError("This folder isn\u{2019}t in a Git repository any more.") }
         var d = GitDetails(root: r.root)
         (d.branch, d.files) = GitFile.parse(status)
         if d.files.contains(where: \.isFolder) {
             let new = try await r.newFiles().filter { !$0.hasSuffix("/") }
+            let split = d.files.filter { f in f.isFolder && opening.contains { $0.hasPrefix(f.path) && $0 != f.path } }.map(\.path)
+            if !split.isEmpty {
+                d.files.removeAll { split.contains($0.path) }
+                d.files += new.filter { n in split.contains { n.hasPrefix($0) } }.map { GitFile(path: $0, mark: .untracked) }
+            }
             for n in d.files.indices where d.files[n].isFolder { let p = d.files[n].path; d.files[n].isRepository = !new.contains { $0.hasPrefix(p) } }
         }
         func lines(_ args: [String]) async throws -> [String] {

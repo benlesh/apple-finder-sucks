@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
 // SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 import Foundation
+import UniformTypeIdentifiers
 
 public enum FileKind: String, Codable, CaseIterable, Sendable {
     case folder, image, movie, audio, pdf, document, spreadsheet, code, archive, diskImage, other
@@ -60,6 +61,15 @@ public struct FileItem: Identifiable, Hashable, Sendable {
         self.created = created ?? modified
         self.kind = kind ?? (isDirectory ? .folder : .from(extension: (path as NSString).pathExtension))
         self.details = details
+    }
+
+    /// Formats that can look like text inside, but are no use pasted as text.
+    var isFormatted: Bool { ["rtf", "pdf"].contains(fileExtension.lowercased()) }
+    /// Whether the name alone says it is text, for files that can't be looked into.
+    var hasTextName: Bool {
+        guard !isDirectory, !isFormatted else { return false }
+        // Checked first, because macOS takes .ts for a movie.
+        return kind == .code || ["md", "txt", "csv"].contains(fileExtension.lowercased()) || UTType(filenameExtension: fileExtension)?.conforms(to: .text) == true
     }
 
     public var kindName: String {
