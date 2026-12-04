@@ -14,7 +14,7 @@ app="build/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp assets/AppIcon.icns assets/installer/jobs-*.png "$app/Contents/Resources/"
-cp scripts/open.zsh "$app/Contents/Resources/"
+cp scripts/open.sh "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 cp "$(swift build -c release $arch --show-bin-path)/FilesApp" "$app/Contents/MacOS/$name"
 cat > "$app/Contents/Info.plist" <<P

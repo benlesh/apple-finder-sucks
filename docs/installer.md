@@ -83,6 +83,15 @@ The app lists the ones it needs in its `Info.plist`, under `InstallerSettings`. 
 
 Not here: the default app for folders, because macOS 26 refuses it, and Full Disk Access, because only the app itself can tell if it has that. The app should ask when it starts using real files.
 
+### `open` in a terminal
+
+On for everyone (Ben, December 4, 2026). It is not in the list above, and not part of the installing window: **the app turns it on the first time it opens from Applications**, so people who get it through an update have it too. It says so in a short message. After that the switch in Settings, Replace Finder, decides.
+
+- It adds one commented line to `.zshrc`, or for bash to the login file that is already there. It says nothing when the app is deleted. Code: `TerminalOpen.swift`.
+- Someone who deletes the line doesn't get it back.
+- Only copies in `/Applications` or the person's own `Applications` do this. Builds and the installer test don't.
+- fish and other shells are not supported. The switch is gray there.
+
 ## Signing
 
 Without a Developer ID, every person who downloads this has to go through System Settings once. With one, that whole part disappears:

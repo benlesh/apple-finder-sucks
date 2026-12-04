@@ -12,6 +12,7 @@ import FilesCore
         if SelfTest.isOn { SelfTest.run(); return }
         if BrowserWindowController.all.isEmpty { newWindow() }
         NSApp.activate()
+        Task { await TerminalOpenSwitch.shared.start() }
     }
     func application(_ a: NSApplication, open urls: [URL]) { OpenFolders.open(urls) }
     func applicationDidBecomeActive(_ n: Notification) { AppState.shared.findTools() }

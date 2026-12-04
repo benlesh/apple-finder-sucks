@@ -3,7 +3,7 @@
 import AppKit
 import FilesCore
 
-// `open` in a terminal asks this first (scripts/open.zsh), so apps and other packages still open as usual.
+// `open` in a terminal asks this first (scripts/open.sh), so apps and other packages still open as usual.
 if CommandLine.arguments.dropFirst().first == "--are-folders" { exit(CommandLine.arguments.dropFirst(2).allSatisfy(OpenRequest.isFolder) ? 0 : 1) }
 
 let app = CommandLine.arguments.contains("--selftest") ? SelfTestApplication.shared : NSApplication.shared

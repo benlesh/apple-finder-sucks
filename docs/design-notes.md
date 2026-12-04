@@ -131,13 +131,9 @@ Decided later:
 Ben asked for this on December 4, 2026: a new tab, or the tab that already shows the folder, with the app in front.
 
 - **The app opens what it is handed** (`OpenFolders.swift`, `OpenRequest.swift`). Links and other capitals count as the same folder. A file opens its folder with the file selected. This also makes `open -a`, dropping on the Dock icon and "Open With" possible; only `open -a` was tried.
-- **`scripts/open.zsh` is a zsh function named `open`**, shipped inside the app. Only folders go to this app. Files, links, options and packages such as `.app` go to the normal `open`.
-- It works only where it is loaded, with this line in `~/.zshrc`. Scripts and other apps that open a folder still get Finder. Nothing adds the line yet.
-
-```bash
-[[ -f "/Applications/Apple Finder Sucks.app/Contents/Resources/open.zsh" ]] && source "/Applications/Apple Finder Sucks.app/Contents/Resources/open.zsh"
-```
-
+- **`scripts/open.sh` is a function named `open`** for zsh and bash, shipped inside the app. Only folders go to this app. Files, links, options and packages such as `.app` go to the normal `open`.
+- **The app loads it into the shell by itself** the first time it opens after installing, and Settings can turn it off. See [installer.md](installer.md).
+- Scripts and other apps that open a folder still get Finder.
 - `open -a Finder .` still opens Finder.
 
 ## Where we are stuck

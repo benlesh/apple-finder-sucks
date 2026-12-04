@@ -24,6 +24,7 @@ struct SettingsView: View {
     }
     @State var page: Page
     @Bindable private var app = AppState.shared
+    private let terminalOpen = TerminalOpenSwitch.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -43,6 +44,15 @@ struct SettingsView: View {
     @ViewBuilder private var content: some View {
         switch page {
         case .finder:
+            Section {
+                Toggle(isOn: Binding(get: { terminalOpen.isOn }, set: { terminalOpen.set($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\u{201C}open\u{201D} in Terminal")
+                        Text(terminalOpen.error ?? "Typing \u{201C}open\u{201D} and a folder opens it here. Works in new terminal windows, with zsh and bash. To get Finder anyway, type \u{201C}open -a Finder\u{201D} and the folder.")
+                            .font(.system(size: 12)).foregroundStyle(terminalOpen.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                    }
+                }.disabled(terminalOpen.setup == nil).task { await terminalOpen.refresh() }
+            }
             Section {
                 off("Folders opened by other apps", "A small helper notices the Finder window, opens the same folder here, and closes that window.")
                 off("\u{201C}Show in Finder\u{201D} in other apps", "Opens the folder here with the file selected.")
