@@ -1,0 +1,136 @@
+<svg width="792pt" height="570pt"
+ viewBox="0.00 0.00 792.00 570.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>Git</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 548)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="247.19" cy="-508.4" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- reading -->
+<g id="node2" class="node">
+
+<path d="M355.33,-388.4C355.33,-388.4 215.05,-388.4 215.05,-388.4 209.05,-388.4 203.05,-382.4 203.05,-376.4 203.05,-376.4 203.05,-321.2 203.05,-321.2 203.05,-315.2 209.05,-309.2 215.05,-309.2 215.05,-309.2 355.33,-309.2 355.33,-309.2 361.33,-309.2 367.33,-315.2 367.33,-321.2 367.33,-321.2 367.33,-376.4 367.33,-376.4 367.33,-382.4 361.33,-388.4 355.33,-388.4" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="214.57" y="-368.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">reading</text>
+<text xml:space="preserve" text-anchor="start" x="214.57" y="-352.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: ask Git about the folder</text>
+<text xml:space="preserve" text-anchor="start" x="214.57" y="-334.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">changed</text>
+<text xml:space="preserve" text-anchor="start" x="214.57" y="-318.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember to read again</text>
+</g>
+<!-- start&#45;&gt;reading -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M248.37,-502.51C252.17,-486.72 264.44,-435.84 273.78,-397.11" class="s-c6"/>
+<polygon points="276.28,-397.93 275.49,-390.02 271.18,-396.7 276.28,-397.93" class="f-c6 s-c6"/>
+</g>
+<!-- outside -->
+<g id="node3" class="node">
+
+<path d="M64.37,-167.8C64.37,-167.8 12,-167.8 12,-167.8 6,-167.8 0,-161.8 0,-155.8 0,-155.8 0,-143.8 0,-143.8 0,-137.8 6,-131.8 12,-131.8 12,-131.8 64.37,-131.8 64.37,-131.8 70.37,-131.8 76.37,-137.8 76.37,-143.8 76.37,-143.8 76.37,-155.8 76.37,-155.8 76.37,-161.8 70.37,-167.8 64.37,-167.8" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-146.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">outside</text>
+</g>
+<!-- reading&#45;&gt;outside -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M202.74,-338.63C140.48,-329.83 62.43,-314.14 42.2,-289.2 16.42,-257.43 23.15,-206.73 30.55,-176.31" class="s-c6"/>
+<polygon points="33,-177.32 32.35,-169.4 27.92,-176 33,-177.32" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="51.2" y="-270.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">found</text>
+<text xml:space="preserve" text-anchor="start" x="51.2" y="-253.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if not in a repository</text>
+<text xml:space="preserve" text-anchor="start" x="51.2" y="-238" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the answer</text>
+</g>
+<!-- shown -->
+<g id="node4" class="node">
+
+<path d="M185.46,-167.8C185.46,-167.8 138.92,-167.8 138.92,-167.8 132.92,-167.8 126.92,-161.8 126.92,-155.8 126.92,-155.8 126.92,-143.8 126.92,-143.8 126.92,-137.8 132.92,-131.8 138.92,-131.8 138.92,-131.8 185.46,-131.8 185.46,-131.8 191.46,-131.8 197.46,-137.8 197.46,-143.8 197.46,-143.8 197.46,-155.8 197.46,-155.8 197.46,-161.8 191.46,-167.8 185.46,-167.8" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="138.44" y="-146.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">shown</text>
+</g>
+<!-- reading&#45;&gt;shown -->
+<g id="edge3" class="edge">
+
+<path fill="none" d="M202.7,-316.67C191.63,-309.24 181.59,-300.18 174.31,-289.2 151.94,-255.51 153.67,-206.59 157.53,-176.83" class="s-c6"/>
+<polygon points="160.08,-177.55 158.56,-169.75 154.88,-176.8 160.08,-177.55" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="183.31" y="-270.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">found</text>
+<text xml:space="preserve" text-anchor="start" x="183.31" y="-253.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="183.31" y="-238" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the answer</text>
+</g>
+<!-- failed -->
+<g id="node5" class="node">
+
+<path d="M304.3,-167.8C304.3,-167.8 266.08,-167.8 266.08,-167.8 260.08,-167.8 254.08,-161.8 254.08,-155.8 254.08,-155.8 254.08,-143.8 254.08,-143.8 254.08,-137.8 260.08,-131.8 266.08,-131.8 266.08,-131.8 304.3,-131.8 304.3,-131.8 310.3,-131.8 316.3,-137.8 316.3,-143.8 316.3,-143.8 316.3,-155.8 316.3,-155.8 316.3,-161.8 310.3,-167.8 304.3,-167.8" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="265.6" y="-146.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">failed</text>
+</g>
+<!-- reading&#45;&gt;failed -->
+<g id="edge4" class="edge">
+
+<path fill="none" d="M283.06,-308.72C282.78,-302.21 282.53,-295.51 282.38,-289.2 281.72,-261.65 281.88,-254.75 282.38,-227.2 282.69,-210.39 283.38,-191.5 284,-176.71" class="s-c6"/>
+<polygon points="286.61,-177.21 284.31,-169.6 281.36,-176.98 286.61,-177.21" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="291.38" y="-278.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="291.38" y="-260.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="291.38" y="-245.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ drop the old answer, keep</text>
+<text xml:space="preserve" text-anchor="start" x="291.38" y="-230.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">the error</text>
+</g>
+<!-- waiting -->
+<g id="node6" class="node">
+
+<path d="M310.54,-36C310.54,-36 259.83,-36 259.83,-36 253.83,-36 247.83,-30 247.83,-24 247.83,-24 247.83,-12 247.83,-12 247.83,-6 253.83,0 259.83,0 259.83,0 310.54,0 310.54,0 316.54,0 322.54,-6 322.54,-12 322.54,-12 322.54,-24 322.54,-24 322.54,-30 316.54,-36 310.54,-36" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="259.35" y="-14.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">waiting</text>
+</g>
+<!-- reading&#45;&gt;waiting -->
+<g id="edge5" class="edge">
+
+<path fill="none" d="M367.63,-334.5C393.61,-326 419.58,-312.06 435.19,-289.2 485.58,-215.42 384.13,-89.69 352.19,-56 345.89,-49.36 338.12,-43.61 330.14,-38.75" class="s-c6"/>
+<polygon points="331.92,-36.74 324.1,-35.3 329.31,-41.3 331.92,-36.74" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="453.01" y="-196.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">found</text>
+<text xml:space="preserve" text-anchor="start" x="453.01" y="-178.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if files changed meanwhile</text>
+<text xml:space="preserve" text-anchor="start" x="453.01" y="-163.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the answer</text>
+<text xml:space="preserve" text-anchor="start" x="453.01" y="-143.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="453.01" y="-126" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if files changed meanwhile</text>
+<text xml:space="preserve" text-anchor="start" x="453.01" y="-110.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ drop the old answer, keep</text>
+<text xml:space="preserve" text-anchor="start" x="453.01" y="-95.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">the error</text>
+</g>
+<!-- outside&#45;&gt;waiting -->
+<g id="edge6" class="edge">
+
+<path fill="none" d="M51.62,-131.64C69.01,-110.61 101.34,-75.38 136.85,-56 168.55,-38.7 208.46,-29.33 238.89,-24.36" class="s-c6"/>
+<polygon points="239.11,-26.98 246.12,-23.24 238.3,-21.8 239.11,-26.98" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="145.85" y="-61.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">changed</text>
+</g>
+<!-- shown&#45;&gt;waiting -->
+<g id="edge7" class="edge">
+
+<path fill="none" d="M169.18,-131.56C178.04,-111.41 194.97,-78.02 217.85,-56 224.26,-49.82 231.91,-44.35 239.71,-39.64" class="s-c6"/>
+<polygon points="241,-41.93 246.21,-35.93 238.39,-37.37 241,-41.93" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="226.85" y="-61.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">changed</text>
+</g>
+<!-- failed&#45;&gt;waiting -->
+<g id="edge8" class="edge">
+
+<path fill="none" d="M285.19,-131.56C285.19,-109.45 285.19,-70.89 285.19,-45.16" class="s-c6"/>
+<polygon points="287.81,-45.32 285.19,-37.82 282.56,-45.32 287.81,-45.32" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="294.19" y="-61.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">changed</text>
+</g>
+<!-- waiting&#45;&gt;reading -->
+<g id="edge9" class="edge">
+
+<path fill="none" d="M322.89,-22.03C399.01,-29.01 566.77,-49.07 601.19,-92.4 632.92,-132.35 626.13,-162.69 601.19,-207.2 556.38,-287.14 452.69,-321.74 376.25,-336.64" class="s-c6"/>
+<polygon points="375.91,-334.04 369.02,-338 376.88,-339.2 375.91,-334.04" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="631.52" y="-147.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">pause (after 400 ms)</text>
+</g>
+<!-- group0 -->
+<g id="node7" class="node">
+
+<path fill="none" stroke-dasharray="5,2" d="M351.89,-526.4C351.89,-526.4 296.49,-526.4 296.49,-526.4 290.49,-526.4 284.49,-520.4 284.49,-514.4 284.49,-514.4 284.49,-502.4 284.49,-502.4 284.49,-496.4 290.49,-490.4 296.49,-490.4 296.49,-490.4 351.89,-490.4 351.89,-490.4 357.89,-490.4 363.89,-496.4 363.89,-502.4 363.89,-502.4 363.89,-514.4 363.89,-514.4 363.89,-520.4 357.89,-526.4 351.89,-526.4" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="296.01" y="-505.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state</text>
+</g>
+<!-- group0&#45;&gt;reading -->
+<g id="edge10" class="edge">
+
+<path fill="none" stroke-dasharray="5,2" d="M319.86,-489.93C314.37,-467.74 304.67,-428.55 296.93,-397.25" class="s-c6"/>
+<polygon points="299.51,-396.77 295.16,-390.12 294.42,-398.03 299.51,-396.77" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="323.76" y="-459.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">folder</text>
+<text xml:space="preserve" text-anchor="start" x="323.76" y="-442" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ drop the old marks, and the</text>
+<text xml:space="preserve" text-anchor="start" x="323.76" y="-426.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">branch too in another</text>
+<text xml:space="preserve" text-anchor="start" x="323.76" y="-411.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">repository</text>
+</g>
+</g>
+</svg>

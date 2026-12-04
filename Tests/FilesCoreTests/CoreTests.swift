@@ -178,3 +178,25 @@ private func names(_ items: [FileItem], _ change: (inout SortSpec) -> Void = { _
         #expect(!FileManager.default.fileExists(atPath: d + "/oops") && !FileManager.default.fileExists(atPath: d + "/go.command"))
     }
 }
+
+@Suite struct Updates {
+    @Test func versionsCompareAsNumbers() {
+        func v(_ s: String) -> AppVersion { AppVersion(s)! }
+        #expect(v("0.10.0") > v("0.9.9") && v("1") > v("0.99") && v("0.1.1") > v("0.1") && v("v0.2") == v("0.2.0") && !(v("0.2") < v("0.2.0")))
+        #expect(v("v0.2").description == "0.2.0" && v("0").description == "0.0.0")
+        for bad in ["", "v", "1.", "1..2", "1.2-beta", "latest", "-1", "+1"] { #expect(AppVersion(bad) == nil, "\(bad)") }
+    }
+
+    private func answer(tag: String = "v0.2.0", file: String = "Apple-Finder-Sucks-0.2.0.zip", digest: String = "\"sha256:ABC\"") -> Data {
+        Data("""
+        {"tag_name":"\(tag)","body":" Faster \\n","html_url":"https://github.com/o/r/releases/tag/v0.2.0","draft":false,
+         "assets":[{"name":"notes.txt","browser_download_url":"https://github.com/n","digest":null},{"name":"\(file)","browser_download_url":"https://github.com/d.zip","digest":\(digest)}]}
+        """.utf8)
+    }
+
+    @Test func readsAGitHubRelease() throws {
+        let r = try Release(github: answer())
+        #expect(r.version == AppVersion("0.2") && r.notes == "Faster" && r.download.absoluteString == "https://github.com/d.zip" && r.sha256 == "abc")
+        for bad in [answer(tag: "nightly"), answer(file: "Other.zip"), answer(digest: "null"), Data("{}".utf8)] { #expect(throws: UpdateError.self) { try Release(github: bad) } }
+    }
+}

@@ -77,6 +77,7 @@ public struct FileItem: Identifiable, Hashable, Sendable {
         case .archive: return "Archive"
         case .diskImage: return "Disk image"
         case .folder: return "Folder"
+        case .other where ext.lowercased() == "app": return "Application"
         case .other: return isHidden ? "Dot file" : (ext.isEmpty ? "File" : "\(ext.uppercased()) file")
         }
     }

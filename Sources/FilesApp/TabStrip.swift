@@ -219,8 +219,15 @@ private final class TabCell: NSView {
 }
 
 extension NSPasteboard.PasteboardType {
-    /// Paths inside the sample disk. Real files will also go out as file URLs, so other apps can take them.
+    /// Paths for drags inside this app. Real files also go out as file URLs, so other apps can take them.
     static let filePaths = NSPasteboard.PasteboardType("dev.local.apple-finder-sucks.path")
+}
+extension FileItem {
+    @MainActor var dragItem: NSPasteboardItem {
+        let p = NSPasteboardItem(); p.setString(path, forType: .filePaths)
+        if !AppState.shared.source.isSample { p.setString(URL(fileURLWithPath: path).absoluteString, forType: .fileURL) }
+        return p
+    }
 }
 extension NSPasteboard {
     var filePaths: [String] { pasteboardItems?.compactMap { $0.string(forType: .filePaths) } ?? [] }

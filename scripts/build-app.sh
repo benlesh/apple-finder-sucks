@@ -1,17 +1,21 @@
 #!/bin/zsh
 # Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
 # SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
-# Builds "build/Apple Finder Sucks.app". Add --open to start it. The icon is assets/AppIcon.icns.
+# Builds "build/Apple Finder Sucks.app". Add --open to start it, or --universal to make it run on Intel Macs too.
+# The icon is assets/AppIcon.icns. The version is set in Sources/FilesApp/AppInfo.swift.
 set -euo pipefail
 cd "${0:A:h}/.."
-swift build -c release --product FilesApp
+arch=(); [[ " $* " == *" --universal "* ]] && arch=(--arch arm64 --arch x86_64)
+version=$(sed -n 's/.*static let version = "\([0-9.]*\)".*/\1/p' Sources/FilesApp/AppInfo.swift)
+[[ -n "$version" ]] || { echo "No version found in AppInfo.swift"; exit 1; }
+swift build -c release $arch --product FilesApp
 name="Apple Finder Sucks"
 app="build/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp assets/AppIcon.icns "$app/Contents/Resources/"
+cp assets/AppIcon.icns assets/installer/jobs-*.png "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
-cp "$(swift build -c release --show-bin-path)/FilesApp" "$app/Contents/MacOS/$name"
+cp "$(swift build -c release $arch --show-bin-path)/FilesApp" "$app/Contents/MacOS/$name"
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -22,11 +26,17 @@ cat > "$app/Contents/Info.plist" <<P
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
+<key>CFBundleVersion</key><string>$version</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSHumanReadableCopyright</key><string>Copyright (c) 2026 Ben Lesh &lt;ben@benlesh.com&gt;</string>
+<key>NSDesktopFolderUsageDescription</key><string>To show the files on your desktop.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>To show the files in your Documents folder.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>To show the files in your Downloads folder.</string>
+<key>NSRemovableVolumesUsageDescription</key><string>To show the files on drives you connect.</string>
+<key>NSNetworkVolumesUsageDescription</key><string>To show the files on network drives.</string>
+<key>NSFileProviderDomainUsageDescription</key><string>To show the files in your cloud drives.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>UTExportedTypeDeclarations</key><array>
 <dict><key>UTTypeIdentifier</key><string>dev.local.apple-finder-sucks.path</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
@@ -35,5 +45,5 @@ cat > "$app/Contents/Info.plist" <<P
 </dict></plist>
 P
 codesign --force --sign - "$app"
-echo "Built $app"
-[[ "${1:-}" == "--open" ]] && open "$app" || true
+echo "Built $app, version $version"
+[[ " $* " == *" --open "* ]] && open "$app" || true

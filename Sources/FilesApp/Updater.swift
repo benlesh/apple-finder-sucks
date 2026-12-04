@@ -1,0 +1,176 @@
+// Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
+// SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
+import AppKit
+import CryptoKit
+import FilesCore
+import FilesLogic
+import Security
+import StateMachine
+
+/// Carries out what the update machine asks for: talks to GitHub, checks the download, swaps the app and restarts it.
+@MainActor enum Updater {
+    static let runner: UpdateMachine.Runner = {
+        let r = UpdateMachine.Runner(UpdateMachine.machine, context: .init(current: AppVersion(AppInfo.version)!))
+        r.start { effect, send in
+            @MainActor func attempt(_ work: @escaping @MainActor () async throws -> UpdateMachine.Event) -> (() -> Void) {
+                job { do { send(try await work()) } catch { send(.failed(error.localizedDescription)) } }
+            }
+            switch effect {
+            case .check: return attempt { .latest(try await latest()) }
+            case .download(let release): return attempt { .downloaded(try await AppReplacement.fetch(release) { p in Task { @MainActor in send(.progress(p)) } }) }
+            case .install(let new): return attempt { try await AppReplacement.install(new); return .installed }
+            case .restart: return attempt { try restart(); return .installed }
+            }
+        }
+        return r
+    }()
+
+    private static var feed: URL {
+        #if DEBUG
+        // Lets a test build read a made-up release.
+        if let s = ProcessInfo.processInfo.environment["FILES_UPDATE_FEED"], let u = URL(string: s) { return u }
+        #endif
+        return URL(string: "https://api.github.com/repos/\(AppInfo.repository)/releases/latest")!
+    }
+
+    private static func latest() async throws -> Release {
+        var q = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        q.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let (data, answer) = try await URLSession.shared.data(for: q)
+        switch (answer as? HTTPURLResponse)?.statusCode {
+        case 200: return try Release(github: data)
+        case 404: throw UpdateError("No releases have been published on GitHub yet.")
+        case 403, 429: throw UpdateError("GitHub is getting too many requests from your network. Try again in an hour.")
+        case let code: throw UpdateError("GitHub answered with error \(code ?? 0). Try again later.")
+        }
+    }
+
+    /// A small shell waits for this copy to be gone, then opens the new one.
+    private static func restart() throws {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open -n \"$2\"", "sh", "\(ProcessInfo.processInfo.processIdentifier)", Bundle.main.bundlePath]
+        do { try p.run() } catch { throw UpdateError("The update is installed. Quit and open the app again to use it.") }
+        NSApp.terminate(nil)
+    }
+}
+
+/// The file work of an update. Runs off the main thread. The running app is untouched until `install`.
+enum AppReplacement {
+    private static var app: URL { Bundle.main.bundleURL }
+
+    /// Downloads, unpacks and checks a release. The result is on the same disk as the running app.
+    static func fetch(_ release: Release, progress: @escaping @Sendable (Int) -> Void) async throws -> URL {
+        try checkPlace()
+        let dir = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
+        do {
+            let zip = dir.appendingPathComponent("update.zip")
+            try await Download(to: zip, progress: progress).run(release.download)
+            guard try hash(zip) == release.sha256 else { throw UpdateError("The download is damaged. Try again.") }
+            let out = dir.appendingPathComponent("new")
+            try unpack(zip, to: out)
+            let apps = try FileManager.default.contentsOfDirectory(at: out, includingPropertiesForKeys: nil).filter { $0.pathExtension == "app" }
+            guard apps.count == 1 else { throw UpdateError("The download doesn\u{2019}t contain the app.") }
+            try check(apps[0], is: release.version)
+            try Task.checkCancellation()
+            return apps[0]
+        } catch {
+            try? FileManager.default.removeItem(at: dir)
+            throw error
+        }
+    }
+
+    /// Puts the new app where the running one is. If that fails, the old one stays.
+    static func install(_ new: URL) async throws {
+        defer { try? FileManager.default.removeItem(at: new.deletingLastPathComponent().deletingLastPathComponent()) }
+        do { _ = try FileManager.default.replaceItemAt(app, withItemAt: new, options: .usingNewMetadataOnly) }
+        catch { throw UpdateError("The new version couldn\u{2019}t be put in place. \(error.localizedDescription)") }
+    }
+
+    private static func checkPlace() throws {
+        guard app.pathExtension == "app" else { throw UpdateError("This copy runs straight from the build folder. Only the finished app can update itself.") }
+        // macOS runs a freshly downloaded app from a hidden read-only copy until it is moved.
+        guard !app.path.contains("/AppTranslocation/") else { throw UpdateError("Move the app to your Applications folder, open it from there, and try again.") }
+        guard FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path), FileManager.default.isWritableFile(atPath: app.path) else {
+            throw UpdateError("You don\u{2019}t have permission to change the app in \u{201C}\(app.deletingLastPathComponent().lastPathComponent)\u{201D}.")
+        }
+    }
+
+    private static func hash(_ file: URL) throws -> String {
+        let h = try FileHandle(forReadingFrom: file); defer { try? h.close() }
+        var sum = SHA256()
+        while let d = try h.read(upToCount: 1 << 20), !d.isEmpty { sum.update(data: d) }
+        return sum.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func unpack(_ zip: URL, to out: URL) throws {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto"); p.arguments = ["-x", "-k", zip.path, out.path]
+        p.standardError = FileHandle.nullDevice
+        try p.run(); p.waitUntilExit()
+        guard p.terminationStatus == 0 else { throw UpdateError("The download couldn\u{2019}t be unpacked.") }
+    }
+
+    /// The right app, the promised version, runnable on this Mac, with an intact signature from the same developer.
+    private static func check(_ new: URL, is version: AppVersion) throws {
+        let plist = new.appendingPathComponent("Contents/Info.plist")
+        let info = (try? PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil)) as? [String: Any] ?? [:]
+        guard info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier, (info["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init) == version else {
+            throw UpdateError("The download isn\u{2019}t version \(version) of this app.")
+        }
+        if let needs = info["LSMinimumSystemVersion"] as? String {
+            let n = needs.split(separator: ".").map { Int($0) ?? 0 } + [0, 0, 0]
+            guard ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: n[0], minorVersion: n[1], patchVersion: n[2])) else { throw UpdateError("Version \(version) needs macOS \(needs) or later.") }
+        }
+        var code: SecStaticCode?, rule: SecRequirement?
+        if let team = try team() {
+            // Once the app is signed by a developer, only that developer's updates are accepted.
+            guard SecRequirementCreateWithString("anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"" as CFString, [], &rule) == errSecSuccess else { throw UpdateError("The signature of version \(version) can\u{2019}t be checked.") }
+        }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
+        guard SecStaticCodeCreateWithPath(new as CFURL, [], &code) == errSecSuccess, let code, SecStaticCodeCheckValidity(code, flags, rule) == errSecSuccess else {
+            throw UpdateError("The signature of version \(version) isn\u{2019}t valid, so it wasn\u{2019}t installed.")
+        }
+    }
+
+    /// Who signed the running app. nil for builds without a developer certificate.
+    private static func team() throws -> String? {
+        var me: SecCode?, file: SecStaticCode?, info: CFDictionary?
+        guard SecCodeCopySelf([], &me) == errSecSuccess, let me, SecCodeCopyStaticCode(me, [], &file) == errSecSuccess, let file,
+              SecCodeCopySigningInformation(file, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess else { throw UpdateError("This copy\u{2019}s own signature can\u{2019}t be read.") }
+        return (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String
+    }
+}
+
+/// One file, with progress in whole percents. Cancelling the task stops it.
+private final class Download: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let target: URL, progress: @Sendable (Int) -> Void
+    // Only touched on the session's own queue, one call at a time.
+    private var last = -1, problem: Error?, done: CheckedContinuation<Void, Error>?
+    init(to target: URL, progress: @escaping @Sendable (Int) -> Void) { self.target = target; self.progress = progress }
+
+    func run(_ url: URL) async throws {
+        let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let task = session.downloadTask(with: url)
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { c in done = c; task.resume() }
+        } onCancel: { task.cancel() }
+    }
+    func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten n: Int64, totalBytesExpectedToWrite all: Int64) {
+        guard all > 0 else { return }
+        let p = Int(n * 100 / all)
+        if p != last { last = p; progress(p) }
+    }
+    func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo file: URL) {
+        // The file is deleted as soon as this returns.
+        do {
+            guard (t.response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError("GitHub didn\u{2019}t send the download. Try again later.") }
+            try FileManager.default.moveItem(at: file, to: target)
+        } catch { problem = error }
+    }
+    func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: Error?) {
+        if let e = e ?? problem { done?.resume(throwing: e) } else { done?.resume() }
+        done = nil
+    }
+}

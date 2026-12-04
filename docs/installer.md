@@ -1,0 +1,103 @@
+# Installing
+
+Designed December 3, 2026. Since December 4, 2026 there is no separate installer: **the app installs itself.**
+
+| Do this | With |
+|---|---|
+| Build the download, `build/Apple-Finder-Sucks-<version>.zip` | `scripts/release.sh` |
+| Click through it, changing nothing | `scripts/build-app.sh`, then `open -n "build/Apple Finder Sucks.app" --args --rehearse-install` |
+| Run the real thing into a temporary folder | `scripts/test-installer.sh` |
+| Pictures of every screen | Start the app's program with `--install-snapshots <folder>` |
+
+## What Ben asked for
+
+1. Make fun of "drag it to the Applications folder", and nothing more than that. One window: "Whatever This Weird Folder Dragging Thing Is" with the app, an arrow and the folder. Then "OR". Then "Something More Normal" with a normal "Click To Install" button. Both do the same thing.
+2. Set any system settings itself where it can. Where macOS will show a popup, warn first, with very simple words.
+3. Leave no installer behind.
+
+Dropped on the way, all for being too many windows or too much to read: a fake drag with a "Just kidding!" page, both ways inside the disk window, this window inside a .dmg, and a separate installer app that asked at the end whether to delete itself.
+
+## When it happens
+
+When the app opens, it looks at where it is. **In a folder called Applications, or inside one, it is just the app. Anywhere else it shows this window instead.** Closing the window quits, so the app can't be used from Downloads.
+
+The project's own `build` folder doesn't count (there is a `Package.swift` next to it). Otherwise every new build would want to be installed.
+
+## What happens
+
+| Step | The person sees | Really happening |
+|---|---|---|
+| Download the .zip | The app, in Downloads | Safari unpacks it by itself. Elsewhere it takes a double-click |
+| Open it | The window above, and no other | Nothing is installed yet |
+| Drag or click | Steve Jobs reacts (below). Then the choice goes away, and all that is left is "Installing" and a bar | The app copies itself. The drag is drawn by us and sends the same event as the button |
+| Nothing | The app opens, from Applications | The downloaded copy, and its .zip if that is still there, went to the Trash. That copy quits |
+
+If the download can't be thrown away, it says so and has an "Open App" button.
+
+**Jobs** leans in from the right edge, behind the folder. Ben's idea, December 4, 2026, and his meme template. The faces are cut out of it and kept in `assets/installer`.
+
+| When | Face |
+|---|---|
+| The pointer is on the app | Skeptical |
+| Dragging, up to 75% of the way to the folder | Pleased |
+| Dragging, the last 25% | Aroused |
+| Dropped in the folder | Glowing eyes, shaking faster and faster for 3 seconds. Nothing is copied until then |
+| "Click To Install" | Sulky for 2 seconds, then it installs |
+
+With Reduce Motion on, he doesn't shake or slide. Trying again after a failed install skips him.
+
+If the app ever needs a setting that has a popup, a page about it comes between "Installing" and "It's installed".
+
+## Decisions
+
+- **A .zip, not a .dmg.** A .dmg always opens as a Finder window, and macOS doesn't let it start a program, so there would be two windows. A .pkg can't have its own window, and asks for a password.
+- **One download for everything.** The app's own updater uses the same .zip ([updates.md](updates.md)).
+- **It runs instead of the app, not on top of it.** `main.swift` picks `InstallerDelegate` or `AppDelegate`, so no files are read before it is installed.
+- **No password.** It installs in `/Applications`, or in the person's own `Applications` folder if they may not write to the first.
+- **The new copy is prepared and checked first, then swapped in.** A failed install leaves the old version alone. If the app is open, it is asked to quit.
+- **The download mark is removed from the installed copy**, after its signature is checked. Otherwise macOS would ask a second time about what was just approved. Sparkle, the common Mac updater, does the same.
+- **The download goes to the Trash without asking.** It is a move, so there is nothing left to keep. It can be undone.
+- **The app asks macOS where it really is.** macOS may run a downloaded app from a hidden temporary place. If it doesn't say, the download is left where it is.
+- **All flow is in one state machine**, `InstallerMachine`.
+
+## Popups
+
+| Popup | Warned where | Avoidable? |
+|---|---|---|
+| "Not Opened", then Open Anyway in System Settings | Nowhere. It comes before any window of ours, so the download page has to say it. | **Yes, by notarizing.** Needs a paid Apple Developer membership. See below |
+| "Would like to access files in your Downloads folder" | One line under "Installing", only if the app is in Downloads, Desktop or Documents | No. But the app needs that folder anyway |
+| "Do you want to change the default app" for drives | On its own page before it | No |
+
+The drives page has a drawn picture of its popup, with wording from macOS 26.6.2's own files. It hasn't been compared with the real one.
+
+## Settings
+
+The app lists the ones it needs in its `Info.plist`, under `InstallerSettings`. The app reads its own list while installing.
+
+| Name | Does | Popup |
+|---|---|---|
+| `showInFinder` | "Show in Finder" in other apps opens this app | No |
+| `drives` | Opening a drive opens this app | Yes |
+
+**The list is empty today, on purpose.** The app ignores folders it is handed, so turning these on would break "Show in Finder" for anyone who installs it. Before adding one to the list, the app must open what it is given and have a switch to turn the setting off again.
+
+Not here: the default app for folders, because macOS 26 refuses it, and Full Disk Access, because only the app itself can tell if it has that. The app should ask when it starts using real files.
+
+## Signing
+
+Without a Developer ID, every person who downloads this has to go through System Settings once. With one, that whole part disappears:
+
+```bash
+SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE=name scripts/release.sh
+```
+
+`NOTARY_PROFILE` is a name saved with `xcrun notarytool store-credentials`. **This path has not been run**; the Mac it was written on has no Developer ID.
+
+## Not tested yet
+
+- Going through System Settings and Open Anyway to the end. The first popup is confirmed, the rest is not.
+- A copy really downloaded from the internet, which macOS runs from a hidden place: finding it, throwing it away, and the popup about Downloads.
+- Opening the download while an installed copy is open. macOS may just bring that one forward.
+- Installing in the real `/Applications`, and replacing an app there that is open.
+- The two settings. Only the order is tested, with pretend changes. `--rehearse-install` doesn't show their pages; `--install-snapshots` does.
+- An Intel Mac, and macOS 15.

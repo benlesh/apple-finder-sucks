@@ -1,0 +1,131 @@
+<svg width="529pt" height="697pt"
+ viewBox="0.00 0.00 529.00 697.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>Commit window</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 675.32)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="237.57" cy="-647.96" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- reading -->
+<g id="node2" class="node">
+
+<path d="M296.39,-601.2C296.39,-601.2 178.75,-601.2 178.75,-601.2 172.75,-601.2 166.75,-595.2 166.75,-589.2 166.75,-589.2 166.75,-534 166.75,-534 166.75,-528 172.75,-522 178.75,-522 178.75,-522 296.39,-522 296.39,-522 302.39,-522 308.39,-528 308.39,-534 308.39,-534 308.39,-589.2 308.39,-589.2 308.39,-595.2 302.39,-601.2 296.39,-601.2" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="178.27" y="-581.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">reading</text>
+<text xml:space="preserve" text-anchor="start" x="178.27" y="-565" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: ask Git for the files</text>
+<text xml:space="preserve" text-anchor="start" x="178.27" y="-547" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">message</text>
+<text xml:space="preserve" text-anchor="start" x="178.27" y="-531.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the message</text>
+</g>
+<!-- start&#45;&gt;reading -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M237.57,-641.94C237.57,-635.36 237.57,-623.16 237.57,-610.26" class="s-c6"/>
+<polygon points="240.2,-610.3 237.57,-602.8 234.95,-610.3 240.2,-610.3" class="f-c6 s-c6"/>
+</g>
+<!-- editing -->
+<g id="node3" class="node">
+
+<path d="M211.91,-450.4C211.91,-450.4 61.24,-450.4 61.24,-450.4 55.24,-450.4 49.24,-444.4 49.24,-438.4 49.24,-438.4 49.24,-275.2 49.24,-275.2 49.24,-269.2 55.24,-263.2 61.24,-263.2 61.24,-263.2 211.91,-263.2 211.91,-263.2 217.91,-263.2 223.91,-269.2 223.91,-275.2 223.91,-275.2 223.91,-438.4 223.91,-438.4 223.91,-444.4 217.91,-450.4 211.91,-450.4" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-430.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">editing</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-409.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">check</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-393.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ add or leave out the file</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-377.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">check all</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-362.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ add or leave out every file</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-346.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">message</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-330.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the message</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-314.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">amend</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-299" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if there is a commit to amend</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-285.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ swap in the last message, or</text>
+<text xml:space="preserve" text-anchor="start" x="60.76" y="-272.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">take it out</text>
+</g>
+<!-- reading&#45;&gt;editing -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M195.78,-521.61C190.52,-515.41 185.59,-508.79 181.59,-502 173.78,-488.75 167.19,-474.01 161.66,-459.14" class="s-c6"/>
+<polygon points="164.22,-458.48 159.21,-452.31 159.27,-460.25 164.22,-458.48" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="190.59" y="-491.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">found</text>
+<text xml:space="preserve" text-anchor="start" x="190.59" y="-473.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ take the files</text>
+</g>
+<!-- unreadable -->
+<g id="node5" class="node">
+
+<path d="M465.11,-230.2C465.11,-230.2 386.04,-230.2 386.04,-230.2 380.04,-230.2 374.04,-224.2 374.04,-218.2 374.04,-218.2 374.04,-206.2 374.04,-206.2 374.04,-200.2 380.04,-194.2 386.04,-194.2 386.04,-194.2 465.11,-194.2 465.11,-194.2 471.11,-194.2 477.11,-200.2 477.11,-206.2 477.11,-206.2 477.11,-218.2 477.11,-218.2 477.11,-224.2 471.11,-230.2 465.11,-230.2" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="385.56" y="-208.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">unreadable</text>
+</g>
+<!-- reading&#45;&gt;unreadable -->
+<g id="edge3" class="edge">
+
+<path fill="none" d="M308.47,-534.45C345.85,-516.73 388.61,-489.37 411.57,-450.4 451.26,-383.07 439.87,-285.49 431.27,-239.31" class="s-c6"/>
+<polygon points="433.86,-238.86 429.84,-232 428.71,-239.87 433.86,-238.86" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="404.41" y="-491.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="404.41" y="-473.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ keep the error</text>
+</g>
+<!-- closed -->
+<g id="node6" class="node">
+
+<path d="M156.85,-40C156.85,-40 110.29,-40 110.29,-40 104.29,-40 98.29,-34 98.29,-28 98.29,-28 98.29,-16 98.29,-16 98.29,-10 104.29,-4 110.29,-4 110.29,-4 156.85,-4 156.85,-4 162.85,-4 168.85,-10 168.85,-16 168.85,-16 168.85,-28 168.85,-28 168.85,-34 162.85,-40 156.85,-40" class="f-c4 s-c5"/>
+<path fill="none" d="M160.85,-44C160.85,-44 106.29,-44 106.29,-44 100.29,-44 94.29,-38 94.29,-32 94.29,-32 94.29,-12 94.29,-12 94.29,-6 100.29,0 106.29,0 106.29,0 160.85,0 160.85,0 166.85,0 172.85,-6 172.85,-12 172.85,-12 172.85,-32 172.85,-32 172.85,-38 166.85,-44 160.85,-44" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="109.81" y="-18.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">closed</text>
+</g>
+<!-- reading&#45;&gt;closed -->
+<g id="edge4" class="edge">
+
+<path fill="none" d="M166.4,-542.61C119.7,-526.71 62.18,-498.37 33.57,-450.4 -27.72,-347.62 8.65,-297.04 38.67,-181.2 53.15,-125.33 61.86,-111.54 94.57,-64 97.64,-59.54 101.2,-55.1 104.89,-50.88" class="s-c6"/>
+<polygon points="106.62,-52.88 109.73,-45.57 102.74,-49.34 106.62,-52.88" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="47.67" y="-217.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">cancel</text>
+<text xml:space="preserve" text-anchor="start" x="47.67" y="-199.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ close</text>
+</g>
+<!-- committing -->
+<g id="node4" class="node">
+
+<path d="M315.32,-161.2C315.32,-161.2 173.83,-161.2 173.83,-161.2 167.83,-161.2 161.83,-155.2 161.83,-149.2 161.83,-149.2 161.83,-127.6 161.83,-127.6 161.83,-121.6 167.83,-115.6 173.83,-115.6 173.83,-115.6 315.32,-115.6 315.32,-115.6 321.32,-115.6 327.32,-121.6 327.32,-127.6 327.32,-127.6 327.32,-149.2 327.32,-149.2 327.32,-155.2 321.32,-161.2 315.32,-161.2" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="173.35" y="-141.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">committing</text>
+<text xml:space="preserve" text-anchor="start" x="173.35" y="-125" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: commit the chosen files</text>
+</g>
+<!-- editing&#45;&gt;committing -->
+<g id="edge5" class="edge">
+
+<path fill="none" d="M114.37,-263.12C112.59,-234.69 116.34,-204.74 132.67,-181.2 138.24,-173.18 145.54,-166.69 153.76,-161.45" class="s-c6"/>
+<polygon points="155.03,-163.75 160.22,-157.73 152.41,-159.2 155.03,-163.75" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="141.67" y="-232.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">commit</text>
+<text xml:space="preserve" text-anchor="start" x="141.67" y="-214.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if there is a message and</text>
+<text xml:space="preserve" text-anchor="start" x="141.67" y="-199.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">something to commit</text>
+<text xml:space="preserve" text-anchor="start" x="141.67" y="-184.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ drop the old error</text>
+</g>
+<!-- editing&#45;&gt;closed -->
+<g id="edge6" class="edge">
+
+<path fill="none" d="M106.51,-262.94C95.89,-218.3 88.6,-164.08 97.67,-115.6 101.79,-93.55 111,-70 119.05,-52.17" class="s-c6"/>
+<polygon points="121.24,-53.69 122.01,-45.78 116.48,-51.48 121.24,-53.69" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="106.67" y="-143.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">cancel</text>
+<text xml:space="preserve" text-anchor="start" x="106.67" y="-125.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ close</text>
+</g>
+<!-- committing&#45;&gt;reading -->
+<g id="edge7" class="edge">
+
+<path fill="none" d="M260.7,-161.38C264.34,-167.5 267.68,-174.35 269.57,-181.2 288.55,-249.92 287.2,-432.93 269.57,-502 268.59,-505.83 267.31,-509.68 265.82,-513.48" class="s-c6"/>
+<polygon points="263.44,-512.36 262.86,-520.29 268.25,-514.46 263.44,-512.36" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="292.31" y="-380.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="292.31" y="-363" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ keep the error</text>
+<text xml:space="preserve" text-anchor="start" x="292.31" y="-343" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">cancel</text>
+<text xml:space="preserve" text-anchor="start" x="292.31" y="-325.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ say it was stopped</text>
+</g>
+<!-- committing&#45;&gt;closed -->
+<g id="edge8" class="edge">
+
+<path fill="none" d="M223.17,-115.34C205.29,-96.91 179.69,-70.53 160.43,-50.68" class="s-c6"/>
+<polygon points="162.32,-48.86 155.21,-45.3 158.55,-52.51 162.32,-48.86" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="211.28" y="-84.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">worked</text>
+<text xml:space="preserve" text-anchor="start" x="211.28" y="-67.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ close, and push if asked</text>
+</g>
+<!-- unreadable&#45;&gt;closed -->
+<g id="edge9" class="edge">
+
+<path fill="none" d="M422,-193.9C414.58,-162.62 394.41,-96.85 350.57,-64 324.51,-44.47 237.45,-32.8 181.85,-27.16" class="s-c6"/>
+<polygon points="182.43,-24.58 174.71,-26.46 181.92,-29.81 182.43,-24.58" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="420.99" y="-143.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">cancel</text>
+<text xml:space="preserve" text-anchor="start" x="420.99" y="-125.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ close</text>
+</g>
+</g>
+</svg>

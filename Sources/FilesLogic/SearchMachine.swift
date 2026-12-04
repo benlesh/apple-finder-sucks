@@ -10,9 +10,9 @@ public enum SearchMachine {
     public typealias Runner = MachineActor<State, Event, Context, Effect>
 
     public enum Event: MachineEvent {
-        case ask(SearchQuery), again, pause, results([SearchHit], seconds: Double), failed(String), select(Set<String>)
-        public enum Kind: String, CaseIterable { case ask, again, pause, results, failed, select }
-        public var kind: Kind { switch self { case .ask: .ask; case .again: .again; case .pause: .pause; case .results: .results; case .failed: .failed; case .select: .select } }
+        case ask(SearchQuery), again, pause, partial([SearchHit]), results([SearchHit], seconds: Double), failed(String), select(Set<String>)
+        public enum Kind: String, CaseIterable { case ask, again, pause, partial, results, failed, select }
+        public var kind: Kind { switch self { case .ask: .ask; case .again: .again; case .pause: .pause; case .partial: .partial; case .results: .results; case .failed: .failed; case .select: .select } }
     }
 
     public struct Context: Hashable {
@@ -33,6 +33,7 @@ public enum SearchMachine {
     private static let show = M.Step("show the results, keep what is still there selected") { c, e, _ in
         if case .results(let h, let s) = e { c.hits = h; c.seconds = s; c.error = nil; c.selection.formIntersection(h.map(\.id)) }
     }
+    private static let showSome = M.Step("show what was found so far") { c, e, _ in if case .partial(let h) = e { c.hits = h; c.seconds = nil; c.selection.formIntersection(h.map(\.id)) } }
     private static let fail = M.Step("clear the results, show the error") { c, e, _ in if case .failed(let m) = e { c.hits = []; c.seconds = nil; c.selection = []; c.error = m } }
 
     public static let machine = Machine<State, Event, Context, Effect>(
@@ -48,6 +49,7 @@ public enum SearchMachine {
             .onAny(.ask, to: .waiting, do: setQuery),
             .on(.again, from: .waiting, .searching, .found, .nothing, .failed, to: .waiting),
             .on(.pause, from: .waiting, to: .searching),
+            .on(.partial, from: .searching, do: showSome),
             .on(.results, from: .searching, to: .nothing, if: .init("no matches") { _, e in if case .results(let h, _) = e { h.isEmpty } else { false } }, do: show),
             .on(.results, from: .searching, to: .found, do: show),
             .on(.failed, from: .searching, to: .failed, do: fail),

@@ -32,7 +32,7 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             let saved = try? String(contentsOf: dir.appendingPathComponent("\(g.id).dot"), encoding: .utf8)
             #expect(saved == g.dot, "\(g.id) changed. Run scripts/graphs.sh and look at the new graph.")
         }
-        #expect(Set(AllMachines.graphs.map(\.id)).count == 11)
+        #expect(Set(AllMachines.graphs.map(\.id)).count == 17)
     }
 
     @Test func folder() {
@@ -91,7 +91,7 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
         var q = SearchQuery(scope: "/"); q.text = "x"; var r = q; r.text = "xy"
         let blank = SearchQuery(scope: "/"), hits = [SearchHit(item: file("/x"), place: .name, pieces: [])]
         prove(SearchMachine.machine, from: .init(query: blank), also: [(.waiting, .init(query: q))], events: { _, _ in
-            [.ask(q), .ask(r), .ask(blank), .again, .pause, .results(hits, seconds: 1), .results([], seconds: 1), .failed("bad"), .select(["/x"]), .select([])]
+            [.ask(q), .ask(r), .ask(blank), .again, .pause, .partial(hits), .results(hits, seconds: 1), .results([], seconds: 1), .failed("bad"), .select(["/x"]), .select([])]
         }, promise: { s, c, _ in
             if (s == .blank) != c.query.isEmpty { return "\(s) with \(c.query.isEmpty ? "no" : "a") question" }
             if s == .found, c.hits.isEmpty { return "found, with nothing to show" }
@@ -138,6 +138,118 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
         for s in [JobMachine.State.done, .cancelled] { #expect(m.next(s, .init(), .start(askFirst: false)) == nil, "a job runs once") }
     }
 
+    @Test func installer() {
+        typealias I = InstallerMachine
+        let lists: [[InstallerSetting]] = [[], [.showInFinder], [.drives], [.showInFinder, .drives], [.drives, .showInFinder], [.drives, .drives], [.showInFinder, .showInFinder]]
+        let events: [I.Event] = [.drop, .click, .waited, .failed("no"), .retry, .change, .skip, .changed, .tidied, .open, .opened] + lists.map { .installed($0) }
+        prove(I.machine, from: .init(), events: { _, _ in events }, promise: { s, c, out in
+            if [.explaining, .changing].contains(s), c.settings.isEmpty { return "a settings page with no setting" }
+            if [.tidying, .opening, .stuck, .finished].contains(s), !c.settings.isEmpty { return "finished with settings left" }
+            if [.notInstalled, .stuck].contains(s), c.error == nil { return "stopped without saying why" }
+            if s == .explaining, c.error == nil, c.settings.first?.hasPopup == false { return "a page about a popup that never comes" }
+            return nil
+        })
+        for s in I.State.allCases { for e in events {
+            var c = I.Context(); c.settings = [.showInFinder, .drives]
+            let m = I.machine.next(s, c, e)
+            // The download is only thrown away once the app is in place, and only a page with a button leads to a popup.
+            if m?.state == .tidying { #expect([.installing, .explaining, .changing].contains(s)) }
+            if m?.state == .changing, m?.context.settings.first?.hasPopup == true { #expect(s == .explaining && e == .change) }
+        } }
+        for e in events where I.machine.next(.installing, .init(), e)?.state == .tidying { #expect(e.kind == .installed) }
+    }
+
+    @Test func installerFaces() {
+        let face = { InstallerFace.showing(.choosing, pointing: $0, dragged: $1) }
+        #expect(face(false, nil) == nil && face(true, nil) == .skeptical)
+        for d in [-0.3, 0, 0.5, 0.74] { #expect(face(true, d) == .pleased) }
+        for d in [0.75, 0.9, 1] { #expect(face(false, d) == .aroused) }
+        // Once the app is in the folder, the pointer no longer matters.
+        for p in [true, false] { for d in [nil, 0.5] as [Double?] { for s in InstallerMachine.State.allCases where s != .choosing {
+            #expect(InstallerFace.showing(s, pointing: p, dragged: d) == (s == .glowing ? .glowing : s == .sulking ? .sulky : nil))
+        } } }
+    }
+
+    @Test func git() {
+        func info(_ root: String) -> GitInfo { var i = GitInfo(root: root, gitFolder: root + "/.git", branch: "main"); i.marks = ["x": .changed]; i.changes = 1; return i }
+        prove(GitMachine.machine, from: .init(path: "/a"), events: { _, c in
+            // An answer is always about the folder that was asked for.
+            [.folder("/a"), .folder("/a/b"), .folder("/c"), .changed, .pause, .found(nil), .found(info(c.path == "/c" ? "/c" : "/a")), .failed("no")]
+        }, promise: { s, c, _ in
+            if let i = c.info, c.path != i.root, !c.path.hasPrefix(i.root + "/") { return "a branch from another repository" }
+            if s == .shown, c.info == nil { return "shown with nothing to show" }
+            if s == .outside, c.info != nil || c.error != nil { return "outside a repository with something to show" }
+            if s == .failed, c.error == nil { return "failed without saying why" }
+            if c.error != nil, c.info != nil { return "an answer and an error at the same time" }
+            if s != .reading, c.changedMeanwhile { return "forgot to read again" }
+            return nil
+        })
+        // Moving within a repository keeps the branch up, but never marks that belong to the other folder's files.
+        var c = GitMachine.Context(path: "/a"); c.info = info("/a")
+        let m = GitMachine.machine.next(.shown, c, .folder("/a/b"))!
+        #expect(m.state == .reading && m.context.info?.branch == "main" && m.context.info?.marks == [:])
+    }
+
+    @Test func gitMenu() {
+        var d = GitDetails(root: "/a"); d.branch = "main"
+        d.branches = [GitBranch(name: "main", date: .distantPast), GitBranch(name: "maintenance", date: .distantPast, elsewhere: "/b"), GitBranch(name: "main", remote: "fork", date: .distantPast)]
+        prove(GitMenuMachine.machine, from: .init(), events: { _, _ in
+            [.toggle(root: "/a"), .changed, .found(d), .failed("no"), .search("main"), .search(""), .chosen, .escape, .clickedAway, .tabChanged]
+        }, promise: { s, c, _ in
+            if s == .open, c.details == nil { return "open with nothing to show" }
+            if s == .failed, c.error == nil || c.details != nil { return "failed, but not showing why" }
+            if let b = c.firstMatch, b.remote == nil { return "Return would switch to a branch that can't be switched to" }
+            return nil
+        })
+    }
+
+    @Test func gitAction() {
+        let b = GitBranch(name: "b", date: .distantPast)
+        let all: [GitAction] = [.addAll, .push, .switchTo(b, nil), .switchTo(b, .bring), .newBranch(""), .discardAll, .cancel(.merge)]
+        var asked = false
+        prove(GitActionMachine.machine, from: .init(), events: { _, c in
+            all.map { .start($0) } + [.yes(c.action ?? .fetch), .yes(.switchTo(b, .stash)), .no, .worked(GitResult("ok")), .failed("no"), .stop, .dismissed]
+        }, promise: { s, c, _ in
+            if (s == .idle) != (c.action == nil) { return "\(s) and the action disagree" }
+            if s == .asking { asked = true; if c.action?.asksFirst != true { return "asked about something harmless" } }
+            return nil
+        })
+        #expect(asked)
+        // From rest, nothing that could lose work starts without an answer, and nothing starts while something else runs.
+        for a in all {
+            #expect(GitActionMachine.machine.next(.idle, .init(), .start(a))?.state == (a.asksFirst ? .asking : .working))
+            for s in GitActionMachine.State.allCases where s != .idle { #expect(GitActionMachine.machine.next(s, .init(), .start(a)) == nil) }
+        }
+    }
+
+    @Test func gitCommit() {
+        func details(_ files: [GitFile], _ op: GitOperation? = nil, hasCommit: Bool = true) -> GitDetails {
+            var d = GitDetails(root: "/a"); d.files = files; d.operation = op; d.hasCommit = hasCommit; d.lastMessage = hasCommit ? "last" : ""; d.suggestedMessage = op == nil ? "" : "Merge"; return d
+        }
+        var inner = GitFile(path: "inner/", mark: .untracked); inner.isRepository = true
+        let a = GitFile(path: "a", mark: .changed), s = GitFile(path: "s", mark: .staged), n = GitFile(path: "n", mark: .untracked), x = GitFile(path: "x", mark: .conflict)
+        let answers = [details([a, n, inner]), details([a, s, n]), details([a, n], .merge), details([x, a], .merge), details([a], .rebase), details([n], hasCommit: false), details([])]
+        prove(GitCommitMachine.machine, from: .init(root: "/a"), events: { _, _ in
+            answers.map { .found($0) } + [.failed("no"), .check("a", true), .check("a", false), .check("n", false), .check("inner/", true), .checkAll(true), .checkAll(false), .message("hi"), .message(" "),
+                                          .amend(true), .amend(false), .commit(push: false), .commit(push: true), .worked(GitResult("ok")), .cancel]
+        }, promise: { st, c, out in
+            if c.chosen.contains("inner/") { return "chose another repository" }
+            if !c.chosen.isSubset(of: c.files.map(\.path)) { return "chose a file that isn't there" }
+            if c.details?.operation != nil, c.files.contains(where: { $0.mark != .untracked && !c.chosen.contains($0.path) }) { return "left a file out of a merge" }
+            if st == .committing, !c.canCommit { return "committed without a message or files" }
+            if c.amend, c.details?.hasCommit != true { return "amended nothing" }
+            if out.contains(where: { if case .close(nil, push: true) = $0 { true } else { false } }) { return "pushed after Cancel" }
+            return nil
+        })
+        // Staged files are what gets committed. With none staged, it is everything.
+        func first(_ d: GitDetails) -> Set<String> { GitCommitMachine.machine.next(.reading, .init(root: "/a"), .found(d))!.context.chosen }
+        #expect(first(answers[0]) == ["a", "n"] && first(answers[1]) == ["s"])
+        // A failed commit keeps the message and the choices.
+        var c = GitCommitMachine.Context(root: "/a"); c.details = answers[1]; c.chosen = ["a"]; c.message = "hi"
+        let back = GitCommitMachine.machine.next(.committing, c, .failed("ugly"))!, again = GitCommitMachine.machine.next(back.state, back.context, .found(answers[1]))!
+        #expect(again.state == .editing && again.context.chosen == ["a"] && again.context.message == "hi" && again.context.error == "ugly")
+    }
+
     @Test func tabDrag() {
         let t = UUID()
         prove(TabDragMachine.machine, from: .init(), events: { _, _ in
@@ -165,6 +277,26 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
     }
 
     @Test func notice() { prove(NoticeMachine.machine, from: .init(), events: { _, _ in [.say("a"), .say("b"), .timeUp] }) }
+
+    @Test func update() {
+        func release(_ v: String) -> Release { Release(version: AppVersion(v)!, notes: "", page: URL(string: "https://x.test")!, download: URL(string: "https://x.test/a.zip")!, sha256: "") }
+        let current = AppVersion("1.1")!
+        prove(UpdateMachine.machine, from: .init(current: current), events: { _, _ in
+            [.check, .latest(release("1.0")), .latest(release("1.1")), .latest(release("1.2")), .update, .progress(50), .progress(20), .progress(900),
+             .downloaded(URL(fileURLWithPath: "/new.app")), .installed, .failed("no"), .cancel]
+        }, promise: { s, c, _ in
+            if let r = c.release, r.version <= current { return "offers a version that isn't newer" }
+            if [.available, .downloading, .installing, .restarting].contains(s), c.release == nil { return "\(s) without a release" }
+            if (s == .installing || s == .restarting), c.ready == nil { return "\(s) without a checked app" }
+            if (s == .failed) != (c.error != nil) { return "error and state disagree" }
+            return nil
+        })
+        // The only way to a download is the user saying Update.
+        let m = UpdateMachine.machine
+        for r in m.rules where r.to == .downloading { #expect(r.event == .update && r.from == [.available]) }
+        for r in m.rules where r.to == .installing { #expect(r.event == .downloaded && r.from == [.downloading]) }
+        #expect(m.next(.installing, .init(current: current), .cancel) == nil)
+    }
 
     @Test func player() {
         prove(PlayerMachine.machine, from: .init(length: 5), events: { _, _ in [.toggle, .tick, .seek(0), .seek(0.5), .seek(9), .seek(-1)] }, promise: { _, c, _ in (0..<c.length).contains(c.at) ? nil : "outside the recording" })

@@ -72,8 +72,9 @@ struct PathBar: View {
                 Text(all.last?.label ?? "").lineLimit(1).truncationMode(.middle).padding(.horizontal, 7)
             }
             Spacer(minLength: 24)
+            GitControl(model: model)
         }
-        .padding(.horizontal, 5).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.leading, 5).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 9))
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.separator))
         .contentShape(Rectangle())
@@ -118,8 +119,11 @@ struct PathEditor: View {
 
     var body: some View {
         let c = editor.context
-        CommandField(text: Binding(get: { editor.context.text }, set: { editor.send(.typed($0)) }), onCommand: command, onEnd: { editor.send(.lostFocus) })
-            .padding(.horizontal, 11).frame(maxWidth: .infinity, maxHeight: .infinity)
+        HStack(spacing: 0) {
+            CommandField(text: Binding(get: { editor.context.text }, set: { editor.send(.typed($0)) }), onCommand: command, onEnd: { editor.send(.lostFocus) }).padding(.horizontal, 11)
+            GitControl(model: model)
+        }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(c.error == nil ? Color.accentColor : .red, lineWidth: 2))
             .overlay(alignment: .topLeading) { if c.error != nil || !c.rows.isEmpty { suggestions.offset(y: 38) } }

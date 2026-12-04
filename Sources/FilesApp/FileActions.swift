@@ -38,7 +38,9 @@ import SwiftUI
         if newTab { for i in items { i.isDirectory ? model.newTab(i.path) : model.newTab(i.parent, select: i.path) }; return }
         if folders.count == 1, files.isEmpty { tab.go(folders[0].path) }
         else if folders.count > 1 { for f in folders { model.newTab(f.path) } }
-        if let f = files.first { model.say(files.count == 1 ? "\(f.name) is a sample file, so there is nothing to open." : "These are sample files, so there is nothing to open.") }
+        if !app.source.isSample {
+            for f in files where !NSWorkspace.shared.open(URL(fileURLWithPath: f.path)) { model.say("\(f.name) couldn\u{2019}t be opened.") }
+        } else if let f = files.first { model.say(files.count == 1 ? "\(f.name) is a sample file, so there is nothing to open." : "These are sample files, so there is nothing to open.") }
     }
 
     func showInFolder(_ item: FileItem) { tab.go(item.parent, select: item.path) }
@@ -82,7 +84,9 @@ import SwiftUI
     func copy(cut: Bool = false) {
         let paths = tab.selectedItems.map(\.path); guard !paths.isEmpty else { return }
         app.clipboard = (paths, cut)
-        let pb = NSPasteboard.general; pb.clearContents(); pb.setString(paths.joined(separator: "\n"), forType: .string)
+        let pb = NSPasteboard.general; pb.clearContents()
+        // Other apps get a copy of the files. A cut only moves files inside this app.
+        if app.source.isSample { pb.setString(paths.joined(separator: "\n"), forType: .string) } else { pb.writeObjects(paths.map { NSURL(fileURLWithPath: $0) }) }
     }
     func paste() {
         guard tab.search == nil, let c = app.clipboard else { return }
@@ -173,7 +177,11 @@ import SwiftUI
     }
     func terminal() {
         let folder = workingFolder
-        model.say("\(app.settings.terminal) would open in \(PathInput.abbreviate(folder, home: app.source.home)). Not connected yet.")
+        let name = app.settings.terminal
+        if app.source.isSample { model.say("\(name) would open in \(PathInput.abbreviate(folder, home: app.source.home)). That is a sample folder, so it can\u{2019}t."); return }
+        let ids = ["Terminal": "com.apple.Terminal", "iTerm": "com.googlecode.iterm2", "Ghostty": "com.mitchellh.ghostty", "Warp": "dev.warp.Warp-Stable"]
+        guard let id = ids[name], let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { model.say("\(name) isn\u{2019}t installed. You can choose another in Settings."); return }
+        attempt { _ = try await NSWorkspace.shared.open([URL(fileURLWithPath: folder, isDirectory: true)], withApplicationAt: url, configuration: .init()) }
     }
     /// Starts Claude or Codex in a new Terminal window. A script file needs no permission to control Terminal.
     func open(_ tool: CommandLineTool) {

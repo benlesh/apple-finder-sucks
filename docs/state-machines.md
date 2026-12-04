@@ -14,6 +14,10 @@ Anything with more than a simple on and off goes in a finite state machine, in t
 | Machine | Decides |
 |---|---|
 | Folder | Going places, history, loading, sorting, selection |
+| Git | Reading the branch and file marks, and reading them again after changes |
+| Git menu | Opening, reading the details, finding a branch |
+| Git action | One thing at a time in each repository, asking first when work could be lost |
+| Commit window | Choosing files, the message, committing, trying again after a failure |
 | Tab page | Folder or search, and what leaving a search does |
 | Search | Waiting for a pause in typing, searching, results |
 | Naming a file | New Folder and Rename |
@@ -21,6 +25,8 @@ Anything with more than a simple on and off goes in a finite state machine, in t
 | File job | Ask, do it, show an error. One per change to files |
 | Dragging a tab | Reorder, pull out, carry a window |
 | Side panel | Preview open, closed or automatic |
+| App update | Check for Updates: ask, download, install, restart |
+| Installer | The app installing itself: dragging or clicking, settings, throwing away the download |
 | Sort options, Notice, Player | Small ones |
 
 Left as plain values: settings, the list of tabs, panel widths, hover and drop highlights, and Quick Look being open.

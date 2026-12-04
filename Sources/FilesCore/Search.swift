@@ -76,6 +76,9 @@ public struct SearchMatcher: Sendable {
         return nil
     }
 
+    /// A quick check that needs only the name. False means the name can't be what matches.
+    func couldMatch(name: String) -> Bool { patterns.isEmpty || (query.target != .contents && all(in: name)) }
+
     private func found(_ re: NSRegularExpression, _ s: String) -> Bool { re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil }
     private func all(in s: String) -> Bool { patterns.allSatisfy { found($0, s) } }
     private func hits(in s: String) -> Int { patterns.filter { found($0, s) }.count }

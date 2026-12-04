@@ -4,7 +4,7 @@ Saved December 3, 2026. **Start here when picking the project back up.** Technic
 
 ## Status
 
-- **The UI is built, on sample files only.** It never reads or changes real files. Nearly every screen in the mockups exists.
+- **The app works on real files** since December 4, 2026. Moving, renaming, trashing and emptying the Trash are real. Nearly every screen in the mockups exists.
 - **All non-trivial state lives in state machines**, as Ben asked. See [state-machines.md](state-machines.md) and the graphs in `docs/machines/index.html`.
 - **Still unproven: opening folders from other apps in this one**, the thing that decides the project. macOS 26.6.2 refuses the normal way. See "Where we are stuck".
 - Run no experiments on system settings or Finder until Ben says so. The Finder redirect prototype is proposed, not approved.
@@ -13,18 +13,24 @@ Saved December 3, 2026. **Start here when picking the project back up.** Technic
 | Do this | With |
 |---|---|
 | Build and open the app | `scripts/build-app.sh --open` |
+| Test how the app installs itself ([installer.md](installer.md)) | `scripts/test-installer.sh` |
 | Run the tests | `swift test` |
+| Run on sample files | `.build/debug/FilesApp --sample` |
+| Take a picture of a real folder | `.build/debug/FilesApp --picture <output folder> <path> [details\|large]` |
 | Drive the app with made-up clicks and keys | `scripts/selftest.sh` |
 | Take pictures of 18 known states | `.build/debug/FilesApp --snapshots <folder>` |
 | Rebuild the app icon from `assets/AppIcon.iconset` | `scripts/icon.sh` |
+| Pack a release, or publish it with `--publish` ([updates.md](updates.md)) | `scripts/release.sh` |
 | Redraw the state graphs | `scripts/graphs.sh` |
 | Print every state change while it runs | `FILES_TRACE=1 .build/debug/FilesApp` |
 
-**Not connected yet:** real files and drives, opening files, Terminal, Share, a search index, the Replace Finder settings.
+**Not connected yet:** Share, a search index, folder sizes, dropping or pasting files from other apps, the Replace Finder settings.
+
+**Real files:** `DiskFileSource`. `--selftest`, `--snapshots` and `--sample` always use `SampleFileSource`, because the self-test moves and deletes things. Search reads the disk each time and skips `~/Library` unless it starts there. Listing the Trash needs Full Disk Access. The app is signed ad hoc, so macOS may ask for folder access again after each new build.
 
 **The self-test reports 15 failures.** All are clicks on headers, the path bar, sidebar rows, icons and search results, or steps that depend on them. The likely cause is that macOS ignores made-up clicks there unless the app is in front; this is not proven. Most of them have worked in the running app. One run in sixteen also failed to pull a tab out, cause unknown.
 
-**Code:** `FilesCore` is files, sorting, search matching and the sample disk behind `FileSource`. `StateMachine` is the engine. `FilesLogic` is the machines. `FilesApp` is the windows and views.
+**Code:** `FilesCore` is files, sorting, search matching, and the real and sample disks behind `FileSource`. `StateMachine` is the engine. `FilesLogic` is the machines. `FilesApp` is the windows and views. `InstallerKit` and `FilesApp/Installer` are how the app installs itself.
 
 ## What Ben asked for
 
@@ -51,7 +57,7 @@ Decided later:
 
 - **Stack: Swift with AppKit + SwiftUI.** AppKit for windows, tabs, file list, icon grid, drag and drop. SwiftUI for sidebar, search filters, preview details, settings
 - **UI first.** Build nearly all of the UI against a fake file source, then connect real files and search behind the same interface
-- **No AI chat in the app.** Ben dropped the assistant panel on December 3, 2026. Instead, buttons open the Claude or Codex command line tool in the current folder, and each shows only if that tool is installed. They start in Terminal. On sample files they only say what they would do, because those folders don't exist
+- **No AI chat in the app.** Ben dropped the assistant panel on December 3, 2026. Instead, buttons open the Claude or Codex command line tool in the current folder, and each shows only if that tool is installed. They start in Terminal. On sample files (`--sample`) they only say what they would do, because those folders don't exist
 - **The name is "Apple Finder Sucks".** Ben decided this on December 3, 2026. The mockups still say [APP NAME]. The code targets keep their short `Files` names
 - **Logo: made by Ben.** A two-tone face with X eyes and a round, sucking mouth. `assets/logo.png` is the 1024-pixel version, `assets/AppIcon.iconset` has every size
 - **License: CPAL 1.0, for Ben Lesh <ben@benlesh.com>.** Ben wants the code open source, but nobody making money from it without his name prominent in the About page. Exhibit B of `LICENSE` sets the credit; the About window (`AboutView.swift`) shows it, with the text in `AppInfo.swift`. Keep them the same. New source files need the two-line notice the others have
@@ -78,7 +84,23 @@ Decided later:
 
 ### Git controls
 
-[Git Controls Mockups](https://claude.ai/artifact/5biZoj7HGfQkgsDgWvx3No), December 3, 2026. **Waiting for Ben's approval; nothing is built.** Ben asked for the branch control at the right end of the path bar (`master* (3)` and a chevron), Git items in the right-click menu, marks on icons, and a Git column only in Git folders.
+[Git Controls Mockups](https://claude.ai/artifact/5biZoj7HGfQkgsDgWvx3No), December 3, 2026. **Ben approved them on December 4, 2026.** Ben asked for the branch control at the right end of the path bar (`master* (3)` and a chevron), Git items in the right-click menu, marks on icons, and a Git column only in Git folders.
+
+- **Built: seeing Git state.** The branch control, marks on icons, the Git column, and updates as files or the branch change.
+- **Built: the whole Git menu and the commit window** (December 4, 2026). Commit, Add All, stash, pull, push, fetch, switching and making branches, Discard All. Not in the mockups: "Cancel the Merge" while Git is in the middle of one.
+- **Not built, all in the approved mockups:**
+  - Diff in the preview panel (screen 5): a Preview/Diff switch, lines added and removed, then Git Add, Commit and Discard Changes for that file.
+  - Right-click (screen 4): Git Diff, Git Add, Commit This File. Under More Git: File History, Blame, Stash This File, Add to .gitignore, View in Pull Request, View on GitHub, Copy GitHub Link, Discard Changes.
+  - View on GitHub in the Git menu (screen 2), under Fetch. The comments on the mockups say how the links work for other hosts, unpushed commits and pull requests.
+- **Not tested:** pull, push and fetch with GitHub itself. The tests use a folder as the remote.
+- `GitReader` (`FilesCore/Git.swift`) runs `git`, and never `/usr/bin/git`, which opens an install window on Macs without the developer tools. It changes nothing in a repository.
+- **Looking at a folder must never run its programs.** A repository's own settings can name some that `git status` starts, so the reader turns those off. `GitTests` checks it. Keep that for anything that runs without a click.
+- `GitWorker` changes repositories, and only after a click. It runs hooks, as Git in a terminal does.
+- A new folder counts as one uncommitted file, as in `git status`.
+- **Other repositories inside one, such as worktrees in `.worktrees`, are never added, stashed or discarded.** `git add -A` would add them, so it is not used.
+- Commit takes the chosen files in a copy of the index, so a commit that fails leaves what is staged alone. Staged files are chosen at first, or every file when none are staged.
+- Push goes to a branch of the same name, whatever the branch was started from, and is never forced. Pull merges unless the user's Git settings say otherwise.
+- Discard All makes a stash and drops it, which is how ⌘Z brings the changes back.
 
 ### Choices in the mockups Ben has not confirmed
 
@@ -141,5 +163,5 @@ In `spikes/default-folder-handler/`. **The scripts marked * change system settin
 ## Next steps
 
 1. Get Ben's go-ahead for the Finder redirect prototype. **Not given yet.** It needs Accessibility permission. Let Ben judge the flash; that decides whether the project goes ahead.
-2. Connect real files behind `FileSource`, then the search index. Opening Claude and Codex starts working with real files; connect the Terminal button the same way.
+2. Build the search index, and folder sizes.
 3. Read any comments on the mockups.

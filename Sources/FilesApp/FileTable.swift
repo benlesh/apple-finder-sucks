@@ -15,7 +15,7 @@ struct FileTable: NSViewRepresentable {
     func updateNSView(_ v: NSScrollView, context: Context) {
         let app = AppState.shared
         context.coordinator.update(version: tab.version, selection: tab.selection, sort: tab.sort, naming: tab.naming.state,
-                                   reveal: tab.reveal, cut: app.clipboard.map { $0.cut ? Set($0.paths) : [] } ?? [])
+                                   reveal: tab.reveal, git: tab.git.context.info, cut: app.clipboard.map { $0.cut ? Set($0.paths) : [] } ?? [])
     }
 
     enum Row { case group(String), item(FileItem) }
@@ -24,12 +24,15 @@ struct FileTable: NSViewRepresentable {
         let model: WindowModel, tab: BrowserTab
         private(set) var rows: [Row] = []
         private let table = TableView()
-        private var version = -1, shownSelection: Set<String> = [], cut: Set<String> = [], sort: SortSpec?
+        private var version = -1, shownSelection: Set<String> = [], cut: Set<String> = [], sort: SortSpec?, git: GitInfo?
         private var syncing = false, oldName = ""
 
         init(_ m: WindowModel, _ t: BrowserTab) { model = m; tab = t }
 
         static let columns: [(SortField, String, CGFloat, CGFloat)] = [(.name, "Name", 340, 160), (.modified, "Modified", 142, 110), (.size, "Size", 80, 64), (.kind, "Kind", 120, 80)]
+
+        /// Only shown in a repository.
+        private static let gitColumn = NSUserInterfaceItemIdentifier("git")
 
         func makeView() -> NSScrollView {
             table.coordinator = self
@@ -48,13 +51,25 @@ struct FileTable: NSViewRepresentable {
                 c.sortDescriptorPrototype = NSSortDescriptor(key: f.rawValue, ascending: f.startsAscending)
                 if f == .size { c.headerCell.alignment = .right }
                 table.addTableColumn(c)
+                if f == .name {
+                    let g = NSTableColumn(identifier: Self.gitColumn)
+                    g.title = "Git"; g.width = 96; g.minWidth = 80; g.isHidden = true
+                    table.addTableColumn(g)
+                }
             }
             table.autosaveName = AppState.shared.persists ? "details" : nil
             table.autosaveTableColumns = AppState.shared.persists
+            // A column layout saved before there was a Git column puts it last. Move it next to the name once, and leave it alone after that.
+            if AppState.shared.persists, !UserDefaults.standard.bool(forKey: "gitColumnPlaced") {
+                let git = table.column(withIdentifier: Self.gitColumn), name = table.column(withIdentifier: .init(SortField.name.rawValue))
+                if git > name + 1 { table.moveColumn(git, toColumn: name + 1) }
+                UserDefaults.standard.set(true, forKey: "gitColumnPlaced")
+            }
             table.dataSource = self; table.delegate = self
             table.target = self; table.doubleAction = #selector(doubleClick)
             table.registerForDraggedTypes([.filePaths])
             table.setDraggingSourceOperationMask([.copy, .move, .link], forLocal: true)
+            table.setDraggingSourceOperationMask(.copy, forLocal: false)
             table.setAccessibilityLabel("Files")
             let s = NSScrollView()
             s.documentView = table; s.hasVerticalScroller = true; s.hasHorizontalScroller = true; s.autohidesScrollers = true; s.drawsBackground = false
@@ -69,19 +84,23 @@ struct FileTable: NSViewRepresentable {
         @objc private func fitColumns() {
             guard let clip = table.enclosingScrollView?.contentView, clip.bounds.width > 100, table.numberOfColumns > 0,
                   let name = table.tableColumns.first(where: { $0.identifier.rawValue == SortField.name.rawValue }) else { return }
-            let spare = clip.bounds.width - table.rect(ofColumn: 0).minX - table.rect(ofColumn: table.numberOfColumns - 1).maxX
+            let shown = table.tableColumns.indices.filter { !table.tableColumns[$0].isHidden }
+            guard let first = shown.first, let last = shown.last else { return }
+            let spare = clip.bounds.width - table.rect(ofColumn: first).minX - table.rect(ofColumn: last).maxX
             if abs(spare) >= 1 { name.width = max(name.minWidth, name.width + spare) }
         }
 
-        func update(version v: Int, selection: Set<String>, sort s: SortSpec, naming: NameMachine.State, reveal: String?, cut c: Set<String>) {
+        func update(version v: Int, selection: Set<String>, sort s: SortSpec, naming: NameMachine.State, reveal: String?, git g: GitInfo?, cut c: Set<String>) {
             if naming == .editing { return } // a reload would throw away what is being typed; it happens when editing ends
             if sort != s {
                 sort = s; syncing = true
                 table.sortDescriptors = s.levels.map { NSSortDescriptor(key: $0.field.rawValue, ascending: $0.ascending) }
                 syncing = false
             }
-            var reload = cut != c
-            cut = c
+            var reload = cut != c || git?.marks != g?.marks || git?.everything != g?.everything
+            cut = c; git = g
+            // Checked every time: the saved column layout can bring the column back on its own.
+            if let col = table.tableColumn(withIdentifier: Self.gitColumn), col.isHidden != (g == nil) { col.isHidden = g == nil; fitColumns() }
             if version != v {
                 version = v; reload = true
                 rows = tab.sections.flatMap { s in (s.title.map { [Row.group($0)] } ?? []) + s.items.map(Row.item) }
@@ -140,10 +159,36 @@ struct FileTable: NSViewRepresentable {
                 l.stringValue = title; l.font = .systemFont(ofSize: 11, weight: .semibold); l.textColor = .secondaryLabelColor
                 return l
             case .item(let item):
+                if let column, column.identifier == Self.gitColumn {
+                    let cell = t.makeView(withIdentifier: column.identifier, owner: nil) as? GitCell ?? GitCell(id: column.identifier)
+                    cell.mark = git?.mark(item.name)
+                    return cell
+                }
                 guard let column, let f = SortField(rawValue: column.identifier.rawValue) else { return nil }
                 let cell = t.makeView(withIdentifier: column.identifier, owner: nil) as? Cell ?? Cell(field: f, id: column.identifier, delegate: self)
-                cell.show(item, f, folderSizes: tab.sort.folderSizes, cut: cut.contains(item.path))
+                cell.show(item, f, folderSizes: tab.sort.folderSizes, faded: cut.contains(item.path) || git?.mark(item.name) == .ignored)
                 return cell
+            }
+        }
+
+        final class GitCell: NSTableCellView {
+            private let label = NSTextField(labelWithString: ""), icon = NSImageView()
+            var mark: GitMark? { didSet { restyle() } }
+            override var backgroundStyle: NSView.BackgroundStyle { didSet { restyle() } }
+            init(id: NSUserInterfaceItemIdentifier) {
+                super.init(frame: .zero)
+                identifier = id; label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular); label.lineBreakMode = .byTruncatingTail
+                icon.setAccessibilityElement(false)
+                let row = NSStackView(views: [icon, label]); row.spacing = 6; row.translatesAutoresizingMaskIntoConstraints = false
+                addSubview(row)
+                NSLayoutConstraint.activate([row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor), row.centerYAnchor.constraint(equalTo: centerYAnchor)])
+            }
+            required init?(coder: NSCoder) { fatalError() }
+            private func restyle() {
+                let on = backgroundStyle == .emphasized
+                label.stringValue = mark?.title ?? ""
+                label.textColor = on ? .alternateSelectedControlTextColor : mark?.color
+                icon.image = mark?.image(14, selected: on); icon.isHidden = icon.image == nil
             }
         }
 
@@ -169,9 +214,11 @@ struct FileTable: NSViewRepresentable {
                 NSLayoutConstraint.activate([lead, label.trailingAnchor.constraint(equalTo: trailingAnchor), label.centerYAnchor.constraint(equalTo: centerYAnchor)])
             }
             required init?(coder: NSCoder) { fatalError() }
-            func show(_ i: FileItem, _ f: SortField, folderSizes: Bool, cut: Bool) {
+            private var shown = ""
+            func show(_ i: FileItem, _ f: SortField, folderSizes: Bool, faded: Bool) {
                 switch f {
-                case .name: label.stringValue = i.name; icon.image = Artwork.best(i); icon.alphaValue = i.isHidden || cut ? 0.5 : 1
+                case .name: label.stringValue = i.name; icon.image = Artwork.best(i); shown = i.path
+                    Artwork.load(i) { [weak self] in if self?.shown == i.path { self?.icon.image = $0 } }; icon.alphaValue = i.isHidden || faded ? 0.5 : 1
                 case .modified: label.stringValue = Format.date(i.modified)
                 case .created: label.stringValue = Format.date(i.created)
                 case .size: label.stringValue = Format.size(of: i, folderSizes: folderSizes)
@@ -206,7 +253,7 @@ struct FileTable: NSViewRepresentable {
         // MARK: Drag and drop
         func tableView(_ t: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
             guard case .item(let i) = rows[row] else { return nil }
-            let p = NSPasteboardItem(); p.setString(i.path, forType: .filePaths); return p
+            return i.dragItem
         }
         private func target(_ row: Int, _ op: NSTableView.DropOperation) -> (String, Int)? {
             if op == .on, row >= 0, row < rows.count, case .item(let i) = rows[row], i.isDirectory { return (i.path, row) }

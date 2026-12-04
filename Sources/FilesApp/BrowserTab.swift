@@ -13,6 +13,7 @@ import StateMachine
     let folder: FolderMachine.Runner
     let page: PageMachine.Runner
     let naming = NameMachine.Runner(NameMachine.machine, context: .init())
+    let git: GitMachine.Runner
     /// There exactly while `page` is in its search state.
     private(set) var search: SearchModel?
     /// The window the tab is in now. It changes when the tab is dragged to another one.
@@ -23,17 +24,24 @@ import StateMachine
     init(path: String, select: String? = nil, search query: SearchQuery? = nil) {
         let s = AppState.shared.settings
         folder = .init(FolderMachine.machine, context: .init(path: path, select: select, sort: Self.sort(for: path), showHidden: s.showHidden))
+        git = .init(GitMachine.machine, context: .init(path: path))
         page = .init(PageMachine.machine, state: query == nil ? .folder : .search, context: .init())
         search = query.map(SearchModel.init)
         viewMode = s.viewMode
         folder.start { [weak self] e, send in self?.perform(e, send) }
         page.start { [weak self] e, _ in self?.perform(e); return nil }
         naming.start { [weak self] e, send in self?.perform(e, send) }
+        git.start { [source = app.source] e, send in
+            guard case .read(let path) = e else { return nil }
+            return job { do { send(.found(try await source.git(path))) } catch { send(.failed(error.localizedDescription)) } }
+        }
         let stream = app.source.changes()
         watchTask = Task { [weak self] in
             for await folders in stream {
                 guard let self else { return }
-                if folders.contains(self.path) { self.folder.send(.changedOnDisk) }
+                let here = folders.contains(self.path)
+                if here { self.folder.send(.changedOnDisk) }
+                if here || self.git.context.info?.isTouched(by: folders) == true { self.git.send(.changed) }
             }
         }
     }
@@ -83,7 +91,7 @@ import StateMachine
     private func travel(_ e: FolderMachine.Event) {
         let was = path
         folder.send(e)
-        if path != was { naming.send(.left) }
+        if path != was { naming.send(.left); git.send(.folder(path)) }
     }
 
     /// Opens whatever the path bar resolved to: a folder, or a file's folder with the file selected.
@@ -155,7 +163,7 @@ import StateMachine
             return job {
                 let start = Date(); var found: [SearchHit] = []
                 do {
-                    for try await batch in AppState.shared.source.search(q) { found += batch }
+                    for try await batch in AppState.shared.source.search(q) { found += batch; send(.partial(found)) }
                     send(.results(found, seconds: Date().timeIntervalSince(start)))
                 } catch { send(.failed(q.regex ? "That regular expression isn\u{2019}t valid." : error.localizedDescription)) }
             }

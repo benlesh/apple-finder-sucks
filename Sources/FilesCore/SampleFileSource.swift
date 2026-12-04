@@ -37,6 +37,29 @@ public actor SampleFileSource: FileSource {
     public func locations() -> [Location] { places }
     public func freeSpace(_ path: String) -> Int64? { path.hasPrefix("/Volumes/SanDisk") ? 21_400_000_000 : 212_000_000_000 }
 
+    /// One made-up repository, in Projects/website.
+    public func git(_ folder: String) -> GitInfo? {
+        let root = home + "/Projects/website"
+        guard folder == root || folder.hasPrefix(root + "/") else { return nil }
+        var g = GitInfo(root: root, gitFolder: root + "/.git", commit: GitCommit(sha: "4f2c91a" + String(repeating: "0", count: 33), shortSHA: "4f2c91a", subject: "Tidy the cards", date: now.addingTimeInterval(-7200)))
+        g.read(status: Self.gitStatus, folder: String(folder.dropFirst(root.count + 1)))
+        return g
+    }
+    private static let gitStatus: String = {
+        let same = "N... 100644 100644 100644 0 0"
+        return ["# branch.head master", "1 .M \(same) README.md", "1 M. \(same) package.json", "1 .M \(same) src/components/Button.tsx", "1 .M \(same) src/index.ts", "? launch-notes.md", "! node_modules/"].joined(separator: "\0")
+    }()
+    public func gitDetails(_ root: String) -> GitDetails {
+        var d = GitDetails(root: root)
+        (d.branch, d.files) = GitFile.parse(Self.gitStatus); d.files.removeAll { $0.mark == .ignored }
+        d.stashes = 1; d.remote = "origin"; d.upstream = "origin/master"; d.ahead = 2; d.behind = 1; d.fetched = now.addingTimeInterval(-720); d.lastMessage = "Tidy the cards"
+        d.branches = [GitBranch(name: "master", date: now.addingTimeInterval(-7200)), GitBranch(name: "dark-mode", date: now.addingTimeInterval(-90_000)),
+                      GitBranch(name: "fix/nav-overflow", date: now.addingTimeInterval(-600_000), elsewhere: home + "/Projects/website-nav"), GitBranch(name: "release/2.4", remote: "origin", date: now.addingTimeInterval(-900_000))]
+        return d
+    }
+    public func git(_ action: GitAction, in root: String) throws -> GitResult { throw GitError("That is a sample folder, so Git can\u{2019}t change it.") }
+    public func commit(_ request: GitCommitRequest, in root: String) throws -> GitResult { throw GitError("That is a sample folder, so Git can\u{2019}t change it.") }
+
     public func eject(_ location: Location) {
         places.removeAll { $0.id == location.id }
         notify([location.path, "/Volumes"])
@@ -320,7 +343,7 @@ private struct Builder {
         file("\(pr)/api-server/.config/.billing.json", 1, 34, text: "{\n  \"customer\": \"acme\", \"last_invoice\": 1042, \"currency\": \"USD\"\n}")
         file("\(pr)/api-server/server.ts", 12, 1, text: "import { createServer } from 'node:http'\n\ncreateServer((_, res) => res.end('ok')).listen(3000)")
         file("\(pr)/api-server/package.json", 2, 6, text: "{\n  \"name\": \"api-server\",\n  \"type\": \"module\"\n}")
-        for p in [".git/HEAD", ".git/config", ".github/workflows/ci.yml", ".gitignore", "package.json", "README.md", "src/index.ts", "src/components/Button.tsx", "src/components/Card.tsx"] { file("\(pr)/website/\(p)", 3, 1, text: "Sample contents of \(p)") }
+        for p in [".git/HEAD", ".git/config", ".github/workflows/ci.yml", ".gitignore", "node_modules/left-pad/index.js", "launch-notes.md", "package.json", "README.md", "src/index.ts", "src/components/Button.tsx", "src/components/Card.tsx"] { file("\(pr)/website/\(p)", 3, 1, text: "Sample contents of \(p)") }
         file("\(pr)/photo-sorter/sort.py", 5, 4, text: "def sort_photos(paths):\n    return sorted(paths)")
         file("\(pr)/.editorconfig", 1, 124, text: "root = true\nindent_style = space")
         file("\(pr)/ideas.md", 9, 1, text: "# Ideas\n- A file browser that can find things")

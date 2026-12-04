@@ -3,7 +3,11 @@
 import AppKit
 
 let app = CommandLine.arguments.contains("--selftest") ? SelfTestApplication.shared : NSApplication.shared
-let delegate = MainActor.assumeIsolated { AppDelegate() }
+let delegate: any NSApplicationDelegate = MainActor.assumeIsolated {
+    // Opened from anywhere but Applications, the app installs itself first. See docs/installer.md.
+    if InstallerDelegate.isNeeded { return InstallerDelegate() as any NSApplicationDelegate }
+    return AppDelegate()
+}
 app.delegate = delegate
 app.setActivationPolicy(.regular)
 app.run()

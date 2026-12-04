@@ -2,15 +2,37 @@
 // SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 import AppKit
 import FilesCore
+import QuickLookThumbnailing
 import UniformTypeIdentifiers
 
-/// Icons and thumbnails. Icons are the system's own. Photo and movie thumbnails are drawn here for the
-/// sample files; with real files this is where Quick Look thumbnails will come from.
+/// Icons and thumbnails. Icons are the system's own. Thumbnails of real files come from Quick Look;
+/// the ones for sample files are drawn here.
 @MainActor enum Artwork {
     private static var icons: [String: NSImage] = [:]
     private static var scenes: [Int: NSImage] = [:]
 
+    private static let thumbnails: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.countLimit = 1500; return c }()
+    private static var real: Bool { !AppState.shared.source.isSample }
+    private static func key(_ i: FileItem) -> NSString { "\(i.modified.timeIntervalSince1970) \(i.path)" as NSString }
+
+    /// Makes the thumbnail if there is none yet, and hands it over when it is ready.
+    static func load(_ item: FileItem, then show: @escaping @MainActor (NSImage) -> Void) {
+        guard real, [.image, .movie, .pdf].contains(item.kind), thumbnails.object(forKey: key(item)) == nil else { return }
+        let r = QLThumbnailGenerator.Request(fileAt: URL(fileURLWithPath: item.path), size: CGSize(width: 320, height: 220), scale: 2, representationTypes: .thumbnail)
+        QLThumbnailGenerator.shared.generateBestRepresentation(for: r) { t, _ in
+            guard let image = t?.nsImage else { return }
+            Task { @MainActor in thumbnails.setObject(image, forKey: key(item)); show(image) }
+        }
+    }
+
     static func icon(_ item: FileItem) -> NSImage {
+        // Apps have their own icons.
+        if real, item.fileExtension.lowercased() == "app" {
+            if let i = icons[item.path] { return i }
+            let image = NSWorkspace.shared.icon(forFile: item.path)
+            icons[item.path] = image
+            return image
+        }
         let key = item.isDirectory ? "/folder" : item.fileExtension.lowercased()
         if let i = icons[key] { return i }
         let type = item.isDirectory ? UTType.folder : (UTType(filenameExtension: key) ?? .data)
@@ -20,6 +42,7 @@ import UniformTypeIdentifiers
     }
 
     static func thumbnail(_ item: FileItem) -> NSImage? {
+        if real { return thumbnails.object(forKey: key(item)) }
         guard let s = item.details["art"], let n = Int(s) else { return nil }
         if let i = scenes[n] { return i }
         let image = draw(n)

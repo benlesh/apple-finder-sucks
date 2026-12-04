@@ -3,6 +3,7 @@
 import AppKit
 import FilesCore
 import FilesLogic
+import Quartz
 import SwiftUI
 
 struct PreviewPanel: View {
@@ -85,7 +86,11 @@ struct PreviewContent: View {
     @State private var text: String?
     var body: some View {
         Group {
-            switch item.kind {
+            if !AppState.shared.source.isSample {
+                if item.isDirectory { symbol }
+                else if item.kind == .code || item.kind == .document || item.kind == .other, let text { code(text) }
+                else { SystemPreview(path: item.path).frame(maxWidth: .infinity).frame(height: max(height, 240)) }
+            } else { switch item.kind {
             case .movie where Artwork.thumbnail(item) != nil:
                 picture.overlay(alignment: .bottom) { Player(item: item, wave: false).padding(8) }
             case .audio: Player(item: item, wave: true).frame(height: min(height, 190))
@@ -93,11 +98,12 @@ struct PreviewContent: View {
             default:
                 if Artwork.thumbnail(item) != nil { picture }
                 else if let text { code(text) }
-                else { Image(nsImage: Artwork.icon(item)).resizable().scaledToFit().frame(maxWidth: 128, maxHeight: 128).frame(maxWidth: .infinity).frame(height: min(height, 184)) }
-            }
+                else { symbol }
+            } }
         }
         .task(id: item.path) { text = await AppState.shared.source.text(item.path) }
     }
+    private var symbol: some View { Image(nsImage: Artwork.icon(item)).resizable().scaledToFit().frame(maxWidth: 128, maxHeight: 128).frame(maxWidth: .infinity).frame(height: min(height, 184)) }
     private var picture: some View { Image(nsImage: Artwork.best(item)).resizable().scaledToFit().clipShape(.rect(cornerRadius: 9)).frame(maxWidth: .infinity).accessibilityLabel("Preview of \(item.name)") }
     private var page: some View {
         VStack(spacing: 8) {
@@ -120,6 +126,21 @@ struct PreviewContent: View {
         .defaultScrollAnchor(.topLeading)
         .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: height).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8))
     }
+}
+
+/// The system's own preview, with its players and page controls.
+private struct SystemPreview: NSViewRepresentable {
+    let path: String
+    func makeNSView(context: Context) -> QLPreviewView {
+        let v = QLPreviewView(frame: .zero, style: .compact)!
+        v.autostarts = false; v.shouldCloseWithWindow = false
+        return v
+    }
+    func updateNSView(_ v: QLPreviewView, context: Context) {
+        let url = NSURL(fileURLWithPath: path)
+        if (v.previewItem as? NSURL) != url { v.previewItem = url }
+    }
+    static func dismantleNSView(_ v: QLPreviewView, coordinator: ()) { v.close() }
 }
 
 /// Looks and behaves like a player, but there is no sound or video behind sample files.

@@ -13,7 +13,7 @@ public struct Transfer: Hashable, Sendable {
 }
 
 public enum FileSourceError: LocalizedError, Equatable {
-    case notFound(String), notAFolder(String), nameTaken(String), badName(String), intoItself(String)
+    case notFound(String), notAFolder(String), nameTaken(String), badName(String), intoItself(String), noPermission(String)
     public var errorDescription: String? {
         switch self {
         case .notFound(let p): "\u{201C}\(p)\u{201D} can\u{2019}t be found."
@@ -21,12 +21,13 @@ public enum FileSourceError: LocalizedError, Equatable {
         case .nameTaken(let n): "The name \u{201C}\(n)\u{201D} is already taken in this folder."
         case .badName(let n): "\u{201C}\(n)\u{201D} can\u{2019}t be used as a name."
         case .intoItself(let n): "\u{201C}\(n)\u{201D} can\u{2019}t be moved into itself."
+        case .noPermission(let p): "macOS didn\u{2019}t allow access to \u{201C}\((p as NSString).lastPathComponent)\u{201D}. You can allow it in System Settings, under Privacy & Security, in Files & Folders or Full Disk Access."
         }
     }
 }
 
-/// Everything the UI needs from a disk. The sample source implements it in memory;
-/// the real one will implement the same calls, and the UI will not need to change.
+/// Everything the UI needs from a disk. `DiskFileSource` is the real one.
+/// `SampleFileSource` is made up and in memory, for tests and pictures.
 public protocol FileSource: Sendable {
     var home: String { get }
     var isSample: Bool { get }
@@ -36,6 +37,12 @@ public protocol FileSource: Sendable {
     func locations() async -> [Location]
     func eject(_ location: Location) async throws
     func freeSpace(_ path: String) async -> Int64?
+    /// The repository this folder is in, or nil when it isn't in one.
+    func git(_ folder: String) async throws -> GitInfo?
+    /// More about it, for the Git menu and the commit window.
+    func gitDetails(_ root: String) async throws -> GitDetails
+    func git(_ action: GitAction, in root: String) async throws -> GitResult
+    func commit(_ request: GitCommitRequest, in root: String) async throws -> GitResult
     func search(_ query: SearchQuery) -> AsyncThrowingStream<[SearchHit], Error>
 
     func newFolder(in folder: String) async throws -> String

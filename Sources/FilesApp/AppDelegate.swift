@@ -8,8 +8,9 @@ import FilesCore
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.mainMenu = buildMenu()
         if CommandLine.arguments.contains("--snapshots") { Snapshots.run(); return }
+        if CommandLine.arguments.contains("--picture") { Snapshots.picture(); return }
         if SelfTest.isOn { SelfTest.run(); return }
-        BrowserWindowController.open(tabs: [BrowserTab(path: AppState.shared.source.home + "/Downloads")])
+        BrowserWindowController.open(tabs: [BrowserTab(path: AppState.shared.source.home)])
         NSApp.activate()
     }
     func applicationDidBecomeActive(_ n: Notification) { AppState.shared.findTools() }
@@ -38,7 +39,7 @@ import FilesCore
             top.submenu = m; bar.addItem(top); return m
         }
         _ = add(AppInfo.name, [
-            e("About \(AppInfo.name)", "", #selector(showAbout)), line,
+            e("About \(AppInfo.name)", "", #selector(showAbout)), e("Check for Updates\u{2026}", "", #selector(checkForUpdates)), line,
             e("Settings\u{2026}", ",", #selector(showSettings)), line,
             e("Hide \(AppInfo.name)", "h", #selector(NSApplication.hide(_:))),
             e("Hide Others", "h", #selector(NSApplication.hideOtherApplications(_:)), [.command, .option]), line,
@@ -75,7 +76,7 @@ import FilesCore
 
     func validateMenuItem(_ i: NSMenuItem) -> Bool {
         guard let a = i.action else { return false }
-        if [#selector(showAbout), #selector(showSettings), #selector(newWindow)].contains(a) { return true }
+        if [#selector(showAbout), #selector(checkForUpdates), #selector(showSettings), #selector(newWindow)].contains(a) { return true }
         if a == #selector(newTab) { return true }
         if a == #selector(claude) { i.isHidden = AppState.shared.tools[.claude] == nil }
         if a == #selector(codex) { i.isHidden = AppState.shared.tools[.codex] == nil }
@@ -101,6 +102,7 @@ import FilesCore
     private static let modes: [String: ViewMode] = ["Details": .details, "Small Icons": .small, "Medium Icons": .medium, "Large Icons": .large]
 
     @objc func showAbout() { AboutWindow.show() }
+    @objc func checkForUpdates() { UpdateWindow.check() }
     @objc func showSettings() { SettingsWindow.show() }
     @objc func newWindow() { BrowserWindowController.open(tabs: [BrowserTab(path: AppState.shared.source.home)]) }
     @objc func newTab() { if let model { model.newTab() } else { newWindow() } }

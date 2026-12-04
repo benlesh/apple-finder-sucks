@@ -12,14 +12,14 @@ struct FileGrid: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(model, tab) }
     func makeNSView(context: Context) -> NSScrollView { context.coordinator.makeView() }
     func updateNSView(_ v: NSScrollView, context: Context) {
-        context.coordinator.update(version: tab.version, mode: tab.viewMode, selection: tab.selection, naming: tab.naming.state, reveal: tab.reveal,
+        context.coordinator.update(version: tab.version, mode: tab.viewMode, selection: tab.selection, naming: tab.naming.state, reveal: tab.reveal, git: tab.git.context.info,
                                    cut: AppState.shared.clipboard.map { $0.cut ? Set($0.paths) : [] } ?? [])
     }
 
     @MainActor final class Coordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout, NSTextFieldDelegate {
         let model: WindowModel, tab: BrowserTab
         private let grid = GridView(), layout = NSCollectionViewFlowLayout()
-        private var version = -1, mode = ViewMode.medium, shown: Set<String> = [], cut: Set<String> = []
+        private var version = -1, mode = ViewMode.medium, shown: Set<String> = [], cut: Set<String> = [], git: GitInfo?
         private(set) var sections: [FileSection] = []
         private var oldName = ""
         init(_ m: WindowModel, _ t: BrowserTab) { model = m; tab = t }
@@ -35,16 +35,17 @@ struct FileGrid: NSViewRepresentable {
             grid.register(Header.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader, withIdentifier: Header.id)
             grid.registerForDraggedTypes([.filePaths])
             grid.setDraggingSourceOperationMask([.copy, .move, .link], forLocal: true)
+            grid.setDraggingSourceOperationMask(.copy, forLocal: false)
             grid.setAccessibilityLabel("Files")
             let s = NSScrollView(); s.documentView = grid; s.hasVerticalScroller = true; s.drawsBackground = false; s.autohidesScrollers = true
             DispatchQueue.main.async { [grid] in grid.window?.makeFirstResponder(grid) }
             return s
         }
 
-        func update(version v: Int, mode m: ViewMode, selection: Set<String>, naming: NameMachine.State, reveal: String?, cut c: Set<String>) {
+        func update(version v: Int, mode m: ViewMode, selection: Set<String>, naming: NameMachine.State, reveal: String?, git g: GitInfo?, cut c: Set<String>) {
             if naming == .editing { return } // a reload would throw away what is being typed; it happens when editing ends
-            let reload = version != v || mode != m || cut != c || sections.isEmpty
-            version = v; mode = m; cut = c
+            let reload = version != v || mode != m || cut != c || git?.marks != g?.marks || git?.everything != g?.everything || sections.isEmpty
+            version = v; mode = m; cut = c; git = g
             if reload {
                 sections = tab.sections
                 layout.sectionInset = NSEdgeInsets(top: 10, left: 16, bottom: 12, right: 16)
@@ -81,7 +82,7 @@ struct FileGrid: NSViewRepresentable {
         func collectionView(_ c: NSCollectionView, numberOfItemsInSection s: Int) -> Int { sections[s].items.count }
         func collectionView(_ c: NSCollectionView, itemForRepresentedObjectAt p: IndexPath) -> NSCollectionViewItem {
             let v = c.makeItem(withIdentifier: GridItem.id, for: p) as! GridItem
-            if let i = item(p) { v.show(i, mode, cut: cut.contains(i.path)); v.label.delegate = self }
+            if let i = item(p) { v.show(i, mode, git: git?.mark(i.name), cut: cut.contains(i.path)); v.label.delegate = self }
             return v
         }
         func collectionView(_ c: NSCollectionView, viewForSupplementaryElementOfKind k: String, at p: IndexPath) -> NSView {
@@ -134,7 +135,7 @@ struct FileGrid: NSViewRepresentable {
         func collectionView(_ c: NSCollectionView, canDragItemsAt p: Set<IndexPath>, with e: NSEvent) -> Bool { true }
         func collectionView(_ c: NSCollectionView, pasteboardWriterForItemAt p: IndexPath) -> (any NSPasteboardWriting)? {
             guard let i = item(p) else { return nil }
-            let pb = NSPasteboardItem(); pb.setString(i.path, forType: .filePaths); return pb
+            return i.dragItem
         }
         private func target(_ p: IndexPath, _ op: NSCollectionView.DropOperation) -> String {
             if op == .on, let i = item(p), i.isDirectory { return i.path }
@@ -216,8 +217,8 @@ struct FileGrid: NSViewRepresentable {
 final class GridItem: NSCollectionViewItem {
     static let id = NSUserInterfaceItemIdentifier("file")
     let label = NSTextField(labelWithString: ""), badge = NSTextField(labelWithString: "")
-    private let icon = NSImageView(), pill = NSView()
-    private var mode = ViewMode.medium, photo = false
+    private let icon = NSImageView(), pill = NSView(), mark = NSImageView()
+    private var mode = ViewMode.medium, photo = false, shown = ""
 
     override func loadView() {
         let v = LayoutView(); v.owner = self; v.wantsLayer = true; v.layer?.cornerRadius = 11; v.layer?.cornerCurve = .continuous
@@ -226,22 +227,25 @@ final class GridItem: NSCollectionViewItem {
         pill.wantsLayer = true; pill.layer?.cornerRadius = 5
         badge.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium); badge.textColor = .white; badge.alignment = .center
         badge.wantsLayer = true; badge.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.7).cgColor; badge.layer?.cornerRadius = 4
-        [icon, badge, pill, label].forEach(v.addSubview)
+        [icon, mark, badge, pill, label].forEach(v.addSubview)
         imageView = icon; textField = label; view = v
     }
 
-    func show(_ i: FileItem, _ m: ViewMode, cut: Bool) {
+    func show(_ i: FileItem, _ m: ViewMode, git: GitMark?, cut: Bool) {
         mode = m
-        let thumb = Artwork.thumbnail(i); photo = thumb != nil
+        let thumb = Artwork.thumbnail(i); photo = thumb != nil; shown = i.path
         icon.image = thumb ?? Artwork.icon(i)
-        icon.alphaValue = i.isHidden || cut ? 0.5 : 1
+        Artwork.load(i) { [weak self] _ in if let self, self.shown == i.path { self.show(i, m, git: git, cut: cut) } }
+        icon.alphaValue = i.isHidden || cut || git == .ignored ? 0.5 : 1
+        let size: CGFloat = if case .inside = git { m == .small ? 8 : 14 } else { m == .small ? 12 : 22 }
+        mark.image = git?.image(size, ring: m == .small ? 1.5 : 2); mark.isHidden = mark.image == nil; mark.setAccessibilityElement(false)
         icon.layer?.cornerRadius = photo ? (m == .large ? 7 : m == .medium ? 5 : 3) : 0
         label.stringValue = i.name; label.toolTip = i.name
         label.font = .systemFont(ofSize: m == .medium ? 12 : 13)
         label.alignment = m == .small ? .left : .center
         label.lineBreakMode = .byTruncatingMiddle
         badge.stringValue = i.details["Duration"] ?? ""; badge.isHidden = m != .large || i.kind != .movie || badge.stringValue.isEmpty
-        view.setAccessibilityElement(true); view.setAccessibilityRole(.cell); view.setAccessibilityLabel("\(i.name), \(i.kindName)")
+        view.setAccessibilityElement(true); view.setAccessibilityRole(.cell); view.setAccessibilityLabel("\(i.name), \(i.kindName)" + (git.map { ", \($0.title)" } ?? ""))
         view.needsLayout = true; restyle()
     }
     override var isSelected: Bool { didSet { restyle() } }
@@ -260,6 +264,7 @@ final class GridItem: NSCollectionViewItem {
         let b = view.bounds, lh = label.intrinsicContentSize.height
         if mode == .small {
             icon.frame = NSRect(x: 8, y: (b.height - 24) / 2, width: 26, height: 24)
+            placeMark(NSPoint(x: icon.frame.minX - 3, y: icon.frame.minY - 3))
             label.frame = NSRect(x: 41, y: (b.height - lh) / 2, width: b.width - 48, height: lh); pill.frame = .zero; return
         }
         let textWidth = min(b.width - 10, ceil(label.intrinsicContentSize.width) + 4)
@@ -273,9 +278,11 @@ final class GridItem: NSCollectionViewItem {
             let side = min(box.width, box.height, mode == .large ? 112 : 72)
             icon.frame = NSRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
         }
+        placeMark(NSPoint(x: icon.frame.minX + (photo ? -4 : icon.frame.width * 0.08), y: icon.frame.minY - (photo ? 4 : 0)))
         let bw = badge.intrinsicContentSize.width + 8
         badge.frame = NSRect(x: icon.frame.maxX - bw - 6, y: icon.frame.minY + 6, width: bw, height: 16)
     }
+    private func placeMark(_ p: NSPoint) { if let s = mark.image?.size { mark.frame = NSRect(origin: p, size: s) } }
     private final class LayoutView: NSView {
         weak var owner: GridItem?
         override func layout() { super.layout(); owner?.arrange() }

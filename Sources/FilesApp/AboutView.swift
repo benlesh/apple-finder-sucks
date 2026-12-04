@@ -21,11 +21,12 @@ struct AboutView: View {
         VStack(spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
             Text(AppInfo.name).font(.system(size: 22, weight: .bold)).padding(.top, 10)
-            if let v = AppInfo.version { Text("Version \(v)").font(.system(size: 12)).foregroundStyle(.secondary).padding(.top, 2) }
-            Text(AppInfo.credit).font(.system(size: 17, weight: .semibold)).padding(.top, 20)
-            Text(verbatim: AppInfo.copyright).font(.system(size: 12)).textSelection(.enabled).padding(.top, 4)
+            Text("Version \(AppInfo.version)").font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled).padding(.top, 2)
+            Text(verbatim: "\(AppInfo.credit) <\(AppInfo.email)>").font(.system(size: 15, weight: .semibold)).textSelection(.enabled).padding(.top, 20)
+            Text(AppInfo.reason).font(.system(size: 13)).padding(.top, 3)
+            Text(verbatim: AppInfo.copyright).font(.system(size: 12)).textSelection(.enabled).padding(.top, 16)
             Text("Open source under the Common Public Attribution License 1.0. Provided as is, without warranty.")
-                .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
+                .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             Button("View License") { NSWorkspace.shared.open(AppInfo.license) }.padding(.top, 14)
         }
         .padding(EdgeInsets(top: 40, leading: 32, bottom: 26, trailing: 32)).frame(width: 380)

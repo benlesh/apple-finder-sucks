@@ -47,7 +47,7 @@ struct SettingsView: View {
                 off("Folders opened by other apps", "A small helper notices the Finder window, opens the same folder here, and closes that window.")
                 off("\u{201C}Show in Finder\u{201D} in other apps", "Opens the folder here with the file selected.")
                 off("Open at login", "So the first folder opens right away.")
-            } header: { Text("Not connected yet. This build only shows sample files.").foregroundStyle(.orange) }
+            } header: { Text("Not connected yet.").foregroundStyle(.orange) }
             footer: { Text("Finder still runs the desktop, the Trash in the Dock, and Open and Save windows. macOS does not let other apps take those over.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
         case .general:
             Section {
@@ -60,7 +60,7 @@ struct SettingsView: View {
                 Button("Reset Sorting Everywhere") { app.settings.folderSorts = [:]; app.settings.defaultSort = SortSpec(); for w in BrowserWindowController.all { w.model.tabs.forEach { $0.sort = SortSpec() } } }
             }
         case .search:
-            Section { LabeledContent("Index", value: "Not built yet") } footer: { Text("Search will keep its own index, because Spotlight skips dot files and most project files. This page will choose which folders it covers.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
+            Section { LabeledContent("Index", value: "Not built yet") } footer: { Text("For now each search reads the disk, so a big folder takes a while. It skips your Library folder unless you start there. Search will keep its own index, because Spotlight skips dot files and most project files. This page will choose which folders it covers.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
         case .previews:
             Section("Open the preview panel automatically for") {
                 ForEach([FileKind.image, .movie, .audio, .pdf, .document, .spreadsheet, .code], id: \.self) { k in
@@ -68,7 +68,7 @@ struct SettingsView: View {
                 }
             }
         case .terminal:
-            Section { Picker("Open folders in", selection: $app.settings.terminal) { ForEach(["Terminal", "iTerm", "Ghostty", "Warp"], id: \.self) { Text($0) } } } footer: { Text("Not connected yet. The final list will show only the terminals you have installed. Claude and Codex open in Terminal for now.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
+            Section { Picker("Open folders in", selection: $app.settings.terminal) { ForEach(["Terminal", "iTerm", "Ghostty", "Warp"], id: \.self) { Text($0) } } } footer: { Text("Claude and Codex open in Terminal for now.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
     private func off(_ title: String, _ detail: String) -> some View {

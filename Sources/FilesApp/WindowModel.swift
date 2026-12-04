@@ -9,7 +9,7 @@ import StateMachine
 /// One window: its tabs and what is open around them.
 @MainActor @Observable final class WindowModel {
     var tabs: [BrowserTab] { didSet { tabs.forEach { $0.owner = self } } }
-    var activeID: UUID { didSet { if activeID != oldValue { sortOptions.send(.tabChanged); pathEditor.send(.tabChanged) } } }
+    var activeID: UUID { didSet { if activeID != oldValue { sortOptions.send(.tabChanged); gitMenu.send(.tabChanged); pathEditor.send(.tabChanged) } } }
     var sidebarWidth: CGFloat = 212
     var panelWidth: CGFloat = 300
     /// Goes up to ask the search field to take the keyboard.
@@ -17,6 +17,7 @@ import StateMachine
     let pathEditor = PathMachine.Runner(PathMachine.machine, context: .init())
     private let sidePanel = PanelMachine.Runner(PanelMachine.machine, context: .init())
     private let sortOptions = SortOptionsMachine.Runner(SortOptionsMachine.machine, context: .init())
+    let gitMenu = GitMenuMachine.Runner(GitMenuMachine.machine, context: .init())
     private let noticeBar = NoticeMachine.Runner(NoticeMachine.machine, context: .init())
     @ObservationIgnored var closedTabs: [String] = []
     @ObservationIgnored weak var window: NSWindow?
@@ -26,6 +27,10 @@ import StateMachine
         tabs.forEach { $0.owner = self }
         sidePanel.start(); noticeBar.start()
         sortOptions.start { [weak self] _, send in self?.watchForEscape(send) }
+        gitMenu.start { e, send in
+            guard case .read(let root) = e else { return nil }
+            return job { do { send(.found(try await AppState.shared.source.gitDetails(root))) } catch { send(.failed(error.localizedDescription)) } }
+        }
         pathEditor.start { [weak self] e, send in self?.perform(e, send) }
     }
 
@@ -43,13 +48,31 @@ import StateMachine
     /// SwiftUI sets this to false when someone clicks outside the popover.
     var sortOpen: Bool { get { sortOptions.state == .open } set { if !newValue { sortOptions.send(.clickedAway) } } }
     func toggleSortOptions() { sortOptions.send(.toggle) }
-    private func watchForEscape(_ send: @escaping SortOptionsMachine.Runner.Send) -> (() -> Void)? {
+    private func watchForEscape(_ send: @escaping SortOptionsMachine.Runner.Send) -> (() -> Void)? { watchForEscape { send(.escape) } }
+    /// Popovers don't always have the keyboard.
+    func watchForEscape(_ pressed: @escaping () -> Void) -> () -> Void {
         let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard e.keyCode == 53, let self, let w = e.window, w === self.window || w.parent === self.window else { return e }
-            send(.escape)
+            pressed()
             return nil
         }
         return { if let m { NSEvent.removeMonitor(m) } }
+    }
+
+    // MARK: Git
+    var gitOpen: Bool { get { gitMenu.state != .closed } set { if !newValue { gitMenu.send(.clickedAway) } } }
+    func toggleGit() { if let root = tab.git.context.info?.root { gitMenu.send(.toggle(root: root)) } }
+    /// Closes the menu first, so a question is never hidden behind it.
+    func git(_ action: GitAction) {
+        let c = gitMenu.context
+        gitMenu.send(.chosen)
+        GitWork.on(c.root).start(action, self, c.details)
+    }
+    func switchBranch(_ b: GitBranch) { git(.switchTo(b, (gitMenu.context.details?.usable ?? 0) > 0 ? nil : .bring)) }
+    func openCommit() {
+        let root = gitMenu.context.root
+        gitMenu.send(.chosen)
+        CommitSheet.show(self, root: root)
     }
 
     // MARK: Notice

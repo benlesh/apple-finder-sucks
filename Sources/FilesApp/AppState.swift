@@ -23,6 +23,17 @@ struct Settings: Codable {
     var defaultSort = SortSpec()
     var folderSorts: [String: SortSpec] = [:]
     var viewMode = ViewMode.details
+
+    /// Version 0.1.0 showed only sample files and saved their paths. Points them at the real home folder,
+    /// and drops the ones that aren't there.
+    mutating func leaveSample(for home: String) {
+        let old = "/Users/sample"
+        func fix(_ p: String) -> String { p == old || p.hasPrefix(old + "/") ? home + p.dropFirst(old.count) : p }
+        guard home != old else { return }
+        favorites = favorites.compactMap { let p = fix($0); return p == $0 || FileManager.default.fileExists(atPath: p) ? p : nil }
+        for i in savedSearches.indices { savedSearches[i].query.scope = fix(savedSearches[i].query.scope) }
+        folderSorts = Dictionary(folderSorts.map { (fix($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
+    }
 }
 
 /// Shared by every window: the disk, the settings, and the clipboard for files.
@@ -40,15 +51,20 @@ struct Settings: Codable {
     var lastGrid = ViewMode.large
     var clipboard: (paths: [String], cut: Bool)?
     @ObservationIgnored private let key = "settings.v1"
-    /// Off during snapshot and self-test runs, so pictures never depend on or change what the user has set.
-    @ObservationIgnored var persists = !CommandLine.arguments.contains("--snapshots") && !SelfTest.isOn
+    /// Off during snapshot, self-test and sample runs, so pictures never depend on or change what the user has set.
+    @ObservationIgnored var persists = AppState.usesRealFiles
+    /// The self-test moves and deletes things, so test runs must never get the real disk.
+    private static let usesRealFiles = !CommandLine.arguments.contains("--snapshots") && !CommandLine.arguments.contains("--sample") && !SelfTest.isOn
 
     private init() {
-        source = SampleFileSource()
+        source = Self.usesRealFiles ? DiskFileSource() : SampleFileSource()
         var s = Settings()
         if persists, let d = UserDefaults.standard.data(forKey: key), let saved = try? JSONDecoder().decode(Settings.self, from: d) { s = saved }
-        let h = source.home
-        if s.favorites.isEmpty { s.favorites = [h] + ["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Projects"].map { h + "/" + $0 } }
+        let h = source.home, real = !source.isSample
+        if real { s.leaveSample(for: h) }
+        if s.favorites.isEmpty {
+            s.favorites = [h] + ["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Projects"].map { h + "/" + $0 }.filter { !real || FileManager.default.fileExists(atPath: $0) }
+        }
         if s.savedSearches.isEmpty {
             var q = SearchQuery(scope: h); q.minimumSize = 100_000_000; q.age = .month
             s.savedSearches = [SavedSearch(name: "Big files this month", query: q)]
@@ -57,6 +73,9 @@ struct Settings: Codable {
         if s.viewMode.isGrid { lastGrid = s.viewMode }
         findTools()
         Task { await reloadLocations() }
+        for n in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { _ in Task { @MainActor in await AppState.shared.reloadLocations() } }
+        }
     }
 
     private func save() {

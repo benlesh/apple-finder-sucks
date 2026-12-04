@@ -7,9 +7,14 @@ enum AppInfo {
     static let name = "Apple Finder Sucks"
     /// The attribution from Exhibit B of the LICENSE. Keep the two the same.
     static let credit = "Created by Ben Lesh"
+    static let email = "ben@benlesh.com"
+    /// Follows the credit in the About window. Not part of the license's attribution, which is limited to 10 words.
+    static let reason = "out of frustration with Apple Finder (which sucks)"
     static let copyright = "Copyright (c) 2026 Ben Lesh <ben@benlesh.com>"
-    /// Missing when run outside the app bundle.
-    static var version: String? { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String }
+    /// The only place the version is set. scripts/build-app.sh and scripts/release.sh read it from this line.
+    static let version = "0.1.0"
+    /// Where updates come from.
+    static let repository = "benlesh/apple-finder-sucks"
     /// The copy in the app bundle, or the standard text online when run outside it.
     static var license: URL { Bundle.main.url(forResource: "LICENSE", withExtension: "txt") ?? URL(string: "https://opensource.org/license/cpal-1-0")! }
 }

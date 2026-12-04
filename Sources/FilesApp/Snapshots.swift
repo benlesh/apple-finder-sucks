@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 import AppKit
 import FilesCore
+import FilesLogic
 
 /// `--snapshots <folder>` opens windows in known states, writes a picture of each, and quits.
 @MainActor enum Snapshots {
@@ -12,6 +13,25 @@ import FilesCore
         let out = URL(fileURLWithPath: args.firstIndex(of: "--snapshots").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "snapshots")
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         Task { await all(out); NSApp.terminate(nil) }
+    }
+
+    /// `--picture <output folder> <path> [details|large]` opens one real folder, or selects one real file, writes a picture, and quits. It changes no files.
+    static func picture() {
+        let a = Array(CommandLine.arguments.drop { $0 != "--picture" }.dropFirst())
+        guard a.count >= 2 else { print("--picture <output folder> <path> [details|large]"); exit(1) }
+        let out = URL(fileURLWithPath: a[0])
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        Task {
+            let app = AppState.shared; app.persists = false
+            guard let i = await app.source.item(a[1]) else { print("no such path"); exit(1) }
+            app.settings.viewMode = a.count > 2 ? ViewMode(rawValue: a[2]) ?? .details : .details
+            let c = BrowserWindowController.open(tabs: [i.isDirectory ? BrowserTab(path: i.path) : BrowserTab(path: i.parent, select: i.path)], frame: NSRect(x: 60, y: 60, width: 1280, height: 800), activate: false)
+            await wait(4000)
+            let t = c.model.tab
+            print("\(t.path): \(t.visibleItems.count) items, error: \(t.error ?? "none"), favorites: \(app.settings.favorites.count), locations: \(app.locations.map(\.name))")
+            save(c.window!, "picture-" + (i.name == "/" ? "root" : i.name), out)
+            NSApp.terminate(nil)
+        }
     }
 
     private static func wait(_ ms: Int = 700) async { try? await Task.sleep(for: .milliseconds(ms)) }
@@ -60,7 +80,21 @@ import FilesCore
         m.startSearch(q); await wait(1000); if let i = m.tab.search?.hits.first { m.tab.selection = [i.id] }
         await wait(); save(w, "11-search", out); m.leaveSearch()
         m.tab.go(h + "/" + SampleFileSource.bigFolderName); await wait(4000); save(w, "12-big-folder", out)
+        let site = h + "/Projects/website"
+        m.tab.go(site); await wait(); save(w, "18-git", out)
+        if let i = m.tab.visibleItems.first(where: { $0.name == "README.md" }) { m.tab.selection = [i.path] }
+        m.toggleGit(); await wait(); for (n, p) in (w.childWindows ?? []).enumerated() { save(p, "18-git-menu-\(n)", out) }
+        save(w, "18-git-selected", out)
+        m.gitMenu.send(.search("dark")); await wait(); for (n, p) in (w.childWindows ?? []).enumerated() { save(p, "18-git-menu-search-\(n)", out) }
+        if let b = m.gitMenu.context.firstMatch { m.switchBranch(b); await wait(1000); if let s = w.attachedSheet { save(s, "18-git-switch", out); w.endSheet(s) } }
+        await wait(); m.toggleGit(); await wait(); m.openCommit(); await wait(1000)
+        if let s = w.attachedSheet { save(s, "18-git-commit", out); w.endSheet(s) }
+        await wait(); m.tab.selection = []
+        m.editPath(); await wait(); save(w, "18-git-path", out); m.pathEditor.send(.cancel)
         w.close()
+        let (g, gw) = open([site], dark: true)
+        for mode in [ViewMode.large, .medium, .small, .details] { g.tab.viewMode = mode; await wait(); save(gw, "18-git-dark-\(mode)", out) }
+        gw.close()
         let (d, dw) = open([h + "/Pictures/Iceland 2025", h + "/Downloads"], dark: true)
         d.tab.viewMode = .large; await wait(1200)
         d.tab.selection = Set(d.tab.visibleItems.prefix(2).map(\.path)); d.togglePreview(); d.togglePreview()
@@ -76,5 +110,14 @@ import FilesCore
             await wait(); if let a = AboutWindow.window { save(a, dark ? "16-about-dark" : "16-about", out) }
         }
         AboutWindow.window?.close()
+        // Made-up situations; nothing is asked of GitHub.
+        var u = UpdateMachine.Context(current: AppVersion("0.1.0")!)
+        u.release = Release(version: AppVersion("0.2.0")!, notes: "## What\u{2019}s new\n- Opens **real** files\n- Faster search, see [the list](https://github.com/\(AppInfo.repository))", page: URL(string: "https://github.com")!, download: URL(string: "https://github.com")!, sha256: "")
+        u.percent = 40
+        for s in [UpdateMachine.State.upToDate, .available, .downloading, .failed] {
+            if s == .failed { u.error = "The download is damaged. Try again." }
+            let w = UpdateWindow.show(.init(UpdateMachine.machine, state: s, context: u)); await wait(); save(w, "17-update-\(s)", out)
+        }
+        UpdateWindow.window?.close()
     }
 }
