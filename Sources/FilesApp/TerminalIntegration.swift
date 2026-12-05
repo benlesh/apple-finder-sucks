@@ -18,7 +18,8 @@ import Observation
     /// True while macOS asks for the password.
     private(set) var changingCommand = false
     /// The last thing that went wrong, for each part.
-    private(set) var openError: String?, commandError: String?
+    private(set) var openError: String?
+    private(set) var commandError: String?
     /// Set once the person has been asked, whatever they answered. Older versions set it when they turned the line on by themselves.
     @ObservationIgnored private let key = "terminalOpen.turnedOnOnce"
 
