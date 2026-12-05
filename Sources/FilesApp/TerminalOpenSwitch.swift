@@ -37,17 +37,18 @@ import Observation
         if f.isOn { on.insert(f.file) } else { on.remove(f.file) }
     }
 
-    static let explanation = "This adds one line to each file you pick. The line loads a small script inside this app, so that typing \u{201C}open\u{201D} and a folder in a new terminal window opens the folder here. Everything else, such as files, apps and \u{201C}open -a Finder\u{201D}, goes to the normal \u{201C}open\u{201D}. If you remove the app, the line does nothing. You can change this in Settings, under Replace Finder."
+    static let explanation = "This adds one line to each file you pick. The line loads a small script inside this app, so that typing \u{201C}open\u{201D} and a folder in a new terminal window opens the folder here. Everything else, such as files, apps and \u{201C}open -a Finder\u{201D}, goes to the normal \u{201C}open\u{201D}. If you remove the app, the line does nothing."
 
     private func ask() {
         guard let w = BrowserWindowController.front?.window ?? BrowserWindowController.all.first?.window else { return }
         let shell = TerminalOpen.loginShell ?? "/bin/zsh"
         let a = NSAlert()
         a.messageText = "Open folders here from the terminal?"
-        a.informativeText = Self.explanation
+        a.informativeText = Self.explanation + " You can change this later in Settings, under Replace Finder."
         let boxes = files.map { f in
-            let b = NSButton(checkboxWithTitle: f.label() + (f.exists ? "" : " (made new)"), target: nil, action: nil)
-            b.state = f.exists || f.isFor(shell: shell) ? .on : .off
+            let b = NSButton(checkboxWithTitle: f.label() + (f.exists ? "" : " (will be created)"), target: nil, action: nil)
+            // The files the person's own shell reads: its main one always, and .bashrc only when they already have one.
+            b.state = f.isFor(shell: shell) && (f.exists || f.file.lastPathComponent != ".bashrc") ? .on : .off
             return b
         }
         let stack = NSStackView(views: boxes); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 6
