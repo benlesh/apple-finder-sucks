@@ -3,17 +3,27 @@
 # SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 # Tests and packs the version in AppInfo.swift as the .zip that people and "Check for Updates" download. The app installs itself (docs/installer.md).
 # Add --publish to put it on GitHub, where every copy of the app can find it. See docs/updates.md.
-# To get rid of the macOS warnings: SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE=<name> scripts/release.sh
+# GitHub Actions runs it with --publish when a merge to main changes the version (.github/workflows/release.yml).
+# To get rid of the macOS warnings, sign and notarize: SIGN_ID="Developer ID Application: ..." and either NOTARY_PROFILE=<keychain profile>,
+# or an App Store Connect API key as NOTARY_KEY=<path to .p8> NOTARY_KEY_ID=<id> NOTARY_ISSUER=<issuer id>.
 set -euo pipefail
 cd "${0:A:h}/.."
-sign_id="${SIGN_ID:-}"; notary="${NOTARY_PROFILE:-}"
-[[ -z "$sign_id" && -z "$notary" ]] || [[ -n "$sign_id" && -n "$notary" ]] || { echo "Set both SIGN_ID and NOTARY_PROFILE, or neither."; exit 1; }
+sign_id="${SIGN_ID:-}"; notary=()
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then notary=(--keychain-profile "$NOTARY_PROFILE")
+elif [[ -n "${NOTARY_KEY:-}" ]]; then notary=(--key "$NOTARY_KEY" --key-id "${NOTARY_KEY_ID:?}" --issuer "${NOTARY_ISSUER:?}"); fi
+[[ -z "$sign_id" && -z "$notary" ]] || [[ -n "$sign_id" && -n "$notary" ]] || { echo "Set SIGN_ID and a way to notarize, or neither."; exit 1; }
 publish=0; [[ "${1:-}" == "--publish" ]] && publish=1
 if (( publish )); then
   # What is published must be what is on GitHub.
   [[ -z "$(git status --porcelain)" ]] || { echo "Commit your changes first."; exit 1; }
   git fetch --quiet origin main
   [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || { echo "Push to main first. This commit is not the one on GitHub."; exit 1; }
+  # Every copy compares version numbers, so each release must be higher than the last.
+  version=$(sed -n 's/.*static let version = "\([0-9.]*\)".*/\1/p' Sources/FilesApp/AppInfo.swift)
+  git fetch --quiet --tags origin
+  ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null || { echo "v$version is already released. Raise the version in AppInfo.swift."; exit 1; }
+  last=$(git tag --list 'v*' --sort=-v:refname | head -1)
+  [[ -z "$last" || "$(printf '%s\n' "${last#v}" "$version" | sort -V | tail -1)" == "$version" ]] || { echo "$version is lower than the last release, $last."; exit 1; }
 fi
 swift test
 scripts/build-app.sh --universal
@@ -26,7 +36,7 @@ zip="build/Apple-Finder-Sucks-$version.zip"
 rm -f "$zip"
 if [[ -n "$sign_id" ]]; then
   ditto -c -k --keepParent "$app" "$zip"
-  xcrun notarytool submit "$zip" --keychain-profile "$notary" --wait
+  xcrun notarytool submit "$zip" $notary --wait
   xcrun stapler staple "$app"; spctl --assess --type execute "$app"
   rm -f "$zip"
 fi

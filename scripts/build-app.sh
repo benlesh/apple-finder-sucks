@@ -22,7 +22,7 @@ cat > "$app/Contents/Info.plist" <<P
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>$name</string>
-<key>CFBundleIdentifier</key><string>dev.local.apple-finder-sucks</string>
+<key>CFBundleIdentifier</key><string>com.benlesh.apple-finder-sucks</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleName</key><string>$name</string>
@@ -43,8 +43,8 @@ cat > "$app/Contents/Info.plist" <<P
 <dict><key>CFBundleTypeName</key><string>Folder</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.folder</string><string>public.volume</string></array></dict>
 </array>
 <key>UTExportedTypeDeclarations</key><array>
-<dict><key>UTTypeIdentifier</key><string>dev.local.apple-finder-sucks.path</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
-<dict><key>UTTypeIdentifier</key><string>dev.local.apple-finder-sucks.favorite</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
+<dict><key>UTTypeIdentifier</key><string>com.benlesh.apple-finder-sucks.path</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
+<dict><key>UTTypeIdentifier</key><string>com.benlesh.apple-finder-sucks.favorite</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
 </array>
 </dict></plist>
 P
