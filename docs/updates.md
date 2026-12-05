@@ -23,9 +23,11 @@ The same .zip is what people download the first time. The app in it installs its
 
 ## What is checked before anything is replaced
 
+- The release's download and page are on `https://github.com`. Anything else is refused (debug builds with `FILES_UPDATE_FEED` excepted).
 - The download matches the SHA-256 that GitHub lists for it.
 - It holds one app, with the same bundle identifier, the promised version, and a macOS requirement this Mac meets.
-- Its code signature is intact. If the running app is signed by a developer team, the new one must be from the same team.
+- Its code signature is intact. If the running app is signed by a developer team, the new one must be from the same team. The signature is checked again right before the swap.
+- Links in the release notes only open web pages.
 
 Until the app has a developer signature, the trust rests on GitHub: whoever can publish a release there can update every copy. Once a signed version is installed, only updates from the same developer team are accepted.
 

@@ -38,6 +38,13 @@ import Testing
         #expect(note(at) == "new" && !FileManager.default.fileExists(atPath: at.appendingPathComponent("Contents/leftover").path))
     }
 
+    @Test func neverPutsAnOlderVersionOverANewerOne() async throws {
+        let newer = try app("Applications", text: "newer", extra: ["CFBundleShortVersionString": "2.0.0"])
+        let older = try app("download", text: "older", extra: ["CFBundleShortVersionString": "1.9.9"])
+        await #expect(throws: Trouble.self) { try await AppCopy(of: older, into: [self.dir.appendingPathComponent("Applications")]).install() }
+        #expect(note(newer) == "newer")
+    }
+
     @Test func leavesSomeoneElsesAppAlone() async throws {
         let other = try app("Applications", id: "someone.else", text: "other"), new = try app("download", text: "new")
         await #expect(throws: Trouble.self) { try await AppCopy(of: new, into: [self.dir.appendingPathComponent("Applications")]).install() }

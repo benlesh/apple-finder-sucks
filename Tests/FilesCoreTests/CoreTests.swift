@@ -199,4 +199,10 @@ private func names(_ items: [FileItem], _ change: (inout SortSpec) -> Void = { _
         #expect(r.version == AppVersion("0.2") && r.notes == "Faster" && r.download.absoluteString == "https://github.com/d.zip" && r.sha256 == "abc")
         for bad in [answer(tag: "nightly"), answer(file: "Other.zip"), answer(digest: "null"), Data("{}".utf8)] { #expect(throws: UpdateError.self) { try Release(github: bad) } }
     }
+
+    @Test func onlyDownloadsFromGitHub() {
+        func r(_ d: String, _ p: String = "https://github.com/o/r/releases/tag/v1") -> Release { Release(version: AppVersion("1")!, notes: "", page: URL(string: p)!, download: URL(string: d)!, sha256: "") }
+        #expect(r("https://github.com/o/r/releases/download/v1/a.zip").isOnGitHub)
+        for bad in [r("http://github.com/a.zip"), r("https://github.com.evil.example/a.zip"), r("file:///tmp/a.zip"), r("https://github.com/a.zip", "javascript:alert(1)")] { #expect(!bad.isOnGitHub, "\(bad.download)") }
+    }
 }

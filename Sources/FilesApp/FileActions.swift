@@ -83,10 +83,11 @@ import SwiftUI
 
     func copy(cut: Bool = false) {
         let paths = tab.selectedItems.map(\.path); guard !paths.isEmpty else { return }
-        app.clipboard = (paths, cut)
         let pb = NSPasteboard.general; pb.clearContents()
         // Other apps get a copy of the files. A cut only moves files inside this app.
         if app.source.isSample { pb.setString(paths.joined(separator: "\n"), forType: .string) } else { pb.writeObjects(paths.map { NSURL(fileURLWithPath: $0) }) }
+        // After writing, so it matches what is on the clipboard now.
+        app.clipboard = (paths, cut)
     }
     func paste() {
         guard tab.search == nil, let c = app.clipboard else { return }

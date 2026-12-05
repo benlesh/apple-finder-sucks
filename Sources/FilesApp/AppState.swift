@@ -49,7 +49,13 @@ struct Settings: Codable {
     var installedTools: [CommandLineTool] { CommandLineTool.allCases.filter { tools[$0] != nil } }
     /// What the icon view button goes back to.
     var lastGrid = ViewMode.large
-    var clipboard: (paths: [String], cut: Bool)?
+    /// The files of the last Copy or Cut in this app. Gone once anything else is copied, here or in another app,
+    /// so ⌘V never moves files that were cut long ago and forgotten.
+    var clipboard: (paths: [String], cut: Bool)? {
+        get { copied.flatMap { $0.board == NSPasteboard.general.changeCount ? ($0.paths, $0.cut) : nil } }
+        set { copied = newValue.map { ($0.paths, $0.cut, NSPasteboard.general.changeCount) } }
+    }
+    private var copied: (paths: [String], cut: Bool, board: Int)?
     @ObservationIgnored private let key = "settings.v1"
     /// Off during snapshot, self-test and sample runs, so pictures never depend on or change what the user has set.
     @ObservationIgnored var persists = AppState.usesRealFiles

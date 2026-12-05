@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
 // SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 import AppKit
+import FilesCore
 import Security
 
 /// A problem in words a person can use.
@@ -27,6 +28,10 @@ public struct AppCopy: Sendable {
         }
         let target = folder.appendingPathComponent(source.lastPathComponent), old = fm.fileExists(atPath: target.path)
         if old, Self.info(target)["CFBundleIdentifier"] as? String != id { throw Trouble("There is already something else called \(target.lastPathComponent) in \(folder.path). Move it, then try again.") }
+        // Opening an old download must not put an older version over a newer one.
+        if old, let have = Self.version(target), let mine = Self.version(source), have > mine {
+            throw Trouble("Version \(have) is already in \(folder.path), and this download is the older version \(mine). Open the one in \(folder.lastPathComponent) instead.")
+        }
 
         let temp = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true)
         defer { try? fm.removeItem(at: temp) }
@@ -43,6 +48,8 @@ public struct AppCopy: Sendable {
         }
         return target
     }
+
+    static func version(_ app: URL) -> AppVersion? { (info(app)["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init) }
 
     static func info(_ app: URL) -> [String: Any] {
         NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) as? [String: Any] ?? [:]

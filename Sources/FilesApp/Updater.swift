@@ -68,6 +68,10 @@ import StateMachine
         case 304 where cached != nil: return cached!.release
         case 200:
             let r = try Release(github: data)
+            #if !DEBUG
+            // A debug build may read a made-up release from anywhere (FILES_UPDATE_FEED). The real app only takes GitHub's.
+            guard r.isOnGitHub else { throw UpdateError("GitHub\u{2019}s answer points somewhere other than GitHub, so it wasn\u{2019}t used.") }
+            #endif
             if let tag = http?.value(forHTTPHeaderField: "ETag") { cached = (tag, r) }
             return r
         case 404: throw UpdateError("No releases have been published on GitHub yet.")
@@ -114,6 +118,8 @@ enum AppReplacement {
     /// Puts the new app where the running one is. If that fails, the old one stays.
     static func install(_ new: URL) async throws {
         defer { try? FileManager.default.removeItem(at: new.deletingLastPathComponent().deletingLastPathComponent()) }
+        // Again, right before the swap: the checked copy sat in a folder that other programs of this user can write to.
+        try checkSignature(new, as: "the new version")
         do { _ = try FileManager.default.replaceItemAt(app, withItemAt: new, options: .usingNewMetadataOnly) }
         catch { throw UpdateError("The new version couldn\u{2019}t be put in place. \(error.localizedDescription)") }
     }
@@ -153,14 +159,20 @@ enum AppReplacement {
             let n = needs.split(separator: ".").map { Int($0) ?? 0 } + [0, 0, 0]
             guard ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: n[0], minorVersion: n[1], patchVersion: n[2])) else { throw UpdateError("Version \(version) needs macOS \(needs) or later.") }
         }
+        try checkSignature(new, as: "version \(version)")
+    }
+
+    /// Intact, the same app, and, once the app is signed by a developer, from that developer.
+    private static func checkSignature(_ new: URL, as what: String) throws {
+        guard (NSDictionary(contentsOf: new.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String) == Bundle.main.bundleIdentifier else { throw UpdateError("The download isn\u{2019}t \(what) of this app.") }
         var code: SecStaticCode?, rule: SecRequirement?
         if let team = try team() {
             // Once the app is signed by a developer, only that developer's updates are accepted.
-            guard SecRequirementCreateWithString("anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"" as CFString, [], &rule) == errSecSuccess else { throw UpdateError("The signature of version \(version) can\u{2019}t be checked.") }
+            guard SecRequirementCreateWithString("anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"" as CFString, [], &rule) == errSecSuccess else { throw UpdateError("The signature of \(what) can\u{2019}t be checked.") }
         }
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
         guard SecStaticCodeCreateWithPath(new as CFURL, [], &code) == errSecSuccess, let code, SecStaticCodeCheckValidity(code, flags, rule) == errSecSuccess else {
-            throw UpdateError("The signature of version \(version) isn\u{2019}t valid, so it wasn\u{2019}t installed.")
+            throw UpdateError("The signature of \(what) isn\u{2019}t valid, so it wasn\u{2019}t installed.")
         }
     }
 
