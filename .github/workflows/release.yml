@@ -47,12 +47,34 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"; echo "build=true" >> "$GITHUB_OUTPUT"
           fi
 
-  release:
+  # Pull requests: test and build with a read-only token and no secrets. Never published.
+  trial:
     needs: decide
-    if: needs.decide.outputs.build == 'true'
+    if: github.event_name == 'pull_request'
     runs-on: macos-15
     timeout-minutes: 45
-    # Pull requests from forks always get a read-only token and no secrets (this is pull_request, never pull_request_target).
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Test and build
+        run: scripts/release.sh
+      - name: Keep the trial build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Apple-Finder-Sucks-${{ needs.decide.outputs.version }}
+          path: build/Apple-Finder-Sucks-*.zip
+          retention-days: 7
+
+  # Merges to main that raise the version: the only job that can write, and it never runs for a pull request.
+  release:
+    needs: decide
+    if: github.event_name != 'pull_request' && needs.decide.outputs.publish == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
     permissions:
       contents: write
     env:
@@ -63,11 +85,11 @@ jobs:
         with:
           fetch-depth: 0
           # release.sh checks that it publishes exactly what is on main.
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
 
       # Only when the Developer ID secrets exist (docs/updates.md). Without them the app is published unsigned, as before.
       - name: Get the signing certificate
-        if: env.HAS_SIGNING == 'true' && needs.decide.outputs.publish == 'true'
+        if: env.HAS_SIGNING == 'true'
         env:
           P12: ${{ secrets.DEVELOPER_ID_P12 }}
           P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
@@ -93,25 +115,14 @@ jobs:
         env:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
-          PUBLISH: ${{ needs.decide.outputs.publish }}
           VERSION: ${{ needs.decide.outputs.version }}
         run: |
-          if [[ "$PUBLISH" == true ]]; then
-            # Merges close together: the run for the newest one publishes, so the older ones stop here instead of failing.
-            git fetch --quiet origin main
-            if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
-              echo "main has moved on since this merge. The run for the newest merge publishes v$VERSION." >> "$GITHUB_STEP_SUMMARY"; exit 0
-            fi
-            scripts/release.sh --publish
-          else scripts/release.sh; fi
-
-      - name: Keep the trial build
-        if: needs.decide.outputs.publish != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Apple-Finder-Sucks-${{ needs.decide.outputs.version }}
-          path: build/Apple-Finder-Sucks-*.zip
-          retention-days: 7
+          # Merges close together: the run for the newest one publishes, so the older ones stop here instead of failing.
+          git fetch --quiet origin main
+          if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+            echo "main has moved on since this merge. The run for the newest merge publishes v$VERSION." >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          scripts/release.sh --publish
 
       - name: Forget the certificate
         if: always()
