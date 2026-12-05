@@ -25,13 +25,6 @@
 
 It's written in Swift with AppKit and SwiftUI. No Electron, no web view, no account, no telemetry.
 
-<p align="center">
-  <img src="docs/images/screenshots/01-details.png" alt="The main window in Details view: tabs in the title bar, an editable path bar, favorites in the sidebar, and the preview panel on the right" width="100%">
-</p>
-
-> [!NOTE]
-> Every screenshot in this README was taken by the app itself (`--snapshots`), on its built-in sample files. Nobody's real Downloads folder was harmed.
-
 ## Why
 
 Finder is fine until you use it all day. Then you notice that hidden files are hidden, the path is somewhere you can't type into, tabs are an afterthought, search ignores half of a code project, and there's no button to open a terminal right here.
@@ -49,26 +42,13 @@ This app is what Finder would be if it were built for the person who keeps three
 - **Better sorting.** Several sort levels, folders first, group by kind, and each folder remembers its own order. <kbd>⌘J</kbd>.
 - **Sidebar** with your favorites on top (drag folders in), then drives, thumb drives and cloud drives, with eject buttons.
 
-<p align="center">
-  <img src="docs/images/screenshots/13-large-dark.png" alt="Large icons in dark mode, with photo thumbnails and several items selected" width="49%">
-  <img src="docs/images/screenshots/05-grouped.png" alt="Details view grouped by kind, with folders first" width="49%">
-</p>
-
 ### Preview panel
 
 Images, movies, audio, PDFs, documents and code, right next to the list. Choose which kinds open the panel on their own in Settings, or toggle it with <kbd>⌥⌘P</kbd>. <kbd>Space</kbd> is still Quick Look.
 
-<p align="center">
-  <img src="docs/images/screenshots/04-code.png" alt="The preview panel showing a shell script with syntax colors" width="80%">
-</p>
-
 ### Search that finds your stuff
 
 Spotlight skips dot files and most project files. (In one measured folder it found 2,653 of 216,063 `package.json` files.) This app reads the disk itself: names and contents together, dot files included, with filters as chips you can remove. Results show up right in the tab, and leaving search takes you back to the folder.
-
-<p align="center">
-  <img src="docs/images/screenshots/11-search.png" alt="Search results for 'invoice' with filter chips, showing matches in file names and inside files" width="80%">
-</p>
 
 ### Git, built in
 
@@ -79,15 +59,6 @@ Open a folder that's in a Git repository and the window knows:
 - **Diff, History and Blame** in the side panel, for files and folders. Click who changed a line to jump to that commit.
 - **Right-click:** Git Diff, Git Add, Commit This File, Stash This File, Add to .gitignore, Discard Changes, View on GitHub, View in Pull Request, Copy GitHub Link.
 - Discarding is undoable with <kbd>⌘Z</kbd>. Push is never forced. Looking at a folder never runs that repository's hooks or programs.
-
-<p align="center">
-  <img src="docs/images/screenshots/18-git.png" alt="A Git repository: the branch control in the path bar and change marks on files" width="49%">
-  <img src="docs/images/screenshots/19-diff.png" alt="The Diff side of the panel, showing a changed README" width="49%">
-</p>
-<p align="center">
-  <img src="docs/images/screenshots/20-history.png" alt="File History in the side panel" width="49%">
-  <img src="docs/images/screenshots/21-blame.png" alt="Blame in the side panel, with an author beside each line" width="49%">
-</p>
 
 ### Made for the terminal crowd
 
@@ -104,10 +75,6 @@ Move to Trash with a confirmation that lists what's going (and Undo), rename wit
 ### Installing is a joke (on purpose)
 
 There's no installer and no disk image. Open the downloaded app and it offers to install itself: drag it onto the Applications folder, or press a perfectly normal button. A familiar face in the corner has opinions about which one you pick. Either way it copies itself into Applications and throws the download away.
-
-<p align="center">
-  <img src="docs/images/screenshots/installer.png" alt="The install window: drag the app to the Applications folder, or click To Install" width="70%">
-</p>
 
 ## What it isn't
 
