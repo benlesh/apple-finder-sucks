@@ -33,6 +33,16 @@ The bundle identifier is `com.benlesh.apple-finder-sucks`. Changing it stops old
 
 The workflow signs with a Developer ID and notarizes as soon as these repository secrets exist. Without them it publishes unsigned builds.
 
+Getting them, once:
+
+1. Join the Apple Developer Program at [developer.apple.com/programs/enroll](https://developer.apple.com/programs/enroll/) ($99 a year). Approval can take a day or two.
+2. In Xcode, Settings > Accounts, add the Apple ID, select the team, Manage Certificates, + > Developer ID Application. The certificate and its private key land in your login keychain.
+3. In Keychain Access, under My Certificates, right-click "Developer ID Application: …" > Export, as .p12 with a password. Then `base64 -i Certificates.p12 | pbcopy`, and delete the .p12 file.
+4. In [App Store Connect > Users and Access > Integrations > App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api), generate a team key with the Developer role. Download the .p8 (only possible once) and note its Key ID and the Issuer ID.
+5. In the repository's Settings > Secrets and variables > Actions, add the five secrets below.
+
+The next release is then signed and notarized. Copies already installed take it like any other update, and from then on only accept updates signed by the same team.
+
 | Secret | What it is |
 |---|---|
 | `DEVELOPER_ID_P12` | The "Developer ID Application" certificate with its private key, exported from Keychain Access as .p12, then `base64 -i cert.p12 \| pbcopy` |
