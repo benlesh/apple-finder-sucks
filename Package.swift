@@ -12,7 +12,7 @@ let package = Package(
         .target(name: "StateMachine", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "FilesLogic", dependencies: ["FilesCore", "StateMachine"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "FilesApp", dependencies: ["FilesCore", "FilesLogic", "InstallerKit", "StateMachine"], swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "InstallerKit", dependencies: ["FilesLogic"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "InstallerKit", dependencies: ["FilesCore", "FilesLogic"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "MachineGraphs", dependencies: ["FilesLogic", "StateMachine"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "FilesCoreTests", dependencies: ["FilesCore"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "InstallerKitTests", dependencies: ["InstallerKit"], swiftSettings: [.swiftLanguageMode(.v5)]),

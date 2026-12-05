@@ -88,7 +88,9 @@ public struct GitPullRequest: Hashable, Sendable {
             if web.kind == .gitLab {
                 if p["state"] as? String == "opened", p["sha"] as? String == sha, let n = p["iid"] as? Int { return GitPullRequest(web: web, number: n) }
             } else if p["state"] as? String == "open", (p["head"] as? [String: Any])?["sha"] as? String == sha, let n = p["number"] as? Int {
-                return GitPullRequest(web: web, number: n, base: (p["base"] as? [String: Any])?["sha"] as? String)
+                // The base goes to `git merge-base` later, so only a plain commit id is kept, never something Git could take as an option.
+                let base = ((p["base"] as? [String: Any])?["sha"] as? String).flatMap { b in b.count >= 7 && b.allSatisfy(\.isHexDigit) ? b : nil }
+                return GitPullRequest(web: web, number: n, base: base)
             }
         }
         return nil

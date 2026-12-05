@@ -26,6 +26,11 @@ public struct Release: Hashable {
         self.version = version; self.notes = notes; self.page = page; self.download = download; self.sha256 = sha256
     }
 
+    /// The download and the page are GitHub's own, over HTTPS. The answer names them, so a strange one is refused rather than followed.
+    public var isOnGitHub: Bool {
+        download.scheme == "https" && download.host?.lowercased() == "github.com" && page.scheme == "https" && page.host?.lowercased() == "github.com"
+    }
+
     /// scripts/release.sh names the file this way.
     public static func fileName(_ v: AppVersion) -> String { "Apple-Finder-Sucks-\(v).zip" }
 

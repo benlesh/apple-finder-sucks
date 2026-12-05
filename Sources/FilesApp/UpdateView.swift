@@ -103,6 +103,9 @@ struct UpdateView: View {
             l.hasPrefix("#") ? "**" + l.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces) + "**" : l.hasPrefix("* ") || l.hasPrefix("- ") ? "\u{2022} " + l.dropFirst(2) : l
         }
         let s = lines.joined(separator: "\n")
-        return (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+        var out = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+        // Links stay clickable only to web pages. Anything else, such as a file or another app's address, stays plain text.
+        for run in out.runs { if let u = run.link, !["https", "http"].contains(u.scheme?.lowercased() ?? "") { out[run.range].link = nil } }
+        return out
     }
 }

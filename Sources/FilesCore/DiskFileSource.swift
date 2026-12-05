@@ -198,23 +198,28 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
 
     public func newFolder(in folder: String) async throws -> String {
         try requireFolder(folder)
-        let p = freePath("New Folder", in: folder)
-        try fm.createDirectory(atPath: p, withIntermediateDirectories: false)
-        watcher.notify([folder])
-        return p
+        // mkdir never replaces anything, so a name taken at the last moment just moves on to the next one.
+        for _ in 0..<5 {
+            let p = freePath("New Folder", in: folder)
+            guard mkdir(p, 0o777) != 0 else { watcher.notify([folder]); return p }
+            guard errno == EEXIST else { throw Self.posix(errno, p) }
+        }
+        throw FileSourceError.nameTaken("New Folder")
     }
 
     public func rename(_ path: String, to new: String) async throws -> String {
         guard exists(path) else { throw FileSourceError.notFound(path) }
-        guard !new.isEmpty, !new.contains("/"), new != ".", new != ".." else { throw FileSourceError.badName(new) }
+        guard !new.isEmpty, !new.contains("/"), new != ".", new != "..", !new.contains("\0") else { throw FileSourceError.badName(new) }
         guard new != name(path) else { return path }
         let to = join(parent(path), new)
         // On most Macs "notes" and "Notes" are the same file, and changing only the capitals is fine.
         var a = stat(), b = stat()
-        if lstat(to, &b) == 0 {
-            guard lstat(path, &a) == 0, a.st_ino == b.st_ino, a.st_dev == b.st_dev, new.lowercased() == name(path).lowercased() else { throw FileSourceError.nameTaken(new) }
+        if lstat(to, &b) == 0, lstat(path, &a) == 0, a.st_ino == b.st_ino, a.st_dev == b.st_dev, new.lowercased() == name(path).lowercased() {
+            try fm.moveItem(atPath: path, toPath: to)
+        } else {
+            // Checked and done in one step, so a file that appears meanwhile is never replaced.
+            try place(path, at: to)
         }
-        try fm.moveItem(atPath: path, toPath: to)
         watcher.notify([parent(path), path])
         return to
     }
@@ -222,11 +227,15 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
     public func duplicate(_ paths: [String]) async throws -> [String] {
         for p in paths where !exists(p) { throw FileSourceError.notFound(p) }
         defer { watcher.notify(Set(paths.map(parent))) }
-        return try paths.map { p in
-            let to = freePath(name(p), in: parent(p))
-            try fm.copyItem(atPath: p, toPath: to)
-            return to
+        var made: [String] = []
+        do {
+            for p in paths { made.append(try copyWhole(p, as: name(p), in: parent(p))) }
+        } catch {
+            // Copies this job made, and nothing else. The originals are untouched.
+            for m in made { try? fm.removeItem(atPath: m) }
+            throw error
         }
+        return made
     }
 
     public func transfer(_ paths: [String], to folder: String, copy: Bool) async throws -> [Transfer] {
@@ -242,13 +251,13 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
         defer { watcher.notify(Set(paths.map(parent) + [folder])) }
         var out: [Transfer] = []
         do {
-            for p in paths where copy || parent(p) != folder {
-                let to = freePath(name(p), in: folder)
-                if copy { try fm.copyItem(atPath: p, toPath: to) } else { try fm.moveItem(atPath: p, toPath: to) }
+            // The same folder by another path, such as through a link, is still the same folder: moving there does nothing.
+            for p in paths where copy || Self.real(parent(p)) != inside {
+                let to = try copy ? copyWhole(p, as: name(p), in: folder) : move(p, as: name(p), in: folder)
                 out.append(Transfer(from: p, to: to))
             }
         } catch {
-            if !copy { putBack(out.map { ($0.to, $0.from) }) }
+            if copy { for t in out { try? fm.removeItem(atPath: t.to) } } else { putBack(out.map { ($0.to, $0.from) }) }
             throw error
         }
         return out
@@ -268,24 +277,88 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
         return out
     }
 
-    /// After a failure part way, so a job either happens or doesn't.
+    /// After a failure part way, so a job either happens or doesn't. Never replaces anything that is back in an old place.
     private func putBack(_ moves: [(from: String, to: String)]) {
-        for m in moves.reversed() where !exists(m.to) { try? fm.moveItem(atPath: m.from, toPath: m.to) }
+        for m in moves.reversed() where !exists(m.to) { _ = try? move(m.from, as: name(m.to), in: parent(m.to)) }
     }
 
     public func restore(_ items: [TrashedItem]) async throws {
-        for t in items { try requireFolder(parent(t.original)) }
+        for t in items {
+            try requireFolder(parent(t.original))
+            guard exists(t.inTrash) else { throw FileSourceError.notFound(t.inTrash) }
+        }
         defer { watcher.notify(Set(items.map { parent($0.original) } + [trashPath])) }
-        for t in items { try fm.moveItem(atPath: t.inTrash, toPath: freePath(name(t.original), in: parent(t.original))) }
+        var back: [(from: String, to: String)] = []
+        do {
+            for t in items {
+                let at = try move(t.inTrash, as: name(t.original), in: parent(t.original))
+                back.append((at, t.inTrash))
+            }
+        } catch { putBack(back); throw error }
     }
 
     /// Deletes for good. The app asks first.
     public func emptyTrash() async throws {
         defer { watcher.notify([trashPath]) }
+        // Only the real folder. Through a link, this would delete whatever it points at.
+        var s = stat()
+        guard lstat(trashPath, &s) == 0 else { return }
+        guard s.st_mode & S_IFMT == S_IFDIR else { throw FileSourceError.notAFolder(trashPath) }
         let inside: [String]
         do { inside = try fm.contentsOfDirectory(atPath: trashPath) }
         catch let e as CocoaError where e.code == .fileReadNoPermission { throw FileSourceError.noPermission(trashPath) }
         for n in inside { try fm.removeItem(atPath: join(trashPath, n)) }
+    }
+
+    // MARK: Never replacing anything
+
+    /// Renames in one step that fails when `to` exists, even if it appeared a moment ago. FileManager looks first and renames after.
+    private func place(_ from: String, at to: String) throws {
+        if renamex_np(from, to, UInt32(RENAME_EXCL)) == 0 { return }
+        let e = errno
+        // Some network and Windows drives can't do it in one step. FileManager still refuses a name that is taken.
+        if e == ENOTSUP || e == EINVAL { try fm.moveItem(atPath: from, toPath: to); return }
+        throw e == EEXIST ? FileSourceError.nameTaken(name(to)) : Self.posix(e, from)
+    }
+
+    /// Moves to the first free name. Between drives the copy is finished under a hidden name before it gets its own,
+    /// and the original is removed only after that, so a failure never leaves a half copy that looks whole.
+    private func move(_ from: String, as n: String, in folder: String) throws -> String {
+        do { return try placeFree(from, as: n, in: folder) }
+        catch let e as NSError where e.domain == NSPOSIXErrorDomain && e.code == Int(EXDEV) {
+            let to = try copyWhole(from, as: n, in: folder)
+            do { try fm.removeItem(atPath: from) } catch {
+                throw FileSourceError.copiedNotRemoved(name(from), folder: (folder as NSString).lastPathComponent)
+            }
+            return to
+        }
+    }
+
+    /// Copies under a hidden name, then gives it the first free name, so a copy that fails half way never looks like a whole one.
+    private func copyWhole(_ from: String, as n: String, in folder: String) throws -> String {
+        let temp = join(folder, ".copying-" + UUID().uuidString)
+        do {
+            try fm.copyItem(atPath: from, toPath: temp)
+            return try placeFree(temp, as: n, in: folder)
+        } catch {
+            try? fm.removeItem(atPath: temp)
+            // The hidden name means nothing to the person, so the error names the copy they asked for.
+            let e = error as NSError
+            if e.userInfo[NSFilePathErrorKey] as? String == temp { throw NSError(domain: e.domain, code: e.code, userInfo: [NSFilePathErrorKey: join(folder, n)]) }
+            throw error
+        }
+    }
+
+    private func placeFree(_ from: String, as n: String, in folder: String) throws -> String {
+        for _ in 0..<5 {
+            let to = freePath(n, in: folder)
+            do { try place(from, at: to); return to } catch FileSourceError.nameTaken { continue }
+        }
+        throw FileSourceError.nameTaken(n)
+    }
+
+    private static func posix(_ code: Int32, _ path: String) -> NSError {
+        NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [NSFilePathErrorKey: path])
     }
 
     public func changes() -> AsyncStream<Set<String>> { watcher.stream() }
@@ -298,12 +371,16 @@ private final class DiskWatcher: @unchecked Sendable {
     private var events: FSEventStreamRef?
     private let queue = DispatchQueue(label: "disk-changes")
 
+    /// What the event stream holds on to. It outlives the watcher until the stream lets go of it, so a late event finds nil instead of freed memory.
+    private final class Link: @unchecked Sendable { weak var watcher: DiskWatcher?; init(_ w: DiskWatcher) { watcher = w } }
+
     init(root: String) {
-        var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        let release: CFAllocatorReleaseCallBack = { p in if let p { Unmanaged<Link>.fromOpaque(p).release() } }
+        var context = FSEventStreamContext(version: 0, info: Unmanaged.passRetained(Link(self)).toOpaque(), retain: nil, release: release, copyDescription: nil)
         let heard: FSEventStreamCallback = { _, info, _, paths, _, _ in
-            guard let info else { return }
+            guard let info, let watcher = Unmanaged<Link>.fromOpaque(info).takeUnretainedValue().watcher else { return }
             let list = unsafeBitCast(paths, to: NSArray.self) as? [String] ?? []
-            Unmanaged<DiskWatcher>.fromOpaque(info).takeUnretainedValue().notify(Set(list.map { $0.count > 1 && $0.hasSuffix("/") ? String($0.dropLast()) : $0 }))
+            watcher.notify(Set(list.map { $0.count > 1 && $0.hasSuffix("/") ? String($0.dropLast()) : $0 }))
         }
         events = FSEventStreamCreate(nil, heard, &context, [root] as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.5, FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes))
         if let events { FSEventStreamSetDispatchQueue(events, queue); FSEventStreamStart(events) }

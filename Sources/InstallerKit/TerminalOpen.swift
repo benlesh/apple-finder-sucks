@@ -86,8 +86,16 @@ public struct TerminalOpen: Sendable {
         do { return try Data(contentsOf: file) } catch { throw Trouble("I couldn\u{2019}t read \(file.path).") }
     }
     /// Keeps the file's permissions, and the link if it is one, as it is for people who keep their settings in a repository.
+    /// Written in full beside it and then swapped in, so a full disk or a crash never leaves half of someone's settings.
     private func write(_ d: Data) throws {
-        do { try d.write(to: file.resolvingSymlinksInPath()) } catch { throw Trouble("I couldn\u{2019}t change \(file.path).") }
+        let target = file.resolvingSymlinksInPath(), fm = FileManager.default
+        do {
+            let mode = try? fm.attributesOfItem(atPath: target.path)[.posixPermissions] as? Int
+            // Swapping would get around a file the person made read-only.
+            if fm.fileExists(atPath: target.path), !fm.isWritableFile(atPath: target.path) { throw CocoaError(.fileWriteNoPermission) }
+            try d.write(to: target, options: .atomic)
+            if let mode { try fm.setAttributes([.posixPermissions: mode], ofItemAtPath: target.path) }
+        } catch { throw Trouble("I couldn\u{2019}t change \(file.path).") }
     }
 }
 

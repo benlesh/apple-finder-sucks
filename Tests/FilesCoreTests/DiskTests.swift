@@ -72,6 +72,40 @@ import Testing
         #expect(try await disk.newFolder(in: root + "/b") == root + "/b/New Folder 2")
         #expect(try await disk.duplicate([root + "/a/note.txt", root + "/a/.env"]) == [root + "/a/note 2.txt", root + "/a/.env 2"])
     }
+    @Test func aFailedCopyLeavesNothing() async throws {
+        try FileManager.default.createDirectory(atPath: root + "/a/sub", withIntermediateDirectories: false)
+        try write("a/sub/ok", "x"); try write("a/sub/secret", "x")
+        chmod(root + "/a/sub/secret", 0); defer { chmod(root + "/a/sub/secret", 0o600) }
+        await #expect(throws: (any Error).self) { try await disk.transfer([root + "/a/note.txt", root + "/a/sub"], to: root + "/b", copy: true) }
+        #expect(try await names("/b") == [], "no half copy, and the copies made before it are taken back")
+        await #expect(throws: (any Error).self) { try await disk.duplicate([root + "/a/note.txt", root + "/a/sub"]) }
+        #expect(try await names("/a") == [".env", "note.txt", "sub"])
+    }
+    @Test func copiesLeaveNoHiddenLeftovers() async throws {
+        _ = try await disk.duplicate([root + "/a/note.txt"])
+        _ = try await disk.transfer([root + "/a"], to: root + "/b", copy: true)
+        #expect(try await names("/a") == [".env", "note 2.txt", "note.txt"])
+        #expect(try await names("/b") == ["a"])
+    }
+    @Test func movingWithinTheSameFolderThroughALinkDoesNothing() async throws {
+        try FileManager.default.createSymbolicLink(atPath: root + "/same", withDestinationPath: root + "/a")
+        #expect(try await disk.transfer([root + "/a/note.txt"], to: root + "/same", copy: false).isEmpty)
+        #expect(try await names("/a") == [".env", "note.txt"])
+    }
+    @Test func restoringNeverReplaces() async throws {
+        // Not trash(), which would use the real Trash of whoever runs the tests.
+        try FileManager.default.moveItem(atPath: root + "/a/note.txt", toPath: root + "/.Trash/note.txt")
+        try write("a/note.txt", "new")
+        try await disk.restore([TrashedItem(original: root + "/a/note.txt", inTrash: root + "/.Trash/note.txt")])
+        #expect(read("a/note.txt") == "new" && read("a/note 2.txt")?.hasPrefix("one") == true)
+    }
+    @Test func aTrashThatIsALinkIsNotEmptied() async throws {
+        let home = root + "/fakehome"
+        try FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(atPath: home + "/.Trash", withDestinationPath: root + "/a")
+        await #expect(throws: FileSourceError.notAFolder(home + "/.Trash")) { try await DiskFileSource(home: home, watching: root).emptyTrash() }
+        #expect(read("a/note.txt") != nil)
+    }
     /// Empties the stand-in Trash, never the real one.
     @Test func emptyingTheTrash() async throws {
         #expect(disk.trashPath == root + "/.Trash")

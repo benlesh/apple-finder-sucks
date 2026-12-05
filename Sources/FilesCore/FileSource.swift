@@ -14,6 +14,8 @@ public struct Transfer: Hashable, Sendable {
 
 public enum FileSourceError: LocalizedError, Equatable {
     case notFound(String), notAFolder(String), nameTaken(String), badName(String), intoItself(String), noPermission(String), notText(String), tooBigToCopy(String)
+    /// Moved to another drive: the copy there is whole, but some of the original couldn't be removed.
+    case copiedNotRemoved(String, folder: String)
     public var errorDescription: String? {
         switch self {
         case .notFound(let p): "\u{201C}\(p)\u{201D} can\u{2019}t be found."
@@ -23,6 +25,7 @@ public enum FileSourceError: LocalizedError, Equatable {
         case .intoItself(let n): "\u{201C}\(n)\u{201D} can\u{2019}t be moved into itself."
         case .notText(let n): "\u{201C}\(n)\u{201D} isn\u{2019}t plain text, so its content can\u{2019}t be copied."
         case .tooBigToCopy(let n): "\u{201C}\(n)\u{201D} is too big to copy its content. The limit is 50 MB."
+        case .copiedNotRemoved(let n, let f): "\u{201C}\(n)\u{201D} was copied to \u{201C}\(f)\u{201D}, but some of the original couldn\u{2019}t be removed. Both are still there."
         case .noPermission(let p): "macOS didn\u{2019}t allow access to \u{201C}\((p as NSString).lastPathComponent)\u{201D}. You can allow it in System Settings, under Privacy & Security, in Files & Folders or Full Disk Access."
         }
     }
