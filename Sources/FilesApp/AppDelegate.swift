@@ -12,7 +12,7 @@ import FilesCore
         if SelfTest.isOn { SelfTest.run(); return }
         if BrowserWindowController.all.isEmpty { newWindow() }
         NSApp.activate()
-        Task { await TerminalOpenSwitch.shared.start() }
+        Task { await TerminalIntegration.shared.start() }
         Updater.startChecking()
     }
     func application(_ a: NSApplication, open urls: [URL]) { OpenFolders.open(urls) }
@@ -43,7 +43,7 @@ import FilesCore
         }
         _ = add(AppInfo.name, [
             e("About \(AppInfo.name)", "", #selector(showAbout)), e("Check for Updates\u{2026}", "", #selector(checkForUpdates)), line,
-            e("Settings\u{2026}", ",", #selector(showSettings)), line,
+            e("Settings\u{2026}", ",", #selector(showSettings)), e("Install Terminal Integration\u{2026}", "", #selector(terminalIntegration)), line,
             e("Hide \(AppInfo.name)", "h", #selector(NSApplication.hide(_:))),
             e("Hide Others", "h", #selector(NSApplication.hideOtherApplications(_:)), [.command, .option]), line,
             e("Quit \(AppInfo.name)", "q", #selector(NSApplication.terminate(_:)))])
@@ -79,7 +79,7 @@ import FilesCore
 
     func validateMenuItem(_ i: NSMenuItem) -> Bool {
         guard let a = i.action else { return false }
-        if [#selector(showAbout), #selector(checkForUpdates), #selector(showSettings), #selector(newWindow)].contains(a) { return true }
+        if [#selector(showAbout), #selector(checkForUpdates), #selector(showSettings), #selector(terminalIntegration), #selector(newWindow)].contains(a) { return true }
         if a == #selector(newTab) { return true }
         if a == #selector(claude) { i.isHidden = AppState.shared.tools[.claude] == nil }
         if a == #selector(codex) { i.isHidden = AppState.shared.tools[.codex] == nil }
@@ -107,6 +107,7 @@ import FilesCore
     @objc func showAbout() { AboutWindow.show() }
     @objc func checkForUpdates() { UpdateWindow.check() }
     @objc func showSettings() { SettingsWindow.show() }
+    @objc func terminalIntegration() { TerminalIntegration.shared.showSetup() }
     @objc func newWindow() { BrowserWindowController.open(tabs: [BrowserTab(path: AppState.shared.source.home)]) }
     @objc func newTab() { if let model { model.newTab() } else { newWindow() } }
     @objc func newFolder() { files?.newFolder() }

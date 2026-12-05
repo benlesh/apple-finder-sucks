@@ -87,7 +87,7 @@ Not here: the default app for folders, because macOS 26 refuses it, and Full Dis
 
 Asked, not assumed (Ben, December 5, 2026; before that it was turned on for everyone). It is not part of the installing window: **the first time the installed app opens, it asks** which shell settings files to add the line to, with a checkbox for each: `.zshrc` (where `ZDOTDIR` says), the bash login file, and `.bashrc`. The login shell's main file starts ticked, and for bash also `.bashrc` if there is one. Skip changes nothing. Either answer is remembered, and after that Settings, Replace Finder, has a switch per file.
 
-- Each file gets one comment and one line. The line says nothing when the app is deleted. The file is written whole and swapped in, keeping its permissions. Code: `TerminalOpen.swift`, `TerminalOpenSwitch.swift`.
+- Each file gets one comment and one line. The line says nothing when the app is deleted. The file is written whole and swapped in, keeping its permissions. Code: `TerminalOpen.swift`, `TerminalIntegration.swift`.
 - fish isn't offered: `open.sh` is zsh and bash.
 - Someone who deletes the line doesn't get it back.
 - Only copies in `/Applications` or the person's own `Applications` do this. Builds and the installer test don't.
@@ -111,3 +111,12 @@ SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE=name scripts/release.sh
 - Installing in the real `/Applications`, and replacing an app there that is open.
 - The two settings. Only the order is tested, with pretend changes. `--rehearse-install` doesn't show their pages; `--install-snapshots` does.
 - An Intel Mac, and macOS 15.
+
+### Install Terminal Integration
+
+The app menu item. It opens the same window as the first-launch question, with every checkbox showing what is set up now: tick to add, untick to remove, and Apply changes only what differs. It also offers the `finder-sucks` command. A copy outside Applications says to move it first.
+
+- `finder-sucks` is `scripts/finder-sucks.sh`, copied into the app as `Contents/Resources/finder-sucks`. The command is a symlink to it at `/usr/local/bin/finder-sucks`, so updates keep it working and deleting the app leaves a dead link. It finds the app through the link (`${0:A}`), turns each path into a full path, and runs `open -a` on the app. Code: `TerminalCommand.swift`.
+- A link is only replaced or removed when it points into some `Apple Finder Sucks.app`. A file, or a link anywhere else, is someone else's: the checkbox is gray and nothing touches it.
+- When the folder isn't writable (the usual case; it belongs to root unless Homebrew for Intel owns it), the change runs through `osascript … with administrator privileges`, so macOS asks for the password in its own window. The command checks the link again as root before changing it. Its arguments go to AppleScript as `argv`, never as script text.
+- Never at launch: a password window nobody asked for looks like an attack.

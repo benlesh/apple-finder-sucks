@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 import AppKit
 import FilesCore
+import InstallerKit
 import SwiftUI
 
 @MainActor enum SettingsWindow {
@@ -24,7 +25,7 @@ struct SettingsView: View {
     }
     @State var page: Page
     @Bindable private var app = AppState.shared
-    private let terminalOpen = TerminalOpenSwitch.shared
+    private let terminalOpen = TerminalIntegration.shared
     @State private var checksForUpdates = Updater.checksAutomatically
 
     var body: some View {
@@ -52,8 +53,8 @@ struct SettingsView: View {
                 }
             } header: { Text("\u{201C}open\u{201D} in Terminal") }
             footer: {
-                Text(terminalOpen.error ?? TerminalOpenSwitch.explanation)
-                    .font(.system(size: 12)).foregroundStyle(terminalOpen.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).frame(maxWidth: .infinity, alignment: .leading)
+                Text(terminalOpen.openError ?? TerminalIntegration.openExplanation)
+                    .font(.system(size: 12)).foregroundStyle(terminalOpen.openError == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).frame(maxWidth: .infinity, alignment: .leading)
             }
             .task { await terminalOpen.refresh() }
             Section {
@@ -89,6 +90,24 @@ struct SettingsView: View {
             }
         case .terminal:
             Section { Picker("Open folders in", selection: $app.settings.terminal) { ForEach(["Terminal", "iTerm", "Ghostty", "Warp"], id: \.self) { Text($0) } } } footer: { Text("Claude and Codex open in Terminal for now.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
+            Section {
+                if let c = terminalOpen.command {
+                    LabeledContent {
+                        Button(terminalOpen.commandState == .installed ? "Remove" : "Install") { Task { await terminalOpen.setCommand(terminalOpen.commandState != .installed) } }
+                            .disabled(terminalOpen.commandState == .taken || terminalOpen.changingCommand)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c.link.path).font(.system(size: 13, design: .monospaced))
+                            Text(terminalOpen.commandStatus ?? "Not installed.").font(.system(size: 12)).foregroundStyle(.secondary)
+                        }
+                    }
+                } else { Text("Only the app in an Applications folder can do this.").foregroundStyle(.secondary) }
+            } header: { Text("The \u{201C}\(TerminalCommand.name)\u{201D} command") }
+            footer: {
+                Text(terminalOpen.commandError ?? terminalOpen.command.map { TerminalIntegration.commandExplanation($0) } ?? "")
+                    .font(.system(size: 12)).foregroundStyle(terminalOpen.commandError == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .task { await terminalOpen.refresh() }
         }
     }
     private func off(_ title: String, _ detail: String) -> some View {
