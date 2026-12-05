@@ -14,6 +14,7 @@ struct SavedSearch: Codable, Identifiable, Hashable { var id = UUID(); var name:
 
 struct Settings: Codable {
     var showHidden = true
+    /// No longer used: the Trash always asks. Kept so saved settings still read.
     var confirmTrash = true
     var returnKey = ReturnKeyAction.open
     var previewKinds: Set<FileKind> = [.image, .movie, .audio, .pdf, .document, .spreadsheet]

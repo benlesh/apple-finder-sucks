@@ -22,6 +22,31 @@ public struct TerminalOpen: Sendable {
         }
     }
 
+    /// Any settings file a shell like zsh or bash reads.
+    public init(app: URL, file: URL) { self.app = app; self.file = file }
+
+    /// The files the person can choose from: zsh's, the one bash reads in a new Terminal window, and ~/.bashrc.
+    /// Asks zsh where its settings are, because ~/.zshenv can move them. Not for the main thread.
+    public static func choices(app: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [TerminalOpen] {
+        let zsh = FileManager.default.isExecutableFile(atPath: "/bin/zsh") ? zshFolder("/bin/zsh") : nil
+        let files = [(zsh ?? home).appendingPathComponent(".zshrc")]
+            + [TerminalOpen(app: app, shell: "bash", home: home)?.file, home.appendingPathComponent(".bashrc")].compactMap { $0 }
+        var seen = Set<String>()
+        return files.filter { seen.insert($0.path).inserted }.map { TerminalOpen(app: app, file: $0) }
+    }
+    /// The shell the person's account starts, such as /bin/zsh.
+    public static var loginShell: String? { getpwuid(getuid()).flatMap { $0.pointee.pw_shell }.map { String(cString: $0) } }
+    /// Whether this shell reads the file.
+    public func isFor(shell: String) -> Bool {
+        let n = file.lastPathComponent
+        return (shell as NSString).lastPathComponent == "zsh" ? n == ".zshrc" : (shell as NSString).lastPathComponent == "bash" && n != ".zshrc"
+    }
+    public var exists: Bool { FileManager.default.fileExists(atPath: file.path) }
+    /// The path, with ~ for the home folder.
+    public func label(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String {
+        file.path.hasPrefix(home.path + "/") ? "~" + file.path.dropFirst(home.path.count) : file.path
+    }
+
     /// For the person using this Mac. Asks zsh where its settings are, because ~/.zshenv can move them. Not for the main thread.
     public static func forThisMac(app: URL) -> TerminalOpen? {
         guard let user = getpwuid(getuid()), let s = user.pointee.pw_shell else { return nil }

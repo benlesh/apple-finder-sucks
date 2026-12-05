@@ -139,7 +139,7 @@ The app checks GitHub for a new release quietly, about once a day. When there is
 
 ### Uninstall
 
-1. If `open` in Terminal is switched on, turn it off in **Settings** first. That removes what the app added to your `~/.zshrc` or bash login file. (Already deleted the app? Remove the two lines under the comment that mentions Apple Finder Sucks by hand.)
+1. If `open` in Terminal is switched on, turn it off in **Settings** first. That removes what the app added to your `~/.zshrc`, `~/.bashrc` or bash login file. (Already deleted the app? Remove the two lines under the comment that mentions Apple Finder Sucks by hand.)
 2. Quit the app and drag it from Applications to the Trash.
 3. Optionally, delete its settings: `defaults delete com.benlesh.apple-finder-sucks`.
 
@@ -154,7 +154,7 @@ The app has no accounts, no analytics and no telemetry. Here is everything it do
 | Runs `git` in folders that are Git repositories | When you browse them | To show branches and changes. Looking never runs the repository's hooks or programs; Git actions that change things run only when you click them |
 | Asks `api.github.com` for the latest release of this app | About once a day, and when you choose Check for Updates | Updates. Can be turned off |
 | Asks GitHub or GitLab which pull request a commit belongs to | Only when you right-click a file in a repository with a GitHub or GitLab remote | The **View in Pull Request** item. It uses your `gh` sign-in if you have one, and remembers the answer for a minute |
-| Adds a comment and one line to `~/.zshrc` or your bash login file | The first time it opens from Applications | So `open <folder>` in Terminal opens here. Turn it off in Settings and it's removed |
+| Adds a comment and one line to the shell settings files you pick (`~/.zshrc`, `~/.bashrc`, your bash login file) | Only if you say yes when it asks, the first time it opens from Applications | So `open <folder>` in Terminal opens here. Turn it off in Settings and it's removed |
 | Opens Terminal, iTerm, Ghostty, Warp, `claude` or `codex` | When you click those buttons | They run as normal programs in a terminal. The app sends nothing to them or to any AI service itself |
 
 ## Build from source

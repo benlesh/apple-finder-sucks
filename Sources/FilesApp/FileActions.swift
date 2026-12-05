@@ -132,20 +132,15 @@ import SwiftUI
     func trash() {
         let items = tab.selectedItems; guard !items.isEmpty else { return }
         if tab.path == app.source.trashPath, tab.search == nil { NSSound.beep(); return }
-        guard app.settings.confirmTrash, let w = model.window else { doTrash(items.map(\.path)); return }
+        // Always asks, because Delete on its own does this. There is no way to turn the question off.
+        guard let w = model.window else { return }
         let a = NSAlert()
         a.messageText = items.count == 1 ? "Move \u{201C}\(items[0].name)\u{201D} to the Trash?" : "Move \(items.count.formatted()) items to the Trash?"
         let bytes = items.compactMap(\.size).reduce(0, +)
         a.informativeText = (bytes > 0 ? "This frees \(Format.size(bytes)) once you empty the Trash. " : "") + "You can undo this with \u{2318}Z."
         if items.count > 1 { a.accessoryView = list(items) }
         a.addButton(withTitle: "Move to Trash"); a.addButton(withTitle: "Cancel")
-        a.showsSuppressionButton = true; a.suppressionButton?.title = "Don\u{2019}t ask again"
-        doTrash(items.map(\.path)) { answer in
-            a.beginSheetModal(for: w) { r in
-                if r == .alertFirstButtonReturn, a.suppressionButton?.state == .on { app.settings.confirmTrash = false }
-                answer(r == .alertFirstButtonReturn)
-            }
-        }
+        doTrash(items.map(\.path)) { answer in a.beginSheetModal(for: w) { r in answer(r == .alertFirstButtonReturn) } }
     }
     private func list(_ items: [FileItem]) -> NSView {
         let v = NSHostingView(rootView: VStack(alignment: .leading, spacing: 6) {

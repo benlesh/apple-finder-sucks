@@ -80,7 +80,7 @@ Decided later:
 | 7 | Search | Names and contents together, filters as chips, dot files included, saved searches |
 | 8 | Assistant | **Dropped.** Replaced by the Claude and Codex buttons |
 | 9 | Preview panel | Movie, audio, PDF and code |
-| 10 | Move to Trash | Confirmation with the item list and "Don't ask again" |
+| 10 | Move to Trash | Confirmation with the item list, every time (Ben: plain Delete trashes, so it can't be turned off) |
 | 11 | Right-click menu | Also shows dragging a folder into Favorites |
 | 12 | Replace Finder | Settings screen. **Out of date:** it has a "Folders and drives" switch that does not work for folders today |
 
