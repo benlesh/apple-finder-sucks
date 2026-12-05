@@ -70,7 +70,9 @@ Open a folder that's in a Git repository and the window knows:
 ### Made for the terminal crowd
 
 - **Open Terminal Here** (<kbd>⌃⌘T</kbd>) in Terminal, iTerm, Ghostty or Warp.
-- **`open ~/some/folder`** in your shell opens it here instead of Finder. The app sets this up for zsh and bash the first time it opens from Applications, and Settings can turn it off. `open -a Finder .` still gets you Finder.
+- **`open ~/some/folder`** in your shell opens it here instead of Finder, for zsh and bash. `open -a Finder .` still gets you Finder.
+- **`finder-sucks`** opens the folder you're in. Give it folders or files (`finder-sucks ~/src README.md`) and it opens those, with files selected in their folder. `finder-sucks --help` says the same.
+- Both are set up from **Apple Finder Sucks → Install Terminal Integration…**, which shows what's installed now, explains each change, and changes nothing until you click Apply. Untick something there to remove it. The app also asks about `open` once, the first time it opens from Applications.
 - **Open Claude Here** and **Open Codex Here** start those command line tools in the current folder. Each button only appears if you have the tool installed.
 - **Copy Content** in the right-click menu copies all the text in a file, `Makefile` and `.env` included.
 - **Copy Path** with <kbd>⌥⌘C</kbd>.
@@ -106,6 +108,22 @@ Honesty up front, so nobody downloads the wrong thing:
 1. Download `Apple-Finder-Sucks-<version>.zip` from the [latest release](https://github.com/benlesh/apple-finder-sucks/releases/latest). Safari unzips it for you; in other browsers, double-click the .zip.
 2. Open **Apple Finder Sucks**. See [Getting past Gatekeeper](#getting-past-gatekeeper) below, because macOS will refuse the first time.
 3. Drag the app onto Applications, or click the button. It installs itself, moves the download to the Trash, and opens.
+4. Optional: choose **Apple Finder Sucks → Install Terminal Integration…** to make `open <folder>` and the `finder-sucks` command work in Terminal. See [Terminal integration](#terminal-integration).
+
+### Terminal integration
+
+**Apple Finder Sucks → Install Terminal Integration…** sets up two things. Tick what you want and click **Apply**; untick something to remove it. Nothing changes until you click Apply, and the window shows what's installed now.
+
+- **`open <folder>` opens here.** One comment and one line go at the end of each shell settings file you tick (`~/.zshrc`, your bash login file, `~/.bashrc`). The line loads a small script inside the app that sends folders here and everything else to the normal `open`. The rest of the file is kept byte for byte, as are its permissions and a symlinked dotfile. If you delete the app, the line does nothing. zsh and bash only.
+- **The `finder-sucks` command.** A symlink at `/usr/local/bin/finder-sucks` (on every Mac's PATH) pointing to a script inside the app, so it follows the app through updates. macOS asks for your password because `/usr/local/bin` belongs to the system, unless it's already yours. It never replaces a `finder-sucks` that isn't from this app.
+
+```bash
+finder-sucks                 # the folder you're in
+finder-sucks ~/src ../notes  # those folders, each in a tab
+finder-sucks package.json    # its folder, with the file selected
+```
+
+Open a new terminal window afterwards. Both also have switches in **Settings** (Replace Finder, and Terminal).
 
 ### Getting past Gatekeeper
 
@@ -139,7 +157,7 @@ The app checks GitHub for a new release quietly, about once a day. When there is
 
 ### Uninstall
 
-1. If `open` in Terminal is switched on, turn it off in **Settings** first. That removes what the app added to your `~/.zshrc`, `~/.bashrc` or bash login file. (Already deleted the app? Remove the two lines under the comment that mentions Apple Finder Sucks by hand.)
+1. Open **Install Terminal Integration…** in the app menu, untick everything and click **Apply**. That removes the line from your `~/.zshrc`, `~/.bashrc` or bash login file, and the `finder-sucks` link. (Already deleted the app? Remove the two lines under the comment that mentions Apple Finder Sucks by hand, and run `rm /usr/local/bin/finder-sucks`, with `sudo` if it asks.)
 2. Quit the app and drag it from Applications to the Trash.
 3. Optionally, delete its settings: `defaults delete com.benlesh.apple-finder-sucks`.
 
@@ -154,7 +172,8 @@ The app has no accounts, no analytics and no telemetry. Here is everything it do
 | Runs `git` in folders that are Git repositories | When you browse them | To show branches and changes. Looking never runs the repository's hooks or programs; Git actions that change things run only when you click them |
 | Asks `api.github.com` for the latest release of this app | About once a day, and when you choose Check for Updates | Updates. Can be turned off |
 | Asks GitHub or GitLab which pull request a commit belongs to | Only when you right-click a file in a repository with a GitHub or GitLab remote | The **View in Pull Request** item. It uses your `gh` sign-in if you have one, and remembers the answer for a minute |
-| Adds a comment and one line to the shell settings files you pick (`~/.zshrc`, `~/.bashrc`, your bash login file) | Only if you say yes when it asks, the first time it opens from Applications | So `open <folder>` in Terminal opens here. Turn it off in Settings and it's removed |
+| Adds a comment and one line to the shell settings files you pick (`~/.zshrc`, `~/.bashrc`, your bash login file) | Only if you tick them and click Apply: when it asks, the first time it opens from Applications, or in Install Terminal Integration | So `open <folder>` in Terminal opens here. Untick it and it's removed |
+| Makes the symlink `/usr/local/bin/finder-sucks`, with your password | Only if you tick it in Install Terminal Integration, or click Install in Settings | The `finder-sucks` command. Untick it and the link is removed. Nothing else in that folder is touched |
 | Opens Terminal, iTerm, Ghostty, Warp, `claude` or `codex` | When you click those buttons | They run as normal programs in a terminal. The app sends nothing to them or to any AI service itself |
 
 ## Build from source
@@ -231,7 +250,7 @@ More reading:
 
 ## Roadmap
 
-**Done:** real files, tabs, four views, thumbnails, preview panel, path editing, sorting and grouping, favorites and drives, search, the Git menu, diff, history, blame, `open` from the terminal, the self-installer and updates.
+**Done:** real files, tabs, four views, thumbnails, preview panel, path editing, sorting and grouping, favorites and drives, search, the Git menu, diff, history, blame, `open` from the terminal, the self-installer, updates, and the `finder-sucks` command.
 
 **Next:**
 
