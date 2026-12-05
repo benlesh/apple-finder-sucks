@@ -62,6 +62,7 @@ public enum UpdateMachine {
             .on(.latest, from: .checkingQuietly, to: .idle),
             .on(.failed, from: .checkingQuietly, to: .idle),
             .on(.check, from: .checkingQuietly, to: .checking),
+            .on(.cancel, from: .checkingQuietly, to: .idle, do: forget),
             .on(.skip, from: .available, to: .idle, do: .init("remember to skip it") { c, _, out in
                 if let v = c.release?.version { out.append(.skip(v)); c = Context(current: c.current, skipped: v) } }),
             .on(.update, from: .available, to: .downloading),
@@ -71,7 +72,7 @@ public enum UpdateMachine {
             .on(.failed, from: .checking, .downloading, .installing, to: .failed, do: .init("remember the error") { c, e, _ in if case .failed(let m) = e { c.error = m } }),
             .on(.failed, from: .restarting, to: .failed, do: .init("remember the error") { c, e, _ in if case .failed(let m) = e { c.error = m } }),
             // Not while installing: the swap can't be stopped halfway.
-            .on(.cancel, from: .checking, .checkingQuietly, .upToDate, .available, to: .idle, do: forget),
+            .on(.cancel, from: .checking, .upToDate, .available, to: .idle, do: forget),
             .on(.cancel, from: .downloading, .failed, to: .idle, do: forget),
         ])
 }

@@ -27,7 +27,7 @@ Anything with more than a simple on and off goes in a finite state machine, in t
 | File job | Ask, do it, show an error. One per change to files |
 | Dragging a tab | Reorder, pull out, carry a window |
 | Side panel | Preview open, closed or automatic |
-| App update | Check for Updates: ask, download, install, restart |
+| App update | Check for Updates, or a quiet daily check: ask, download, install, restart |
 | Installer | The app installing itself: dragging or clicking, settings, throwing away the download |
 | Sort options, Notice, Player | Small ones |
 
