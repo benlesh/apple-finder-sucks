@@ -46,14 +46,16 @@ struct SettingsView: View {
         switch page {
         case .finder:
             Section {
-                Toggle(isOn: Binding(get: { terminalOpen.isOn }, set: { terminalOpen.set($0) })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\u{201C}open\u{201D} in Terminal")
-                        Text(terminalOpen.error ?? "Typing \u{201C}open\u{201D} and a folder opens it here. Works in new terminal windows, with zsh and bash. To get Finder anyway, type \u{201C}open -a Finder\u{201D} and the folder.")
-                            .font(.system(size: 12)).foregroundStyle(terminalOpen.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                    }
-                }.disabled(terminalOpen.setup == nil).task { await terminalOpen.refresh() }
+                if terminalOpen.files.isEmpty { Text("Only the app in an Applications folder can do this.").foregroundStyle(.secondary) }
+                ForEach(terminalOpen.files, id: \.file) { f in
+                    Toggle(f.label(), isOn: Binding(get: { terminalOpen.isOn(f) }, set: { terminalOpen.set(f, $0) }))
+                }
+            } header: { Text("\u{201C}open\u{201D} in Terminal") }
+            footer: {
+                Text(terminalOpen.error ?? TerminalOpenSwitch.explanation)
+                    .font(.system(size: 12)).foregroundStyle(terminalOpen.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .task { await terminalOpen.refresh() }
             Section {
                 off("Folders opened by other apps", "A small helper notices the Finder window, opens the same folder here, and closes that window.")
                 off("\u{201C}Show in Finder\u{201D} in other apps", "Opens the folder here with the file selected.")
@@ -64,7 +66,6 @@ struct SettingsView: View {
             Section {
                 Picker("Return key", selection: $app.settings.returnKey) { Text("Opens the selected item").tag(ReturnKeyAction.open); Text("Renames it, like Finder").tag(ReturnKeyAction.rename) }
                 Toggle("Show hidden files", isOn: Binding(get: { app.settings.showHidden }, set: { _ in toggleHidden() }))
-                Toggle("Ask before moving items to the Trash", isOn: $app.settings.confirmTrash)
             }
             Section {
                 Toggle(isOn: Binding(get: { checksForUpdates }, set: { checksForUpdates = $0; Updater.checksAutomatically = $0 })) {

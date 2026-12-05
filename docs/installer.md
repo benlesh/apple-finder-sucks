@@ -85,9 +85,10 @@ Not here: the default app for folders, because macOS 26 refuses it, and Full Dis
 
 ### `open` in a terminal
 
-On for everyone (Ben, December 4, 2026). It is not in the list above, and not part of the installing window: **the app turns it on the first time it opens from Applications**, so people who get it through an update have it too. It says so in a short message. After that the switch in Settings, Replace Finder, decides.
+Asked, not assumed (Ben, December 5, 2026; before that it was turned on for everyone). It is not part of the installing window: **the first time the installed app opens, it asks** which shell settings files to add the line to, with a checkbox for each: `.zshrc` (where `ZDOTDIR` says), the bash login file, and `.bashrc`. Files that exist, and the login shell's, start ticked. Skip changes nothing. Either answer is remembered, and after that Settings, Replace Finder, has a switch per file.
 
-- It adds one commented line to `.zshrc`, or for bash to the login file that is already there. It says nothing when the app is deleted. Code: `TerminalOpen.swift`.
+- Each file gets one comment and one line. The line says nothing when the app is deleted. The file is written whole and swapped in, keeping its permissions. Code: `TerminalOpen.swift`, `TerminalOpenSwitch.swift`.
+- fish isn't offered: `open.sh` is zsh and bash.
 - Someone who deletes the line doesn't get it back.
 - Only copies in `/Applications` or the person's own `Applications` do this. Builds and the installer test don't.
 - fish and other shells are not supported. The switch is gray there.
