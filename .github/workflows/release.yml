@@ -87,7 +87,14 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
         run: |
-          if [[ "${{ needs.decide.outputs.publish }}" == true ]]; then scripts/release.sh --publish; else scripts/release.sh; fi
+          if [[ "${{ needs.decide.outputs.publish }}" == true ]]; then
+            # Merges close together: the run for the newest one publishes, so the older ones stop here instead of failing.
+            git fetch --quiet origin main
+            if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+              echo "main has moved on since this merge. The run for the newest merge publishes v${{ needs.decide.outputs.version }}." >> "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+            scripts/release.sh --publish
+          else scripts/release.sh; fi
 
       - name: Keep the trial build
         if: needs.decide.outputs.publish != 'true'
