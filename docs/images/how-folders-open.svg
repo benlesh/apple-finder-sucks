@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="586" viewBox="0 0 1200 586" role="img" aria-labelledby="t d"><title id="t">How a folder reaches Apple Finder Sucks today</title><desc id="d">open ~/Projects: Works today. A tiny open() wrapper ships in the app. open -a, Open With, drop on Dock icon: Works today. Only open -a has been tried. “Show in Finder”: Planned. Worked in a prototype, not switched on yet. Double-click a folder, Dock stacks, Spotlight: Blocked by macOS 26. Finder owns folders. Workaround in progress. Desktop, Trash, Open and Save dialogs: Always Finder. No app can take these over.</desc>
+<style>
+.f{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.bg{fill:#ffffff}.card{fill:#f6f8fa;stroke:#d0d7de}.t{fill:#1f2328}.s{fill:#59636e}.ln{stroke:#8c959f}
+.app{fill:#0969da}.appt{fill:#ffffff}
+.ok{fill:#dafbe1;stroke:#1a7f37}.okt{fill:#1a7f37}
+.wip{fill:#fff8c5;stroke:#9a6700}.wipt{fill:#9a6700}
+.no{fill:#ffebe9;stroke:#cf222e}.not{fill:#cf222e}
+.fin{fill:#eaeef2;stroke:#8c959f}
+@media (prefers-color-scheme: dark){
+.bg{fill:#0d1117}.card{fill:#161b22;stroke:#30363d}.t{fill:#e6edf3}.s{fill:#9198a1}.ln{stroke:#6e7681}
+.app{fill:#1f6feb}
+.ok{fill:#12261e;stroke:#3fb950}.okt{fill:#3fb950}
+.wip{fill:#272115;stroke:#d29922}.wipt{fill:#d29922}
+.no{fill:#25171c;stroke:#f85149}.not{fill:#f85149}
+.fin{fill:#21262d;stroke:#6e7681}
+}
+</style>
+<rect class="bg" width="1200" height="586" rx="16"/>
+<g class="f"><text class="t" x="40" y="52" font-size="26" font-weight="700">How a folder reaches the app today</text><text class="s" x="40" y="80" font-size="16">macOS 26 doesn’t let any app replace Finder as the folder opener, so each route is handled on its own.</text></g>
+<rect class="card" x="40" y="104" width="470" height="72" rx="12"/>
+<text class="f s" x="60" y="132" font-size="14" font-weight="600" letter-spacing=".5">TERMINAL</text>
+<text class="f t" x="60" y="158" font-size="18" font-weight="600">open ~/Projects</text>
+<path class="ln" d="M512 140 H592" stroke-width="2.5" fill="none" stroke-dasharray="0"/><path class="ln" d="M584 133 L594 140 L584 147" stroke-width="2.5" fill="none"/>
+<rect class="app" x="600" y="116" width="210" height="48" rx="12"/><text class="f appt" x="705" y="146" font-size="17" font-weight="700" text-anchor="middle">Apple Finder Sucks</text>
+<rect class="ok" x="836" y="112" width="320" height="56" rx="10" stroke-width="1.5"/>
+<text class="f okt" x="852" y="135" font-size="16" font-weight="700">Works today</text>
+<text class="f s" x="852" y="156" font-size="13">A tiny open() wrapper ships in the app</text>
+<rect class="card" x="40" y="196" width="470" height="72" rx="12"/>
+<text class="f s" x="60" y="224" font-size="14" font-weight="600" letter-spacing=".5">OTHER APPS</text>
+<text class="f t" x="60" y="250" font-size="18" font-weight="600">open -a, Open With, drop on Dock icon</text>
+<path class="ln" d="M512 232 H592" stroke-width="2.5" fill="none" stroke-dasharray="0"/><path class="ln" d="M584 225 L594 232 L584 239" stroke-width="2.5" fill="none"/>
+<rect class="app" x="600" y="208" width="210" height="48" rx="12"/><text class="f appt" x="705" y="238" font-size="17" font-weight="700" text-anchor="middle">Apple Finder Sucks</text>
+<rect class="ok" x="836" y="204" width="320" height="56" rx="10" stroke-width="1.5"/>
+<text class="f okt" x="852" y="227" font-size="16" font-weight="700">Works today</text>
+<text class="f s" x="852" y="248" font-size="13">Only open -a has been tried</text>
+<rect class="card" x="40" y="288" width="470" height="72" rx="12"/>
+<text class="f s" x="60" y="316" font-size="14" font-weight="600" letter-spacing=".5">OTHER APPS</text>
+<text class="f t" x="60" y="342" font-size="18" font-weight="600">“Show in Finder”</text>
+<path class="ln" d="M512 324 H592" stroke-width="2.5" fill="none" stroke-dasharray="6 5"/><path class="ln" d="M584 317 L594 324 L584 331" stroke-width="2.5" fill="none"/>
+<rect class="app" x="600" y="300" width="210" height="48" rx="12"/><text class="f appt" x="705" y="330" font-size="17" font-weight="700" text-anchor="middle">Apple Finder Sucks</text>
+<rect class="wip" x="836" y="296" width="320" height="56" rx="10" stroke-width="1.5"/>
+<text class="f wipt" x="852" y="319" font-size="16" font-weight="700">Planned</text>
+<text class="f s" x="852" y="340" font-size="13">Worked in a prototype, not switched on yet</text>
+<rect class="card" x="40" y="380" width="470" height="72" rx="12"/>
+<text class="f s" x="60" y="408" font-size="14" font-weight="600" letter-spacing=".5">ANYWHERE</text>
+<text class="f t" x="60" y="434" font-size="18" font-weight="600">Double-click a folder, Dock stacks, Spotlight</text>
+<path class="ln" d="M512 416 H592" stroke-width="2.5" fill="none" stroke-dasharray="0"/><path class="ln" d="M584 409 L594 416 L584 423" stroke-width="2.5" fill="none"/>
+<rect class="fin" x="600" y="392" width="210" height="48" rx="12"/><text class="f t" x="705" y="422" font-size="17" font-weight="700" text-anchor="middle">Finder</text>
+<rect class="no" x="836" y="388" width="320" height="56" rx="10" stroke-width="1.5"/>
+<text class="f not" x="852" y="411" font-size="16" font-weight="700">Blocked by macOS 26</text>
+<text class="f s" x="852" y="432" font-size="13">Finder owns folders. Workaround in progress</text>
+<rect class="card" x="40" y="472" width="470" height="72" rx="12"/>
+<text class="f s" x="60" y="500" font-size="14" font-weight="600" letter-spacing=".5">SYSTEM</text>
+<text class="f t" x="60" y="526" font-size="18" font-weight="600">Desktop, Trash, Open and Save dialogs</text>
+<path class="ln" d="M512 508 H592" stroke-width="2.5" fill="none" stroke-dasharray="0"/><path class="ln" d="M584 501 L594 508 L584 515" stroke-width="2.5" fill="none"/>
+<rect class="fin" x="600" y="484" width="210" height="48" rx="12"/><text class="f t" x="705" y="514" font-size="17" font-weight="700" text-anchor="middle">Finder</text>
+<rect class="no" x="836" y="480" width="320" height="56" rx="10" stroke-width="1.5"/>
+<text class="f not" x="852" y="503" font-size="16" font-weight="700">Always Finder</text>
+<text class="f s" x="852" y="524" font-size="13">No app can take these over</text>
+</svg>

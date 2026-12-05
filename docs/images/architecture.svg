@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="t d"><title id="t">How the code is organized</title><desc id="d">FilesApp, the AppKit and SwiftUI windows, depends on FilesLogic, InstallerKit, FilesCore and StateMachine. FilesLogic holds the state machines and depends on FilesCore and StateMachine. InstallerKit depends on FilesLogic. MachineGraphs draws the state graphs from FilesLogic.</desc>
+<style>
+.f{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.bg{fill:#ffffff}.card{fill:#f6f8fa;stroke:#d0d7de}.t{fill:#1f2328}.s{fill:#59636e}.ln{stroke:#8c959f}
+.app{fill:#0969da}.appt{fill:#ffffff}
+.ok{fill:#dafbe1;stroke:#1a7f37}.okt{fill:#1a7f37}
+.wip{fill:#fff8c5;stroke:#9a6700}.wipt{fill:#9a6700}
+.no{fill:#ffebe9;stroke:#cf222e}.not{fill:#cf222e}
+.fin{fill:#eaeef2;stroke:#8c959f}
+@media (prefers-color-scheme: dark){
+.bg{fill:#0d1117}.card{fill:#161b22;stroke:#30363d}.t{fill:#e6edf3}.s{fill:#9198a1}.ln{stroke:#6e7681}
+.app{fill:#1f6feb}
+.ok{fill:#12261e;stroke:#3fb950}.okt{fill:#3fb950}
+.wip{fill:#272115;stroke:#d29922}.wipt{fill:#d29922}
+.no{fill:#25171c;stroke:#f85149}.not{fill:#f85149}
+.fin{fill:#21262d;stroke:#6e7681}
+}
+</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#8c959f"/></marker></defs>
+<rect class="bg" width="1200" height="520" rx="16"/>
+<g class="f"><text class="t" x="40" y="52" font-size="26" font-weight="700">How the code is organized</text><text class="s" x="40" y="80" font-size="16">One Swift package. Arrows point at what a module builds on.</text></g>
+<line class="ln" x1="600.0" y1="194" x2="190.0" y2="250" stroke-width="2.5" marker-end="url(#ar)"/>
+<line class="ln" x1="600.0" y1="194" x2="600.0" y2="250" stroke-width="2.5" marker-end="url(#ar)"/>
+<line class="ln" x1="340" y1="292" x2="450" y2="292" stroke-width="2.5" marker-end="url(#ar)"/>
+<line class="ln" x1="860" y1="292" x2="750" y2="292" stroke-width="2.5" marker-end="url(#ar)"/>
+<line class="ln" x1="600.0" y1="334" x2="410.0" y2="400" stroke-width="2.5" marker-end="url(#ar)"/>
+<line class="ln" x1="600.0" y1="334" x2="790.0" y2="400" stroke-width="2.5" marker-end="url(#ar)"/>
+<rect class="app" x="330" y="110" width="540" height="84" rx="14" stroke-width="1.5"/>
+<text class="m appt" x="600.0" y="142" font-size="19" font-weight="700" text-anchor="middle">FilesApp</text>
+<text class="f appt" x="600.0" y="165" font-size="15" text-anchor="middle">Windows, tabs, lists, panels</text>
+<text class="f appt" x="600.0" y="184" font-size="13" text-anchor="middle" opacity=".85">AppKit + SwiftUI · the executable</text>
+<rect class="card" x="40" y="250" width="300" height="84" rx="14" stroke-width="1.5"/>
+<text class="m t" x="190.0" y="282" font-size="19" font-weight="700" text-anchor="middle">InstallerKit</text>
+<text class="f t" x="190.0" y="305" font-size="15" text-anchor="middle">The app installing itself</text>
+<text class="f s" x="190.0" y="324" font-size="13" text-anchor="middle" opacity=".85">copy, swap, shell setup</text>
+<rect class="card" x="450" y="250" width="300" height="84" rx="14" stroke-width="1.5"/>
+<text class="m t" x="600.0" y="282" font-size="19" font-weight="700" text-anchor="middle">FilesLogic</text>
+<text class="f t" x="600.0" y="305" font-size="15" text-anchor="middle">Every state machine</text>
+<text class="f s" x="600.0" y="324" font-size="13" text-anchor="middle" opacity=".85">folder, search, Git, update, installer…</text>
+<rect class="card" x="860" y="250" width="300" height="84" rx="14" stroke-width="1.5"/>
+<text class="m t" x="1010.0" y="282" font-size="19" font-weight="700" text-anchor="middle">MachineGraphs</text>
+<text class="f t" x="1010.0" y="305" font-size="15" text-anchor="middle">Draws docs/machines</text>
+<text class="f s" x="1010.0" y="324" font-size="13" text-anchor="middle" opacity=".85">Graphviz graphs from the rules</text>
+<rect class="card" x="250" y="400" width="320" height="84" rx="14" stroke-width="1.5"/>
+<text class="m t" x="410.0" y="432" font-size="19" font-weight="700" text-anchor="middle">FilesCore</text>
+<text class="f t" x="410.0" y="455" font-size="15" text-anchor="middle">Files, Git, search, sorting</text>
+<text class="f s" x="410.0" y="474" font-size="13" text-anchor="middle" opacity=".85">real disk and sample disk</text>
+<rect class="card" x="630" y="400" width="320" height="84" rx="14" stroke-width="1.5"/>
+<text class="m t" x="790.0" y="432" font-size="19" font-weight="700" text-anchor="middle">StateMachine</text>
+<text class="f t" x="790.0" y="455" font-size="15" text-anchor="middle">The engine</text>
+<text class="f s" x="790.0" y="474" font-size="13" text-anchor="middle" opacity=".85">pure next(state, event) + actors</text>
+</svg>
