@@ -24,6 +24,8 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp assets/AppIcon.icns assets/installer/jobs-*.png "$app/Contents/Resources/"
 cp scripts/open.sh "$app/Contents/Resources/"
+# The finder-sucks command. Install Terminal Integration links to it (TerminalCommand.swift).
+install -m 755 scripts/finder-sucks.sh "$app/Contents/Resources/finder-sucks"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 cp "$bin" "$app/Contents/MacOS/$name"
 cat > "$app/Contents/Info.plist" <<P
