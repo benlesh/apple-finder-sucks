@@ -128,8 +128,16 @@ import FilesLogic
         d.tab.selection = Set(d.tab.visibleItems.prefix(2).map(\.path)); d.togglePreview(); d.togglePreview()
         await wait(); save(dw, "13-large-dark", out)
         d.tab.viewMode = .details; d.tab.selection = Set(d.tab.visibleItems.filter { $0.kind == .movie }.prefix(1).map(\.path)); d.togglePreview()
-        await wait(); save(dw, "14-details-dark", out); dw.close()
-        for p in [SettingsView.Page.finder, .previews] {
+        await wait(); save(dw, "14-details-dark", out)
+        // Install Terminal Integration, for a made-up installed copy in the sample home.
+        TerminalIntegration.shared.useSample(home: h)
+        dw.appearance = NSAppearance(named: .aqua)
+        for first in [true, false] {
+            TerminalIntegration.shared.ask(firstTime: first); await wait(1000)
+            if let s = dw.attachedSheet { save(s, first ? "22-terminal-first" : "22-terminal-menu", out); dw.endSheet(s) }
+        }
+        dw.close()
+        for p in [SettingsView.Page.finder, .previews, .terminal] {
             SettingsWindow.show(p); await wait(); if let s = SettingsWindow.window { save(s, "15-settings-\(p)", out); s.close() }
         }
         NSApp.mainMenu?.item(at: 0)?.submenu?.performActionForItem(at: 0) // About, through its menu item

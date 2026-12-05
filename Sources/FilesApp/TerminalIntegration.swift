@@ -22,6 +22,8 @@ import Observation
     private(set) var commandError: String?
     /// Set once the person has been asked, whatever they answered. Older versions set it when they turned the line on by themselves.
     @ObservationIgnored private let key = "terminalOpen.turnedOnOnce"
+    /// The folder shown as ~ in the file names. Only `useSample` changes it.
+    @ObservationIgnored private var labelHome = FileManager.default.homeDirectoryForCurrentUser
 
     /// Only an installed copy can do this: the line and the link both point into the app, and a build or a download moves or goes away.
     var isAvailable: Bool { command != nil }
@@ -46,6 +48,18 @@ import Observation
     }
 
     func isOn(_ f: TerminalOpen) -> Bool { on.contains(f.file) }
+    /// The file's path, with ~ for the home folder.
+    func label(_ f: TerminalOpen) -> String { f.label(home: labelHome) }
+
+    /// For --snapshots only: a made-up installed copy and the sample home, so the pictures never show this Mac's own files.
+    /// Nothing on disk is read for the choices or changed; Apply is never pressed.
+    func useSample(home: String) {
+        let h = URL(fileURLWithPath: home, isDirectory: true), app = URL(fileURLWithPath: "/Applications/\(AppInfo.name).app")
+        labelHome = h
+        files = [".zshrc", ".bashrc", ".bash_profile"].map { TerminalOpen(app: app, file: h.appendingPathComponent($0)) }
+        on = []
+        command = TerminalCommand(app: app); commandState = .missing
+    }
     func set(_ f: TerminalOpen, _ value: Bool) {
         do { try value ? f.turnOn() : f.turnOff(); openError = nil } catch { openError = error.localizedDescription }
         if f.isOn { on.insert(f.file) } else { on.remove(f.file) }
@@ -97,7 +111,7 @@ import Observation
         }
     }
 
-    private func ask(firstTime: Bool) {
+    func ask(firstTime: Bool) {
         guard let command else { return }
         let shell = TerminalOpen.loginShell ?? "/bin/zsh"
         let a = NSAlert()
@@ -110,7 +124,7 @@ import Observation
             t.preferredMaxLayoutWidth = width; return t
         }
         let boxes = files.map { f in
-            let b = NSButton(checkboxWithTitle: f.label() + (isOn(f) ? " (on now)" : f.exists ? "" : " (will be created)"), target: nil, action: nil)
+            let b = NSButton(checkboxWithTitle: label(f) + (isOn(f) ? " (on now)" : f.exists ? "" : " (will be created)"), target: nil, action: nil)
             // The first time: the files the person's own shell reads, its main one always, and .bashrc only when they already have one.
             b.state = (firstTime ? f.isFor(shell: shell) && (f.exists || f.file.lastPathComponent != ".bashrc") : isOn(f)) ? .on : .off
             return b
@@ -130,7 +144,7 @@ import Observation
         a.accessoryView = stack
         a.addButton(withTitle: "Apply"); a.addButton(withTitle: firstTime ? "Skip" : "Cancel")
         present(a) { [self] r in
-            if firstTime { UserDefaults.standard.set(true, forKey: key) }
+            if firstTime, AppState.shared.persists { UserDefaults.standard.set(true, forKey: key) }
             guard r == .alertFirstButtonReturn else { return }
             let wanted = Array(zip(files, boxes.map { $0.state == .on })), want = commandBox.isEnabled ? commandBox.state == .on : nil
             Task { await apply(files: wanted, command: want) }

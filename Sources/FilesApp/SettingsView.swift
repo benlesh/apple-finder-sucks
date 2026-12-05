@@ -49,7 +49,7 @@ struct SettingsView: View {
             Section {
                 if terminalOpen.files.isEmpty { Text("Only the app in an Applications folder can do this.").foregroundStyle(.secondary) }
                 ForEach(terminalOpen.files, id: \.file) { f in
-                    Toggle(f.label(), isOn: Binding(get: { terminalOpen.isOn(f) }, set: { terminalOpen.set(f, $0) }))
+                    Toggle(terminalOpen.label(f), isOn: Binding(get: { terminalOpen.isOn(f) }, set: { terminalOpen.set(f, $0) }))
                 }
             } header: { Text("\u{201C}open\u{201D} in Terminal") }
             footer: {

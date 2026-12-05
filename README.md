@@ -29,6 +29,14 @@
 
 It's written in Swift with AppKit and SwiftUI. No Electron, no web view, no account, no telemetry.
 
+<p align="center">
+  <img src="docs/images/screenshots/details.png" alt="A window with tabs, a sidebar of favorites and drives, a list of files in Downloads, and a preview of the selected image" width="100%">
+  <br><sub>Tabs, an editable path bar, dot files shown, and a preview panel</sub>
+</p>
+
+> [!NOTE]
+> Every screenshot in this README is taken by the app's own `--snapshots` mode, which runs on a built-in set of made-up sample files. No real folders appear in them.
+
 > [!WARNING]
 > This is an early, one-person project that works on your **real files**: it moves, renames and deletes them. It comes with **no warranty of any kind**. Keep backups. See [No warranty](#no-warranty).
 
@@ -49,13 +57,36 @@ This app is what Finder would be if it were built for the person who keeps three
 - **Better sorting.** Several sort levels, folders first, group by kind, and each folder remembers its own order. <kbd>⌘J</kbd>.
 - **Sidebar** with your favorites on top (drag folders in), then drives, thumb drives and cloud drives, with eject buttons.
 
+<p align="center">
+  <img src="docs/images/screenshots/path-editing.png" alt="The path bar being edited, with recent folders suggested below it" width="49%">
+  <img src="docs/images/screenshots/grouped.png" alt="Files grouped by kind: folders, images, audio, documents and code" width="49%">
+  <br><sub>Typing a path with suggestions · grouping by kind</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/medium-icons.png" alt="Medium icons with picture thumbnails" width="49%">
+  <img src="docs/images/screenshots/large-dark.png" alt="Large icons in dark mode with picture and movie thumbnails" width="49%">
+  <br><sub>Medium icons · large icons in dark mode</sub>
+</p>
+
 ### Preview panel
 
 Images, movies, audio, PDFs, documents and code, right next to the list. Choose which kinds open the panel on their own in Settings, or toggle it with <kbd>⌥⌘P</kbd>. <kbd>Space</kbd> is still Quick Look.
 
+<p align="center">
+  <img src="docs/images/screenshots/code-preview.png" alt="A shell script shown in the preview panel" width="49%">
+  <img src="docs/images/screenshots/details-dark.png" alt="A movie preview with its dimensions, length and codec, in dark mode" width="49%">
+  <br><sub>Code preview · movie preview in dark mode</sub>
+</p>
+
 ### Search that finds your stuff
 
 Spotlight skips dot files and most project files. (In one measured folder it found 2,653 of 216,063 `package.json` files.) This app reads the disk itself: names and contents together, dot files included, with filters as chips you can remove. Results show up right in the tab, and leaving search takes you back to the folder.
+
+<p align="center">
+  <img src="docs/images/screenshots/search.png" alt="A search for invoice showing name matches, matches inside files with the matching line, and a PDF preview" width="100%">
+  <br><sub>Name matches and matches inside files, with the line that matched</sub>
+</p>
 
 ### Git, built in
 
@@ -66,6 +97,24 @@ Open a folder that's in a Git repository and the window knows:
 - **Diff, History and Blame** in the side panel, for files and folders. Click who changed a line to jump to that commit.
 - **Right-click:** Git Diff, Git Add, Commit This File, Stash This File, Add to .gitignore, Discard Changes, View on GitHub, View in Pull Request, Copy GitHub Link.
 - Discarding is undoable with <kbd>⌘Z</kbd>. Push is never forced. Looking at a folder never runs that repository's hooks or programs.
+
+<p align="center">
+  <img src="docs/images/screenshots/git.png" alt="A Git repository folder with a Git column showing untracked, ignored, staged and changed files, and the branch button in the path bar" width="100%">
+  <br><sub>The Git column and the branch button</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/git-menu.png" alt="The branch menu with commit, stash, pull, push, fetch and switch branch" width="32%">
+  <img src="docs/images/screenshots/git-commit.png" alt="The commit window with a checklist of changed files and a message box" width="58%">
+  <br><sub>The branch menu · committing</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/diff.png" alt="The Diff tab showing added and removed lines of README.md" width="32%">
+  <img src="docs/images/screenshots/history.png" alt="The History tab listing commits for README.md" width="32%">
+  <img src="docs/images/screenshots/blame.png" alt="The Blame tab showing who last changed each line" width="32%">
+  <br><sub>Diff · History · Blame</sub>
+</p>
 
 ### Made for the terminal crowd
 
@@ -81,9 +130,20 @@ Open a folder that's in a Git repository and the window knows:
 
 Move to Trash with a confirmation that lists what's going (and Undo), rename with <kbd>F2</kbd>, new folder, duplicate, Get Info, multi-select with the usual modifier keys, light and dark mode that follows the system, and every control labeled for VoiceOver.
 
+<p align="center">
+  <img src="docs/images/screenshots/trash-confirm.png" alt="A confirmation asking to move 3 items to the Trash, listing them" width="49%">
+  <img src="docs/images/screenshots/settings.png" alt="Settings, on the Replace Finder page" width="49%">
+  <br><sub>Trash asks first and lists what's going · Settings</sub>
+</p>
+
 ### Installing is a joke (on purpose)
 
 There's no installer and no disk image. Open the downloaded app and it offers to install itself: drag it onto the Applications folder, or press a perfectly normal button. A familiar face in the corner has opinions about which one you pick. Either way it copies itself into Applications and throws the download away.
+
+<p align="center">
+  <img src="docs/images/screenshots/install-choose-dark.png" alt="The install window in dark mode: drag the app onto Applications, or press a perfectly normal button" width="70%">
+  <br><sub>The install window. You can guess which option the app finds weird.</sub>
+</p>
 
 ## What it isn't
 
@@ -110,6 +170,16 @@ Honesty up front, so nobody downloads the wrong thing:
 3. Drag the app onto Applications, or click the button. It installs itself, moves the download to the Trash, and opens.
 4. Optional: choose **Apple Finder Sucks → Install Terminal Integration…** to make `open <folder>` and the `finder-sucks` command work in Terminal. See [Terminal integration](#terminal-integration).
 
+<p align="center">
+  <img src="docs/images/screenshots/install-choose.png" alt="The install window: drag Apple Finder Sucks onto Applications, or press Click To Install" width="70%">
+  <br><sub>Step 3: drag onto Applications, or click the button</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/install-progress.png" alt="The installing screen with a progress bar and a note to click Allow if the Mac asks about a folder" width="70%">
+  <br><sub>While it installs: if macOS asks about a folder, click Allow</sub>
+</p>
+
 ### Terminal integration
 
 **Apple Finder Sucks → Install Terminal Integration…** sets up two things. Tick what you want and click **Apply**; untick something to remove it. Nothing changes until you click Apply, and the window shows what's installed now.
@@ -124,6 +194,12 @@ finder-sucks package.json    # its folder, with the file selected
 ```
 
 Open a new terminal window afterwards. Both also have switches in **Settings** (Replace Finder, and Terminal).
+
+<p align="center">
+  <img src="docs/images/screenshots/terminal-menu.png" alt="The Terminal Integration sheet: checkboxes for ~/.zshrc, ~/.bashrc and ~/.bash_profile, and one for /usr/local/bin/finder-sucks, with Cancel and Apply" width="49%">
+  <img src="docs/images/screenshots/settings-terminal.png" alt="Settings, Terminal page: which terminal app to use, and the finder-sucks command with an Install button" width="49%">
+  <br><sub>Step 4: pick what to set up, then Apply · the same switches live in Settings</sub>
+</p>
 
 ### Getting past Gatekeeper
 
@@ -154,6 +230,11 @@ shasum -a 256 ~/Downloads/Apple-Finder-Sucks-*.zip
 ### Updates
 
 The app checks GitHub for a new release quietly, about once a day. When there is one, a download button appears at the end of the toolbar. Nothing is downloaded or installed until you click **Update**. You can also choose **Check for Updates…** in the app menu, and turn the automatic check off in **Settings → General**. Before swapping itself, the app checks the download's SHA-256 against GitHub's and verifies its code signature ([details](docs/updates.md)).
+
+<p align="center">
+  <img src="docs/images/screenshots/update.png" alt="The Software Update window saying version 0.2.0 is available, with release notes and Skip, Not Now and Update buttons" width="55%">
+  <br><sub>What an available update looks like</sub>
+</p>
 
 ### Uninstall
 
