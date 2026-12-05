@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State var page: Page
     @Bindable private var app = AppState.shared
     private let terminalOpen = TerminalOpenSwitch.shared
+    @State private var checksForUpdates = Updater.checksAutomatically
 
     var body: some View {
         HStack(spacing: 0) {
@@ -64,6 +65,14 @@ struct SettingsView: View {
                 Picker("Return key", selection: $app.settings.returnKey) { Text("Opens the selected item").tag(ReturnKeyAction.open); Text("Renames it, like Finder").tag(ReturnKeyAction.rename) }
                 Toggle("Show hidden files", isOn: Binding(get: { app.settings.showHidden }, set: { _ in toggleHidden() }))
                 Toggle("Ask before moving items to the Trash", isOn: $app.settings.confirmTrash)
+            }
+            Section {
+                Toggle(isOn: Binding(get: { checksForUpdates }, set: { checksForUpdates = $0; Updater.checksAutomatically = $0 })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Check for updates automatically")
+                        Text("Once a day. A button appears in the toolbar when there is a new version. Nothing is installed until you say so.").font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                }
             }
             Section {
                 LabeledContent("Folders with their own sort order", value: "\(app.settings.folderSorts.count)")

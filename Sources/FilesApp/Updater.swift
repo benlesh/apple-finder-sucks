@@ -10,7 +10,8 @@ import StateMachine
 /// Carries out what the update machine asks for: talks to GitHub, checks the download, swaps the app and restarts it.
 @MainActor enum Updater {
     static let runner: UpdateMachine.Runner = {
-        let r = UpdateMachine.Runner(UpdateMachine.machine, context: .init(current: AppVersion(AppInfo.version)!))
+        let skipped = UserDefaults.standard.string(forKey: skipKey).flatMap(AppVersion.init)
+        let r = UpdateMachine.Runner(UpdateMachine.machine, context: .init(current: AppVersion(AppInfo.version)!, skipped: skipped))
         r.start { effect, send in
             @MainActor func attempt(_ work: @escaping @MainActor () async throws -> UpdateMachine.Event) -> (() -> Void) {
                 job { do { send(try await work()) } catch { send(.failed(error.localizedDescription)) } }
@@ -20,10 +21,31 @@ import StateMachine
             case .download(let release): return attempt { .downloaded(try await AppReplacement.fetch(release) { p in Task { @MainActor in send(.progress(p)) } }) }
             case .install(let new): return attempt { try await AppReplacement.install(new); return .installed }
             case .restart: return attempt { try restart(); return .installed }
+            case .skip(let v): UserDefaults.standard.set(v.description, forKey: skipKey); return nil
             }
         }
         return r
     }()
+
+    private static let skipKey = "skippedUpdate"
+    /// Settings > General. On unless turned off.
+    static let autoKey = "checksForUpdates"
+    static var checksAutomatically: Bool {
+        get { UserDefaults.standard.object(forKey: autoKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: autoKey) }
+    }
+
+    /// Looks quietly a little after launch, then once a day. Only the installed app does, never test runs or builds run from the project.
+    static func startChecking() {
+        guard Bundle.main.bundleURL.pathExtension == "app", AppState.shared.persists else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(30))
+            while !Task.isCancelled {
+                if checksAutomatically { runner.send(.checkQuietly) }
+                try? await Task.sleep(for: .seconds(24 * 60 * 60))
+            }
+        }
+    }
 
     private static var feed: URL {
         #if DEBUG
@@ -33,12 +55,21 @@ import StateMachine
         return URL(string: "https://api.github.com/repos/\(AppInfo.repository)/releases/latest")!
     }
 
+    /// GitHub's last answer. Asking again with its ETag gets "nothing changed", which doesn't count against the hourly limit.
+    private static var cached: (etag: String, release: Release)?
+
     private static func latest() async throws -> Release {
         var q = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         q.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        if let cached { q.setValue(cached.etag, forHTTPHeaderField: "If-None-Match") }
         let (data, answer) = try await URLSession.shared.data(for: q)
-        switch (answer as? HTTPURLResponse)?.statusCode {
-        case 200: return try Release(github: data)
+        let http = answer as? HTTPURLResponse
+        switch http?.statusCode {
+        case 304 where cached != nil: return cached!.release
+        case 200:
+            let r = try Release(github: data)
+            if let tag = http?.value(forHTTPHeaderField: "ETag") { cached = (tag, r) }
+            return r
         case 404: throw UpdateError("No releases have been published on GitHub yet.")
         case 403, 429: throw UpdateError("GitHub is getting too many requests from your network. Try again in an hour.")
         case let code: throw UpdateError("GitHub answered with error \(code ?? 0). Try again later.")

@@ -334,13 +334,14 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
         func release(_ v: String) -> Release { Release(version: AppVersion(v)!, notes: "", page: URL(string: "https://x.test")!, download: URL(string: "https://x.test/a.zip")!, sha256: "") }
         let current = AppVersion("1.1")!
         prove(UpdateMachine.machine, from: .init(current: current), events: { _, _ in
-            [.check, .latest(release("1.0")), .latest(release("1.1")), .latest(release("1.2")), .update, .progress(50), .progress(20), .progress(900),
-             .downloaded(URL(fileURLWithPath: "/new.app")), .installed, .failed("no"), .cancel]
+            [.check, .checkQuietly, .latest(release("1.0")), .latest(release("1.1")), .latest(release("1.2")), .latest(release("1.3")), .update, .skip,
+             .progress(50), .progress(20), .progress(900), .downloaded(URL(fileURLWithPath: "/new.app")), .installed, .failed("no"), .cancel]
         }, promise: { s, c, _ in
             if let r = c.release, r.version <= current { return "offers a version that isn't newer" }
             if [.available, .downloading, .installing, .restarting].contains(s), c.release == nil { return "\(s) without a release" }
             if (s == .installing || s == .restarting), c.ready == nil { return "\(s) without a checked app" }
             if (s == .failed) != (c.error != nil) { return "error and state disagree" }
+            if let k = c.skipped, k <= current { return "skipped a version that isn't newer" }
             return nil
         })
         // The only way to a download is the user saying Update.
@@ -348,6 +349,15 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
         for r in m.rules where r.to == .downloading { #expect(r.event == .update && r.from == [.available]) }
         for r in m.rules where r.to == .installing { #expect(r.event == .downloaded && r.from == [.downloading]) }
         #expect(m.next(.installing, .init(current: current), .cancel) == nil)
+        // A quiet check never shows a problem, and doesn't offer a skipped version. Asking still does.
+        let skipped = UpdateMachine.Context(current: current, skipped: AppVersion("1.2")!)
+        #expect(m.next(.checkingQuietly, skipped, .failed("offline"))?.state == .idle)
+        #expect(m.next(.checkingQuietly, skipped, .latest(release("1.2")))?.state == .idle)
+        #expect(m.next(.checkingQuietly, skipped, .latest(release("1.3")))?.state == .available)
+        #expect(m.next(.checking, skipped, .latest(release("1.2")))?.state == .available)
+        var offered = UpdateMachine.Context(current: current); offered.release = release("1.3")
+        #expect(m.next(.available, offered, .skip)?.effects == [.skip(AppVersion("1.3")!)])
+        #expect(m.next(.idle, skipped, .checkQuietly)?.context.skipped == AppVersion("1.2"))
     }
 
     @Test func player() {
