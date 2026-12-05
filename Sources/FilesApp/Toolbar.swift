@@ -47,6 +47,11 @@ struct Toolbar: View {
             ToolButton(symbol: "terminal", title: "Open Terminal here", keys: "\u{2303}\u{2318}T") { files.terminal() }
             ForEach(AppState.shared.installedTools, id: \.self) { t in ToolButton(image: t.icon, title: "Open \(t.title) here") { files.open(t) } }
             ToolButton(symbol: "sidebar.right", title: "Preview", keys: "\u{2325}\u{2318}P", on: model.previewOpen) { model.togglePreview() }
+            // Only after a quiet check found a newer version. Closing the window hides it until the next day's check.
+            if Updater.runner.state == .available, let v = Updater.runner.context.release?.version {
+                line
+                ToolButton(symbol: "arrow.down.circle.fill", title: "Version \(v) is available", on: true) { UpdateWindow.offer() }
+            }
         }
         .padding(.horizontal, 12)
     }

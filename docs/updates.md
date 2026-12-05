@@ -1,6 +1,8 @@
 # Updates
 
-"Check for Updates…" in the app menu asks GitHub for the latest release of `benlesh/apple-finder-sucks`. If it is newer, the window shows the release notes and an Update button. Update downloads it, checks it, swaps the app and restarts it. The app never checks by itself.
+"Check for Updates…" in the app menu asks GitHub for the latest release of `benlesh/apple-finder-sucks`. If it is newer, the window shows the release notes and an Update button. Update downloads it, checks it, swaps the app and restarts it.
+
+The installed app also checks by itself, quietly: 30 seconds after it opens, then once a day while it runs. It sends GitHub the ETag of the last answer, so an unchanged answer doesn't count against the 60 requests an hour GitHub allows without signing in. When there is a newer version, a download button appears at the end of the toolbar and opens the same window. Nothing else happens: no window pops up, a failed check shows nothing, and nothing is downloaded until the user presses Update. "Skip This Version" stops the button for that version; "Check for Updates…" still offers it. Settings > General turns the automatic check off. Test runs and builds run from the project never check.
 
 ## Releasing a version
 

@@ -11,6 +11,8 @@ import SwiftUI
     private final class Closing: NSObject, NSWindowDelegate { func windowWillClose(_ n: Notification) { Updater.runner.send(.cancel) } }
 
     static func check() { Updater.runner.send(.check); show(Updater.runner).delegate = closing }
+    /// From the toolbar button, after a quiet check found a version.
+    static func offer() { show(Updater.runner).delegate = closing }
 
     @discardableResult static func show(_ runner: UpdateMachine.Runner) -> NSWindow {
         let w = window ?? NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -46,7 +48,7 @@ struct UpdateView: View {
 
     private var title: String {
         switch runner.state {
-        case .idle, .checking: "Checking for updates\u{2026}"
+        case .idle, .checkingQuietly, .checking: "Checking for updates\u{2026}"
         case .upToDate: "You\u{2019}re up to date"
         case .available: "Version \(new) is available"
         case .downloading: "Downloading version \(new)\u{2026}"
@@ -59,13 +61,13 @@ struct UpdateView: View {
         case .failed: c.error ?? ""
         case .available: "You have version \(c.current). The app restarts to finish the update."
         case .downloading, .installing, .restarting: "The app restarts by itself when this is done."
-        case .idle, .checking, .upToDate: "You have version \(c.current)."
+        case .idle, .checkingQuietly, .checking, .upToDate: "You have version \(c.current)."
         }
     }
 
     @ViewBuilder private var middle: some View {
         switch runner.state {
-        case .checking, .installing, .restarting: ProgressView().progressViewStyle(.linear).padding(.top, 12)
+        case .checkingQuietly, .checking, .installing, .restarting: ProgressView().progressViewStyle(.linear).padding(.top, 12)
         case .downloading: ProgressView(value: Double(c.percent), total: 100).padding(.top, 12)
         case .available:
             if let notes = c.release?.notes, !notes.isEmpty {
@@ -81,9 +83,10 @@ struct UpdateView: View {
 
     @ViewBuilder private var buttons: some View {
         switch runner.state {
-        case .idle, .checking, .downloading: Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+        case .idle, .checkingQuietly, .checking, .downloading: Button("Cancel", action: close).keyboardShortcut(.cancelAction)
         case .upToDate: Button("OK", action: close).keyboardShortcut(.defaultAction)
         case .available:
+            Button("Skip This Version") { runner.send(.skip); close() }
             Button("Not Now", action: close).keyboardShortcut(.cancelAction)
             Button("Update") { runner.send(.update) }.keyboardShortcut(.defaultAction)
         case .failed:
