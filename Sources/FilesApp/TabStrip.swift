@@ -222,7 +222,7 @@ private final class TabCell: NSView {
 
 extension NSPasteboard.PasteboardType {
     /// Paths for drags inside this app. Real files also go out as file URLs, so other apps can take them.
-    static let filePaths = NSPasteboard.PasteboardType("dev.local.apple-finder-sucks.path")
+    static let filePaths = NSPasteboard.PasteboardType("com.benlesh.apple-finder-sucks.path")
 }
 extension FileItem {
     @MainActor var dragItem: NSPasteboardItem {

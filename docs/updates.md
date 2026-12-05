@@ -4,9 +4,14 @@
 
 ## Releasing a version
 
-1. Change `version` in `Sources/FilesApp/AppInfo.swift`. It is the only place. The About window, the app bundle and the updater all use it.
-2. Commit and push to `main`.
-3. Run `scripts/release.sh --publish`. It runs the tests, builds for Apple and Intel chips, and creates the GitHub release `v<version>` with `Apple-Finder-Sucks-<version>.zip`. Without `--publish` it only makes the .zip.
+1. In a pull request, raise `version` in `Sources/FilesApp/AppInfo.swift`. It is the only place. The About window, the app bundle and the updater all use it.
+2. Merge it.
+
+That's all. On every merge to `main`, GitHub Actions (`.github/workflows/release.yml`) looks at the version. If `v<version>` isn't released yet, it runs `scripts/release.sh --publish`: the tests, a build for Apple and Intel chips, signing and notarizing when set up (below), and the GitHub release `v<version>` with `Apple-Finder-Sucks-<version>.zip`. It makes the tag itself. Merges that don't change the version release nothing. A version lower than the last release is refused.
+
+If a release fails, fix it and merge again, or press "Run workflow" on the Release workflow's page. A pull request that changes the code, the workflow or the build scripts gets a trial build (the tests and the app), kept for a week under the run's artifacts and never published.
+
+`scripts/release.sh --publish` still works from your Mac, with the same checks. Without `--publish` it only makes the .zip.
 
 GitHub writes the release notes from the merged pull requests. Edit them on the release page; the app shows whatever is there. Drafts and pre-releases are not offered to anyone.
 
@@ -20,7 +25,31 @@ The same .zip is what people download the first time. The app in it installs its
 - It holds one app, with the same bundle identifier, the promised version, and a macOS requirement this Mac meets.
 - Its code signature is intact. If the running app is signed by a developer team, the new one must be from the same team.
 
-Today the app has no developer signature, so the trust rests on GitHub: whoever can publish a release there can update every copy. Changing the bundle identifier stops older copies from updating.
+Until the app has a developer signature, the trust rests on GitHub: whoever can publish a release there can update every copy. Once a signed version is installed, only updates from the same developer team are accepted.
+
+The bundle identifier is `com.benlesh.apple-finder-sucks`. Changing it stops older copies from updating. Copies from before December 2026 have `dev.local.apple-finder-sucks`, so they can't update and are reinstalled once by hand; the new copy brings their settings across.
+
+## Signing and notarizing in GitHub Actions
+
+The workflow signs with a Developer ID and notarizes as soon as these repository secrets exist. Without them it publishes unsigned builds.
+
+Getting them, once:
+
+1. Join the Apple Developer Program at [developer.apple.com/programs/enroll](https://developer.apple.com/programs/enroll/) ($99 a year). Approval can take a day or two.
+2. In Xcode, Settings > Accounts, add the Apple ID, select the team, Manage Certificates, + > Developer ID Application. The certificate and its private key land in your login keychain.
+3. In Keychain Access, under My Certificates, right-click "Developer ID Application: …" > Export, as .p12 with a password. Then `base64 -i Certificates.p12 | pbcopy`, and delete the .p12 file.
+4. In [App Store Connect > Users and Access > Integrations > App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api), generate a team key with the Developer role. Download the .p8 (only possible once) and note its Key ID and the Issuer ID.
+5. In the repository's Settings > Secrets and variables > Actions, add the five secrets below.
+
+The next release is then signed and notarized. Copies already installed take it like any other update, and from then on only accept updates signed by the same team.
+
+| Secret | What it is |
+|---|---|
+| `DEVELOPER_ID_P12` | The "Developer ID Application" certificate with its private key, exported from Keychain Access as .p12, then `base64 -i cert.p12 \| pbcopy` |
+| `DEVELOPER_ID_P12_PASSWORD` | The password chosen when exporting it |
+| `NOTARY_KEY_P8` | The contents of an App Store Connect API key file (`AuthKey_….p8`), role Developer |
+| `NOTARY_KEY_ID` | That key's ID |
+| `NOTARY_ISSUER` | The Issuer ID shown above the list of keys |
 
 ## Limits
 

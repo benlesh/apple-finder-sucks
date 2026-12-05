@@ -12,6 +12,11 @@ let delegate: any NSApplicationDelegate = MainActor.assumeIsolated {
     if InstallerDelegate.isNeeded { return InstallerDelegate() as any NSApplicationDelegate }
     return AppDelegate()
 }
+// Until December 2026 the app was "dev.local.apple-finder-sucks". Bring its settings across once.
+if let id = Bundle.main.bundleIdentifier, id != AppInfo.oldIdentifier, UserDefaults.standard.persistentDomain(forName: id) == nil,
+   let old = UserDefaults.standard.persistentDomain(forName: AppInfo.oldIdentifier) {
+    UserDefaults.standard.setPersistentDomain(old, forName: id)
+}
 // Hover text. macOS waits almost two seconds, and starts over whenever the mouse moves, so it looked as if buttons had none.
 UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 400])
 app.delegate = delegate

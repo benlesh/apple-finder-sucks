@@ -5,10 +5,19 @@
 # The icon is assets/AppIcon.icns. The version is set in Sources/FilesApp/AppInfo.swift.
 set -euo pipefail
 cd "${0:A:h}/.."
-arch=(); [[ " $* " == *" --universal "* ]] && arch=(--arch arm64 --arch x86_64)
+# Universal builds are two builds joined with lipo. "swift build --arch arm64 --arch x86_64" goes through Xcode's build system,
+# which on some Xcode versions rejects the Swift 5 language mode in Package.swift.
+triples=(); [[ " $* " == *" --universal "* ]] && triples=(arm64-apple-macosx x86_64-apple-macosx)
 version=$(sed -n 's/.*static let version = "\([0-9.]*\)".*/\1/p' Sources/FilesApp/AppInfo.swift)
 [[ -n "$version" ]] || { echo "No version found in AppInfo.swift"; exit 1; }
-swift build -c release $arch --product FilesApp
+if (( ${#triples} )); then
+  for t in $triples; do swift build -c release --triple $t --product FilesApp; done
+  mkdir -p build; bin="build/FilesApp-universal"
+  lipo -create -output "$bin" $(for t in $triples; do echo "$(swift build -c release --triple $t --show-bin-path)/FilesApp"; done)
+else
+  swift build -c release --product FilesApp
+  bin="$(swift build -c release --show-bin-path)/FilesApp"
+fi
 name="Apple Finder Sucks"
 app="build/$name.app"
 rm -rf "$app"
@@ -16,13 +25,13 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp assets/AppIcon.icns assets/installer/jobs-*.png "$app/Contents/Resources/"
 cp scripts/open.sh "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
-cp "$(swift build -c release $arch --show-bin-path)/FilesApp" "$app/Contents/MacOS/$name"
+cp "$bin" "$app/Contents/MacOS/$name"
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>$name</string>
-<key>CFBundleIdentifier</key><string>dev.local.apple-finder-sucks</string>
+<key>CFBundleIdentifier</key><string>com.benlesh.apple-finder-sucks</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleName</key><string>$name</string>
@@ -43,8 +52,8 @@ cat > "$app/Contents/Info.plist" <<P
 <dict><key>CFBundleTypeName</key><string>Folder</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.folder</string><string>public.volume</string></array></dict>
 </array>
 <key>UTExportedTypeDeclarations</key><array>
-<dict><key>UTTypeIdentifier</key><string>dev.local.apple-finder-sucks.path</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
-<dict><key>UTTypeIdentifier</key><string>dev.local.apple-finder-sucks.favorite</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
+<dict><key>UTTypeIdentifier</key><string>com.benlesh.apple-finder-sucks.path</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
+<dict><key>UTTypeIdentifier</key><string>com.benlesh.apple-finder-sucks.favorite</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
 </array>
 </dict></plist>
 P

@@ -106,7 +106,7 @@ struct SearchView: View {
         }
     }
     private func provider(_ h: SearchHit) -> () -> NSItemProvider {
-        { let p = NSItemProvider(); p.registerDataRepresentation(forTypeIdentifier: "dev.local.apple-finder-sucks.path", visibility: .ownProcess) { $0(Data(h.item.path.utf8), nil); return nil }; return p }
+        { let p = NSItemProvider(); p.registerDataRepresentation(forTypeIdentifier: "com.benlesh.apple-finder-sucks.path", visibility: .ownProcess) { $0(Data(h.item.path.utf8), nil); return nil }; return p }
     }
     @ViewBuilder private func menu(_ ids: Set<String>) -> some View {
         if !ids.isEmpty {

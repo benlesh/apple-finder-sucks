@@ -6,9 +6,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let filePaths = UTType(exportedAs: "dev.local.apple-finder-sucks.path")
+    static let filePaths = UTType(exportedAs: "com.benlesh.apple-finder-sucks.path")
     /// A favorite being reordered. Separate from files, so a slip never moves the folder itself.
-    static let favorite = UTType(exportedAs: "dev.local.apple-finder-sucks.favorite")
+    static let favorite = UTType(exportedAs: "com.benlesh.apple-finder-sucks.favorite")
 }
 
 struct Sidebar: View {
