@@ -170,6 +170,16 @@ Honesty up front, so nobody downloads the wrong thing:
 3. Drag the app onto Applications, or click the button. It installs itself, moves the download to the Trash, and opens.
 4. Optional: choose **Apple Finder Sucks → Install Terminal Integration…** to make `open <folder>` and the `finder-sucks` command work in Terminal. See [Terminal integration](#terminal-integration).
 
+<p align="center">
+  <img src="docs/images/screenshots/install-choose.png" alt="The install window: drag Apple Finder Sucks onto Applications, or press Click To Install" width="70%">
+  <br><sub>Step 3: drag onto Applications, or click the button</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/install-progress.png" alt="The installing screen with a progress bar and a note to click Allow if the Mac asks about a folder" width="70%">
+  <br><sub>While it installs: if macOS asks about a folder, click Allow</sub>
+</p>
+
 ### Terminal integration
 
 **Apple Finder Sucks → Install Terminal Integration…** sets up two things. Tick what you want and click **Apply**; untick something to remove it. Nothing changes until you click Apply, and the window shows what's installed now.
@@ -186,13 +196,9 @@ finder-sucks package.json    # its folder, with the file selected
 Open a new terminal window afterwards. Both also have switches in **Settings** (Replace Finder, and Terminal).
 
 <p align="center">
-  <img src="docs/images/screenshots/install-choose.png" alt="The install window: drag Apple Finder Sucks onto Applications, or press Click To Install" width="70%">
-  <br><sub>Step 3: drag onto Applications, or click the button</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/screenshots/install-progress.png" alt="The installing screen with a progress bar and a note to click Allow if the Mac asks about a folder" width="70%">
-  <br><sub>While it installs: if macOS asks about a folder, click Allow</sub>
+  <img src="docs/images/screenshots/terminal-menu.png" alt="The Terminal Integration sheet: checkboxes for ~/.zshrc, ~/.bashrc and ~/.bash_profile, and one for /usr/local/bin/finder-sucks, with Cancel and Apply" width="49%">
+  <img src="docs/images/screenshots/settings-terminal.png" alt="Settings, Terminal page: which terminal app to use, and the finder-sucks command with an Install button" width="49%">
+  <br><sub>Step 4: pick what to set up, then Apply · the same switches live in Settings</sub>
 </p>
 
 ### Getting past Gatekeeper
