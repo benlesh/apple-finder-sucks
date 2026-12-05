@@ -1,0 +1,19 @@
+# Keeps the pinned GitHub Actions and the Node tool that draws the graphs up to date.
+# The Swift package has no dependencies. Updates wait a week after release, so a hijacked release has time to be caught.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /scripts/graphs
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

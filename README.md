@@ -8,10 +8,14 @@
   <a href="#what-it-isnt"><b>What it isn't</b></a> ·
   <a href="#build-from-source"><b>Build</b></a> ·
   <a href="#how-its-built"><b>How it's built</b></a> ·
-  <a href="#roadmap"><b>Roadmap</b></a>
+  <a href="#roadmap"><b>Roadmap</b></a> ·
+  <a href="#privacy-and-what-it-touches"><b>Privacy</b></a> ·
+  <a href="#no-warranty"><b>No warranty</b></a>
 </p>
 
 <p align="center">
+  <a href="https://github.com/benlesh/apple-finder-sucks/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/benlesh/apple-finder-sucks/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/benlesh/apple-finder-sucks/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/benlesh/apple-finder-sucks/actions/workflows/codeql.yml/badge.svg"></a>
   <img alt="macOS 15+" src="https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
   <img alt="AppKit + SwiftUI" src="https://img.shields.io/badge/AppKit%20%2B%20SwiftUI-native-0969da">
@@ -24,6 +28,9 @@
 **Apple Finder Sucks** is a native Mac file browser for people who spend their day in folders: developers, tinkerers, anyone who has ever typed `open .` and sighed. It has real tabs, an editable path bar, hidden files that aren't hidden, a preview panel that opens itself, search that doesn't skip your dot files, and Git built right into the window.
 
 It's written in Swift with AppKit and SwiftUI. No Electron, no web view, no account, no telemetry.
+
+> [!WARNING]
+> This is an early, one-person project that works on your **real files**: it moves, renames and deletes them. It comes with **no warranty of any kind**. Keep backups. See [No warranty](#no-warranty).
 
 ## Why
 
@@ -86,7 +93,7 @@ Honesty up front, so nobody downloads the wrong thing:
 - **It isn't on the Mac App Store,** and can't be: a sandboxed app isn't allowed to do what a file manager needs to.
 - **It isn't notarized yet,** so the first time you open it macOS will make you click through System Settings (see [Install](#install)).
 - **It isn't finished.** See the [roadmap](#roadmap). Back up anything you'd cry about, as you should anyway.
-- **It isn't made by or affiliated with Apple.** The name is a feeling, not a trademark claim.
+- **It isn't made by, endorsed by or affiliated with Apple.** The name is a feeling, not a trademark claim. Apple, Finder and macOS are trademarks of Apple Inc.
 
 <p align="center">
   <img src="docs/images/how-folders-open.svg" alt="How a folder reaches the app today: open in Terminal and open -a work; Show in Finder is planned; double-clicking folders elsewhere and the desktop, Trash and Open/Save dialogs still go to Finder" width="100%">
@@ -96,13 +103,59 @@ Honesty up front, so nobody downloads the wrong thing:
 
 **Requirements:** macOS 15 or later. Built and tested on macOS 26 on Apple silicon. Release builds are universal, but Intel Macs and macOS 15 haven't been tested yet.
 
-1. Download `Apple-Finder-Sucks-<version>.zip` from the [latest release](https://github.com/benlesh/apple-finder-sucks/releases/latest). Safari unzips it for you.
-2. Open **Apple Finder Sucks**. Because the app isn't notarized yet, macOS will say it can't be opened. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. You only do this once.
-3. Drag the app to Applications, or click the button. It installs itself, moves the download to the Trash, and opens.
+1. Download `Apple-Finder-Sucks-<version>.zip` from the [latest release](https://github.com/benlesh/apple-finder-sucks/releases/latest). Safari unzips it for you; in other browsers, double-click the .zip.
+2. Open **Apple Finder Sucks**. See [Getting past Gatekeeper](#getting-past-gatekeeper) below, because macOS will refuse the first time.
+3. Drag the app onto Applications, or click the button. It installs itself, moves the download to the Trash, and opens.
 
-**Updates:** choose **Check for Updates…** in the app menu. It reads the releases on this repository, shows the notes, and swaps itself in place after checking the download's SHA-256 and code signature. It never checks on its own.
+### Getting past Gatekeeper
 
-**Uninstall:** drag it from Applications to the Trash. If you kept `open` in Terminal switched on, also delete the one commented line it added to your `~/.zshrc` (or your bash login file).
+Releases aren't signed with an Apple Developer ID or notarized yet, so macOS says it "can't check it for malicious software" and won't open it. That's expected, and only happens once:
+
+1. Try to open the app, and click **Done** (or **OK**) when macOS complains.
+2. Open **System Settings → Privacy & Security** and scroll down to **Security**. You'll see *"Apple Finder Sucks" was blocked to protect your Mac*.
+3. Click **Open Anyway**, confirm with your password or Touch ID, then click **Open Anyway** once more.
+
+On macOS 15 and later, right-clicking the app and choosing Open no longer skips this; System Settings is the way.
+
+If you'd rather use Terminal, this removes the "downloaded from the internet" mark from the app, which has the same effect. Only do this for a download you trust:
+
+```bash
+xattr -dr com.apple.quarantine "/path/to/Apple Finder Sucks.app"
+```
+
+Don't want to trust a binary from a stranger? Fair. [Build it from source](#build-from-source) instead; it's one command.
+
+### Checking the download (optional)
+
+Each release lists a SHA-256 digest next to the .zip. Compare it with yours:
+
+```bash
+shasum -a 256 ~/Downloads/Apple-Finder-Sucks-*.zip
+```
+
+### Updates
+
+The app checks GitHub for a new release quietly, about once a day. When there is one, a download button appears at the end of the toolbar. Nothing is downloaded or installed until you click **Update**. You can also choose **Check for Updates…** in the app menu, and turn the automatic check off in **Settings → General**. Before swapping itself, the app checks the download's SHA-256 against GitHub's and verifies its code signature ([details](docs/updates.md)).
+
+### Uninstall
+
+1. If `open` in Terminal is switched on, turn it off in **Settings** first. That removes what the app added to your `~/.zshrc` or bash login file. (Already deleted the app? Remove the two lines under the comment that mentions Apple Finder Sucks by hand.)
+2. Quit the app and drag it from Applications to the Trash.
+3. Optionally, delete its settings: `defaults delete com.benlesh.apple-finder-sucks`.
+
+## Privacy and what it touches
+
+The app has no accounts, no analytics and no telemetry. Here is everything it does outside its own window:
+
+| What | When | Why |
+|---|---|---|
+| Reads, moves, renames and trashes your files | Only when you do it | It's a file manager. Deleting goes to the Trash (and can be undone), except **Empty Trash**, which asks first |
+| Asks macOS for access to Desktop, Documents, Downloads, drives and cloud folders | The first time you open one | macOS requires it. Full Disk Access is optional and only needed to list the Trash |
+| Runs `git` in folders that are Git repositories | When you browse them | To show branches and changes. Looking never runs the repository's hooks or programs; Git actions that change things run only when you click them |
+| Asks `api.github.com` for the latest release of this app | About once a day, and when you choose Check for Updates | Updates. Can be turned off |
+| Asks GitHub or GitLab which pull request a commit belongs to | Only when you right-click a file in a repository with a GitHub or GitLab remote | The **View in Pull Request** item. It uses your `gh` sign-in if you have one, and remembers the answer for a minute |
+| Adds a comment and one line to `~/.zshrc` or your bash login file | The first time it opens from Applications | So `open <folder>` in Terminal opens here. Turn it off in Settings and it's removed |
+| Opens Terminal, iTerm, Ghostty, Warp, `claude` or `codex` | When you click those buttons | They run as normal programs in a terminal. The app sends nothing to them or to any AI service itself |
 
 ## Build from source
 
@@ -191,12 +244,28 @@ More reading:
 
 ## Contributing
 
-Issues and pull requests are welcome. A few house rules from the code:
+**Pull requests from outside the project are not accepted,** and pull requests are turned off on this repository. This app has access to people's files, so every line of code that ships is written or reviewed by the maintainer, and the easiest way to keep it that way is to not merge code from strangers. Nothing personal.
+
+What helps instead:
+
+- **Bug reports and ideas** are welcome as [issues](https://github.com/benlesh/apple-finder-sucks/issues). Include your macOS version, the app version (About window), and what you did.
+- **Security problems:** please don't open an issue. See [SECURITY.md](SECURITY.md) for how to report one privately.
+- **Forks are fine.** The license lets you take it and make it your own, as long as you keep the attribution (below).
+
+House rules for the code, in case you're reading it or keeping a fork:
 
 - Anything with more than an on and off goes in a state machine in `Sources/FilesLogic`, with a test. Run `scripts/graphs.sh` and include the redrawn graph.
 - New controls need an accessibility label, and hover text if they're icon-only. `scripts/selftest.sh` checks.
 - New source files carry the same two-line license header as the others.
-- Run `swift test` before you send it.
+- CI builds with warnings as errors and runs `swift test` on macOS, plus CodeQL, a gitleaks secret scan and workflow linting.
+
+## No warranty
+
+lol. No, seriously:
+
+**This software is provided "AS IS", without warranty of any kind,** express or implied, including that it is free of defects, fit for any particular purpose, or won't lose, move or mangle your files. You use it entirely at your own risk. In no event will the author or contributors be liable for any damages, including lost data, arising from its use. This is a summary; the binding terms are sections 7 (Disclaimer of Warranty) and 9 (Limitation of Liability) of the [LICENSE](LICENSE).
+
+It's a file manager written by one person, in the open, for fun. Keep backups (Time Machine is free and built in).
 
 ## License
 

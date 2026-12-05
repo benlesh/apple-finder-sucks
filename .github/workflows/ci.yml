@@ -1,0 +1,57 @@
+# Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
+# SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
+# Builds and tests every pull request and every push to main on macOS, and lints the workflows themselves.
+# Never use pull_request_target here: pull requests must run without secrets and with a read-only token.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Build and test (macOS)
+    runs-on: macos-15
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: swift --version && xcodebuild -version
+      - name: Build, with warnings as errors
+        run: swift build -Xswiftc -warnings-as-errors
+      - name: Test
+        # Includes the check that the saved state graphs in docs/machines match the code.
+        run: swift test
+      - name: Check that the shell scripts parse
+        run: |
+          for f in scripts/*.sh; do zsh -n "$f"; done
+          bash -n scripts/open.sh
+
+  workflows:
+    name: Lint workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: pipx run actionlint-py==1.7.12.25 -color
+      - name: zizmor (workflow security)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pipx run zizmor==1.33.1 --format=github --persona=regular .github/workflows

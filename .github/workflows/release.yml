@@ -11,8 +11,8 @@ on:
     paths: [.github/workflows/release.yml, scripts/release.sh, scripts/build-app.sh, Package.swift, "Sources/**", "Tests/**"]
   workflow_dispatch: # Retries a release that failed.
 
-permissions:
-  contents: write
+# Nothing by default. Only the job that publishes may write, and only to releases and tags.
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -21,14 +21,17 @@ concurrency:
 jobs:
   decide:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       version: ${{ steps.v.outputs.version }}
       publish: ${{ steps.v.outputs.publish }}
       build: ${{ steps.v.outputs.build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: v
         run: |
           version=$(sed -n 's/.*static let version = "\([0-9.]*\)".*/\1/p' Sources/FilesApp/AppInfo.swift)
@@ -44,24 +47,49 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"; echo "build=true" >> "$GITHUB_OUTPUT"
           fi
 
-  release:
+  # Pull requests: test and build with a read-only token and no secrets. Never published.
+  trial:
     needs: decide
-    if: needs.decide.outputs.build == 'true'
+    if: github.event_name == 'pull_request'
     runs-on: macos-15
     timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Test and build
+        run: scripts/release.sh
+      - name: Keep the trial build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Apple-Finder-Sucks-${{ needs.decide.outputs.version }}
+          path: build/Apple-Finder-Sucks-*.zip
+          retention-days: 7
+
+  # Merges to main that raise the version: the only job that can write, and it never runs for a pull request.
+  release:
+    needs: decide
+    if: github.event_name != 'pull_request' && needs.decide.outputs.publish == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       HAS_SIGNING: ${{ secrets.DEVELOPER_ID_P12 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] release.sh fetches main and tags; nothing from .git is uploaded
         with:
           fetch-depth: 0
           # release.sh checks that it publishes exactly what is on main.
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
 
       # Only when the Developer ID secrets exist (docs/updates.md). Without them the app is published unsigned, as before.
       - name: Get the signing certificate
-        if: env.HAS_SIGNING == 'true' && needs.decide.outputs.publish == 'true'
+        if: env.HAS_SIGNING == 'true'
         env:
           P12: ${{ secrets.DEVELOPER_ID_P12 }}
           P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
@@ -74,6 +102,7 @@ jobs:
           echo "$P12" | base64 --decode > "$RUNNER_TEMP/id.p12"
           security import "$RUNNER_TEMP/id.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" >/dev/null
+          # shellcheck disable=SC2046 # the existing keychains are meant to be split into separate arguments
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/id.p12"
           id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*\([0-9A-F]\{40\}\) "Developer ID Application.*/\1/p' | head -1)
@@ -86,23 +115,14 @@ jobs:
         env:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          VERSION: ${{ needs.decide.outputs.version }}
         run: |
-          if [[ "${{ needs.decide.outputs.publish }}" == true ]]; then
-            # Merges close together: the run for the newest one publishes, so the older ones stop here instead of failing.
-            git fetch --quiet origin main
-            if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
-              echo "main has moved on since this merge. The run for the newest merge publishes v${{ needs.decide.outputs.version }}." >> "$GITHUB_STEP_SUMMARY"; exit 0
-            fi
-            scripts/release.sh --publish
-          else scripts/release.sh; fi
-
-      - name: Keep the trial build
-        if: needs.decide.outputs.publish != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Apple-Finder-Sucks-${{ needs.decide.outputs.version }}
-          path: build/Apple-Finder-Sucks-*.zip
-          retention-days: 7
+          # Merges close together: the run for the newest one publishes, so the older ones stop here instead of failing.
+          git fetch --quiet origin main
+          if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+            echo "main has moved on since this merge. The run for the newest merge publishes v$VERSION." >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          scripts/release.sh --publish
 
       - name: Forget the certificate
         if: always()

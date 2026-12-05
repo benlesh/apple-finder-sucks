@@ -161,15 +161,6 @@ A small background helper would notice a new Finder window, read its folder, clo
 - If it still fails, check: whether a Finder window actually opened, and whether the script's window list skips windows it fails to read (its `try` block hides errors).
 - Costs if it works: the user must let the app control Finder, a Finder window may flash, and it needs a way to open Finder on purpose.
 
-## State of Ben's Mac
-
-- Finder is the default for folders. Our `public.folder` entry was removed and that was checked.
-- `NSFileViewer` was not set when last checked, after the final reveal test.
-- One leftover: the settings file has an explicit entry making Finder the default for drives. It has the same effect as before.
-- The test app `FolderProbe` was unregistered by the last undo. Rebuilding it or running the scripts registers it again.
-- Up to three Finder windows named `throwaway-1` to `throwaway-3` may be open. They are safe to close.
-- Settings backups: `spikes/default-folder-handler/backup/`. Do not restore one whole; other apps have changed their entries since. Use `undo.sh`, which removes only ours.
-
 ## Test programs
 
 In `spikes/default-folder-handler/`. **The scripts marked * change system settings.**
