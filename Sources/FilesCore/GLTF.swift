@@ -74,7 +74,8 @@ public enum GLTF {
         if let needed = doc.extensionsRequired?.first(where: { !known.contains($0) }) {
             throw GLTFError.unsupported(needed.contains("draco") ? "Draco compression" : needed.contains("meshopt") ? "meshopt compression" : needed)
         }
-        return try Reader(doc: doc, bin: bin, folder: folder).model()
+        var reader = Reader(doc: doc, bin: bin, folder: folder)
+        return try reader.model()
     }
 
     static func u32(_ d: Data, _ at: Int) -> UInt32 {
@@ -212,11 +213,20 @@ private struct Reader {
 
     private func strip(_ s: [UInt32]) -> [UInt32] {
         guard s.count >= 3 else { return [] }
-        return (0..<s.count - 2).flatMap { i in i % 2 == 0 ? [s[i], s[i + 1], s[i + 2]] : [s[i + 1], s[i], s[i + 2]] }
+        var out: [UInt32] = []
+        out.reserveCapacity((s.count - 2) * 3)
+        for i in 0..<s.count - 2 {
+            // Every other triangle in a strip turns the other way, so swap two corners to keep them all facing out.
+            if i % 2 == 0 { out += [s[i], s[i + 1], s[i + 2]] } else { out += [s[i + 1], s[i], s[i + 2]] }
+        }
+        return out
     }
     private func fan(_ s: [UInt32]) -> [UInt32] {
         guard s.count >= 3 else { return [] }
-        return (1..<s.count - 1).flatMap { i in [s[0], s[i], s[i + 1]] }
+        var out: [UInt32] = []
+        out.reserveCapacity((s.count - 2) * 3)
+        for i in 1..<s.count - 1 { out += [s[0], s[i], s[i + 1]] }
+        return out
     }
 
     // MARK: Accessors
@@ -270,11 +280,12 @@ private struct Reader {
         data.withUnsafeBytes { raw in
             for e in 0..<a.count {
                 let at = start + e * stride
-                out.append(switch a.componentType {
+                let v: UInt32 = switch a.componentType {
                 case 5121: UInt32(raw.load(fromByteOffset: at, as: UInt8.self))
                 case 5123: UInt32(raw.loadUnaligned(fromByteOffset: at, as: UInt16.self))
                 default: raw.loadUnaligned(fromByteOffset: at, as: UInt32.self)
-                })
+                }
+                out.append(v)
             }
         }
         return out
