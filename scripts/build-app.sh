@@ -49,6 +49,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>NSRemovableVolumesUsageDescription</key><string>To show the files on drives you connect.</string>
 <key>NSNetworkVolumesUsageDescription</key><string>To show the files on network drives.</string>
 <key>NSFileProviderDomainUsageDescription</key><string>To show the files in your cloud drives.</string>
+<key>NSAppleEventsUsageDescription</key><string>To quit Finder, only if you turn on Quit Finder in Settings.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>CFBundleDocumentTypes</key><array>
 <dict><key>CFBundleTypeName</key><string>Folder</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.folder</string><string>public.volume</string></array></dict>
