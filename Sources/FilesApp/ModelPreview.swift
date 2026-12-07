@@ -99,7 +99,7 @@ enum ModelLoader {
         if ext == "gltf" || ext == "glb" { content = try node(GLTF.load(url)) }
         else if sceneKit.contains(ext) {
             guard let source = SCNSceneSource(url: url, options: [.convertToYUp: true, .checkConsistency: false]),
-                  let s = try? source.scene(options: [.convertToYUp: true]) else { throw Failure(errorDescription: "This \(ext.uppercased()) file couldn't be read.") }
+                  let s = source.scene(options: [.convertToYUp: true]) else { throw Failure(errorDescription: "This \(ext.uppercased()) file couldn't be read.") }
             content = adopt(s.rootNode)
         } else {
             let asset = MDLAsset(url: url)
