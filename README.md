@@ -71,7 +71,7 @@ This app is what Finder would be if it were built for the person who keeps three
 
 ### Preview panel
 
-Images, movies, audio, PDFs, documents and code, right next to the list. Choose which kinds open the panel on their own in Settings, or toggle it with <kbd>⌥⌘P</kbd>. <kbd>Space</kbd> is still Quick Look.
+Images, movies, audio, PDFs, documents, code and 3D models, right next to the list. Models (glTF/GLB, USDZ/USD, OBJ, STL, PLY, Collada and Alembic) get a camera you can orbit with a drag, pan with ⌥-drag or a right-drag, and zoom with scroll or pinch. Double-click to reset the view. Choose which kinds open the panel on their own in Settings, or toggle it with <kbd>⌥⌘P</kbd>. <kbd>Space</kbd> is still Quick Look.
 
 <p align="center">
   <img src="docs/images/screenshots/code-preview.png" alt="A shell script shown in the preview panel" width="49%">

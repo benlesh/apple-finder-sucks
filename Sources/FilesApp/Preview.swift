@@ -24,7 +24,7 @@ struct PreviewPanel: View {
     }
     private func one(_ i: FileItem) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            PreviewContent(item: i, height: i.kind == .pdf || i.kind == .code || i.kind == .document ? 340 : 184)
+            PreviewContent(item: i, height: [.pdf, .code, .document, .model].contains(i.kind) ? 340 : 184)
             VStack(alignment: .leading, spacing: 2) {
                 Text(i.name).font(.system(size: 15, weight: .semibold)).textSelection(.enabled)
                 Text(i.kindName + (i.size.map { ", " + Format.size($0) } ?? "")).foregroundStyle(.secondary)
@@ -94,6 +94,7 @@ struct PreviewContent: View {
         Group {
             if !AppState.shared.source.isSample {
                 if item.isDirectory { symbol }
+                else if item.kind == .model, ModelLoader.canPreview(item.fileExtension) { ModelPreview(item: item).frame(height: max(height, 240)) }
                 else if item.kind == .code || item.kind == .document || item.kind == .other, let text { code(text) }
                 else { SystemPreview(path: item.path).frame(maxWidth: .infinity).frame(height: max(height, 240)) }
             } else { switch item.kind {
