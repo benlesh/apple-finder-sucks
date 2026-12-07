@@ -315,7 +315,7 @@ final class RowsView: NSView {
         picked = min(a, r)...max(a, r)
         needsDisplay = true
     }
-    @objc func selectAll(_ sender: Any?) {
+    override func selectAll(_ sender: Any?) {
         guard known.rows > 0 else { return }
         anchor = 0; picked = 0...known.rows - 1; needsDisplay = true
     }
