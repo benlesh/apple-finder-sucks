@@ -150,7 +150,7 @@ There's no installer and no disk image. Open the downloaded app and it offers to
 Honesty up front, so nobody downloads the wrong thing:
 
 - **It is not (yet) a system-wide Finder replacement.** macOS 26 won't let any app become the default for opening folders. Apple's call refuses it, and writing the setting by hand doesn't stick. So double-clicking a folder in another app, a Dock stack or Spotlight still opens Finder. The diagram below shows exactly which routes reach this app today. A workaround is being prototyped.
-- **It doesn't touch Finder.** It isn't a plugin, a skin or a hack. Finder keeps running the desktop, the Trash and every Open and Save dialog, because macOS doesn't let anyone else do those.
+- **It doesn't patch Finder.** It isn't a plugin, a skin or a hack. Finder keeps running the desktop, the Trash and every Open and Save dialog, because macOS doesn't let anyone else do those. You can [hide Finder](#hiding-finder) with two of Finder's own settings, but its Dock icon stays.
 - **It isn't an AI app.** There's no chat panel and no API key. The Claude and Codex buttons just start the command line tools you already have, in a terminal.
 - **It isn't on the Mac App Store,** and can't be: a sandboxed app isn't allowed to do what a file manager needs to.
 - **It isn't notarized yet,** so the first time you open it macOS will make you click through System Settings (see [Install](#install)).
@@ -236,11 +236,21 @@ The app checks GitHub for a new release quietly, about once a day. When there is
   <br><sub>What an available update looks like</sub>
 </p>
 
+### Hiding Finder
+
+**Settings → Replace Finder → Hide Finder** has two switches. Both are off until you turn them on, and turning one off puts Finder's setting back exactly as it was.
+
+- **Quit Finder** lets Finder quit (Finder's own hidden `QuitMenuItem` setting) and quits it. Finder leaves ⌘Tab and the desktop. It comes back when you click its Dock icon or the Trash, and at login, so the app quits it again each time the app opens. macOS may ask once whether the app may control Finder.
+- **Hide desktop icons** (Finder's `CreateDesktop` setting) hides them even while Finder runs. Finder restarts to apply it, which closes its windows.
+
+The Finder icon in the Dock can't be removed: that means editing the Dock inside the system volume, with System Integrity Protection, the signed system volume and FileVault turned off. The app won't ask you to do that.
+
 ### Uninstall
 
 1. Open **Install Terminal Integration…** in the app menu, untick everything and click **Apply**. That removes the line from your `~/.zshrc`, `~/.bashrc` or bash login file, and the `finder-sucks` link. (Already deleted the app? Remove the two lines under the comment that mentions Apple Finder Sucks by hand, and run `rm /usr/local/bin/finder-sucks`, with `sudo` if it asks.)
 2. Quit the app and drag it from Applications to the Trash.
-3. Optionally, delete its settings: `defaults delete com.benlesh.apple-finder-sucks`.
+3. If you turned on **Hide Finder**, turn both switches off first. (Already deleted the app? Run `defaults delete com.apple.finder QuitMenuItem; defaults delete com.apple.finder CreateDesktop; killall Finder`.)
+4. Optionally, delete its settings: `defaults delete com.benlesh.apple-finder-sucks`.
 
 ## Privacy and what it touches
 
@@ -255,6 +265,7 @@ The app has no accounts, no analytics and no telemetry. Here is everything it do
 | Asks GitHub or GitLab which pull request a commit belongs to | Only when you right-click a file in a repository with a GitHub or GitLab remote | The **View in Pull Request** item. It uses your `gh` sign-in if you have one, and remembers the answer for a minute |
 | Adds a comment and one line to the shell settings files you pick (`~/.zshrc`, `~/.bashrc`, your bash login file) | Only if you tick them and click Apply: when it asks, the first time it opens from Applications, or in Install Terminal Integration | So `open <folder>` in Terminal opens here. Untick it and it's removed |
 | Makes the symlink `/usr/local/bin/finder-sucks`, with your password | Only if you tick it in Install Terminal Integration, or click Install in Settings | The `finder-sucks` command. Untick it and the link is removed. Nothing else in that folder is touched |
+| Changes Finder's `QuitMenuItem` and `CreateDesktop` settings, quits or restarts Finder | Only if you turn on **Hide Finder** in Settings, and Quit Finder again each time the app opens | So Finder stays out of the way. Turn it off and Finder's settings are put back |
 | Opens Terminal, iTerm, Ghostty, Warp, `claude` or `codex` | When you click those buttons | They run as normal programs in a terminal. The app sends nothing to them or to any AI service itself |
 
 ## Build from source
@@ -331,7 +342,7 @@ More reading:
 
 ## Roadmap
 
-**Done:** real files, tabs, four views, thumbnails, preview panel, path editing, sorting and grouping, favorites and drives, search, the Git menu, diff, history, blame, `open` from the terminal, the self-installer, updates, and the `finder-sucks` command.
+**Done:** real files, tabs, four views, thumbnails, preview panel, path editing, sorting and grouping, favorites and drives, search, the Git menu, diff, history, blame, `open` from the terminal, the self-installer, updates, the `finder-sucks` command, and hiding Finder.
 
 **Next:**
 

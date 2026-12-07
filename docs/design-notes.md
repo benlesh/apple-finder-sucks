@@ -136,6 +136,16 @@ Ben asked for this on December 4, 2026: a new tab, or the tab that already shows
 - Scripts and other apps that open a folder still get Finder.
 - `open -a Finder .` still opens Finder.
 
+## Hiding Finder
+
+A user asked to hide Finder, December 7, 2026. Settings → Replace Finder → Hide Finder (`HideFinder.swift`, `FinderTweaks.swift`).
+
+- **Quit Finder** writes Finder's `QuitMenuItem` and quits it: `terminate()` first, then an Apple event, which can bring up the Automation prompt. Finder comes back at login and from the Dock or Trash, so the app quits it again at each launch.
+- **Hide desktop icons** writes `CreateDesktop = false` and restarts Finder with `killall Finder`, which Finder recovers from by itself.
+- Turning either off puts back the value Finder had (kept in this app's defaults), or removes the key.
+- **Not possible without SIP off:** removing Finder's Dock icon. It means editing Dock.app's resources on the sealed system volume, with FileVault off too.
+- Not tried by hand on a Mac yet: whether `terminate()` alone makes Finder quit, and whether it needs `QuitMenuItem` set before it starts.
+
 ## Where we are stuck
 
 Results on this Mac, in the order tried:

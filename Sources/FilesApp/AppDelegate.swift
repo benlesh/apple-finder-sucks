@@ -13,6 +13,7 @@ import FilesCore
         if BrowserWindowController.all.isEmpty { newWindow() }
         NSApp.activate()
         Task { await TerminalIntegration.shared.start() }
+        Task { await HideFinder.shared.start() }
         Updater.startChecking()
     }
     func application(_ a: NSApplication, open urls: [URL]) { OpenFolders.open(urls) }

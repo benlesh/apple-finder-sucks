@@ -26,6 +26,7 @@ struct SettingsView: View {
     @State var page: Page
     @Bindable private var app = AppState.shared
     private let terminalOpen = TerminalIntegration.shared
+    private let hideFinder = HideFinder.shared
     @State private var checksForUpdates = Updater.checksAutomatically
 
     var body: some View {
@@ -58,11 +59,24 @@ struct SettingsView: View {
             }
             .task { await terminalOpen.refresh() }
             Section {
+                Toggle(isOn: Binding(get: { hideFinder.quits }, set: { on in Task { await hideFinder.setQuits(on) } })) {
+                    detail("Quit Finder", "Takes Finder out of \u{2318}Tab and off the desktop, and quits it again each time this app opens. Its Dock icon stays: click it, or the Trash, to bring Finder back for a while.")
+                }.disabled(hideFinder.busy)
+                Toggle(isOn: Binding(get: { hideFinder.hidesDesktop }, set: { on in Task { await hideFinder.setHidesDesktop(on) } })) {
+                    detail("Hide desktop icons", "Also while Finder is running. Finder restarts to apply it, which closes its windows.")
+                }.disabled(hideFinder.busy)
+            } header: { Text("Hide Finder") }
+            footer: {
+                Text(hideFinder.error ?? "Turn either off to put Finder back exactly as it was. macOS doesn\u{2019}t let any app remove Finder\u{2019}s Dock icon without turning off System Integrity Protection, so this app won\u{2019}t.")
+                    .font(.system(size: 12)).foregroundStyle(hideFinder.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .task { hideFinder.refresh() }
+            Section {
                 off("Folders opened by other apps", "A small helper notices the Finder window, opens the same folder here, and closes that window.")
                 off("\u{201C}Show in Finder\u{201D} in other apps", "Opens the folder here with the file selected.")
                 off("Open at login", "So the first folder opens right away.")
             } header: { Text("Not connected yet.").foregroundStyle(.orange) }
-            footer: { Text("Finder still runs the desktop, the Trash in the Dock, and Open and Save windows. macOS does not let other apps take those over.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
+            footer: { Text("Finder still runs the desktop, the Trash in the Dock, and Open and Save windows while it is running. macOS does not let other apps take those over.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
         case .general:
             Section {
                 Picker("Return key", selection: $app.settings.returnKey) { Text("Opens the selected item").tag(ReturnKeyAction.open); Text("Renames it, like Finder").tag(ReturnKeyAction.rename) }
@@ -110,7 +124,10 @@ struct SettingsView: View {
             .task { await terminalOpen.refresh() }
         }
     }
-    private func off(_ title: String, _ detail: String) -> some View {
-        Toggle(isOn: .constant(false)) { VStack(alignment: .leading, spacing: 2) { Text(title); Text(detail).font(.system(size: 12)).foregroundStyle(.secondary) } }.disabled(true)
+    private func off(_ title: String, _ text: String) -> some View {
+        Toggle(isOn: .constant(false)) { detail(title, text) }.disabled(true)
+    }
+    private func detail(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) { Text(title); Text(text).font(.system(size: 12)).foregroundStyle(.secondary) }
     }
 }
