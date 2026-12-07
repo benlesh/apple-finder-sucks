@@ -84,7 +84,7 @@ struct SettingsView: View {
             Section { LabeledContent("Index", value: "Not built yet") } footer: { Text("For now each search reads the disk, so a big folder takes a while. It skips your Library folder unless you start there. Search will keep its own index, because Spotlight skips dot files and most project files. This page will choose which folders it covers.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
         case .previews:
             Section("Open the preview panel automatically for") {
-                ForEach([FileKind.image, .movie, .audio, .pdf, .document, .spreadsheet, .code], id: \.self) { k in
+                ForEach([FileKind.image, .movie, .audio, .pdf, .document, .spreadsheet, .code, .model], id: \.self) { k in
                     Toggle(SearchView.kindLabel(k), isOn: Binding(get: { app.settings.previewKinds.contains(k) }, set: { if $0 { app.settings.previewKinds.insert(k) } else { app.settings.previewKinds.remove(k) } }))
                 }
             }

@@ -68,7 +68,7 @@ struct SearchView: View {
     private var kinds: some View { ForEach(FileKind.allCases.filter { $0 != .other }, id: \.self) { k in Button(Self.kindLabel(k)) { search.query.kind = k } } }
     private var sizes: some View { ForEach([1_000_000, 10_000_000, 100_000_000, 1_000_000_000] as [Int64], id: \.self) { n in Button("Over \(Format.size(n))") { search.query.minimumSize = n } } }
     static func kindLabel(_ k: FileKind) -> String {
-        switch k { case .folder: "Folders"; case .image: "Images"; case .movie: "Movies"; case .audio: "Audio"; case .pdf: "PDFs"; case .document: "Documents"; case .spreadsheet: "Spreadsheets"; case .code: "Code"; case .archive: "Archives"; case .diskImage: "Disk images"; case .other: "Other" }
+        switch k { case .folder: "Folders"; case .image: "Images"; case .movie: "Movies"; case .audio: "Audio"; case .pdf: "PDFs"; case .document: "Documents"; case .spreadsheet: "Spreadsheets"; case .code: "Code"; case .model: "3D models"; case .archive: "Archives"; case .diskImage: "Disk images"; case .other: "Other" }
     }
     private func save() {
         guard let w = model.window else { return }
