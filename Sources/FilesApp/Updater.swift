@@ -162,13 +162,15 @@ enum AppReplacement {
         try checkSignature(new, as: "version \(version)")
     }
 
-    /// Intact, the same app, and, once the app is signed by a developer, from that developer.
+    /// Intact, the same app, and, once the app is signed by a developer or knows its developer (AppInfo.developerTeam), from that developer.
     private static func checkSignature(_ new: URL, as what: String) throws {
-        guard (NSDictionary(contentsOf: new.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String) == Bundle.main.bundleIdentifier else { throw UpdateError("The download isn\u{2019}t \(what) of this app.") }
+        guard let id = Bundle.main.bundleIdentifier, (NSDictionary(contentsOf: new.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String) == id else { throw UpdateError("The download isn\u{2019}t \(what) of this app.") }
         var code: SecStaticCode?, rule: SecRequirement?
-        if let team = try team() {
-            // Once the app is signed by a developer, only that developer's updates are accepted.
-            guard SecRequirementCreateWithString("anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"" as CFString, [], &rule) == errSecSuccess else { throw UpdateError("The signature of \(what) can\u{2019}t be checked.") }
+        if let team = try team() ?? AppInfo.developerTeam {
+            // Only a Developer ID Application certificate from that team, for this app: Apple's own requirement for Developer ID apps.
+            guard team.count == 10, team.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }),
+                  SecRequirementCreateWithString("anchor apple generic and identifier \"\(id)\" and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"\(team)\"" as CFString, [], &rule) == errSecSuccess
+            else { throw UpdateError("The signature of \(what) can\u{2019}t be checked.") }
         }
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
         guard SecStaticCodeCreateWithPath(new as CFURL, [], &code) == errSecSuccess, let code, SecStaticCodeCheckValidity(code, flags, rule) == errSecSuccess else {

@@ -13,6 +13,9 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then notary=(--keychain-profile "$NOTARY_PROF
 elif [[ -n "${NOTARY_KEY:-}" ]]; then notary=(--key "$NOTARY_KEY" --key-id "${NOTARY_KEY_ID:?}" --issuer "${NOTARY_ISSUER:?}"); fi
 [[ -z "$sign_id" && -z "$notary" ]] || [[ -n "$sign_id" && -n "$notary" ]] || { echo "Set SIGN_ID and a way to notarize, or neither."; exit 1; }
 publish=0; [[ "${1:-}" == "--publish" ]] && publish=1
+# Once AppInfo.swift names the developer team, installed copies only take updates signed by it.
+team=$(sed -n 's/.*static let developerTeam: String? = "\([A-Z0-9]*\)".*/\1/p' Sources/FilesApp/AppInfo.swift)
+(( ! publish )) || [[ -z "$team" || -n "$sign_id" ]] || { echo "AppInfo.developerTeam is $team, so installed copies would refuse an unsigned release. Set up signing (docs/updates.md)."; exit 1; }
 if (( publish )); then
   # What is published must be what is on GitHub.
   [[ -z "$(git status --porcelain)" ]] || { echo "Commit your changes first."; exit 1; }
@@ -29,15 +32,28 @@ swift test
 scripts/build-app.sh --universal
 app="build/Apple Finder Sucks.app"
 version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$app/Contents/Info.plist")
-[[ -z "$sign_id" ]] || codesign --force --options runtime --timestamp --sign "$sign_id" "$app"
+if [[ -n "$sign_id" ]]; then
+  # Hardened runtime, required for notarizing. The app needs none of its exceptions, so there is no entitlements file.
+  codesign --force --options runtime --timestamp --sign "$sign_id" "$app"
+  signed_team=$(codesign -dv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+  [[ -z "$team" || "$signed_team" == "$team" ]] || { echo "Signed by team $signed_team, but AppInfo.developerTeam is $team. Installed copies would refuse this."; exit 1; }
+fi
 codesign --verify --deep --strict "$app"
 # The app looks for exactly this name. See Release.fileName.
 zip="build/Apple-Finder-Sucks-$version.zip"
 rm -f "$zip"
 if [[ -n "$sign_id" ]]; then
   ditto -c -k --keepParent "$app" "$zip"
-  xcrun notarytool submit "$zip" $notary --wait
-  xcrun stapler staple "$app"; spctl --assess --type execute "$app"
+  result=$(xcrun notarytool submit "$zip" $notary --wait --output-format json) || true
+  echo "$result"
+  sub=$(plutil -extract id raw -o - - <<< "$result" 2>/dev/null || true)
+  if [[ "$(plutil -extract status raw -o - - <<< "$result" 2>/dev/null)" != Accepted ]]; then
+    # Apple's reasons, file by file.
+    [[ -z "$sub" ]] || xcrun notarytool log "$sub" $notary || true
+    echo "Apple didn't notarize the app."; exit 1
+  fi
+  xcrun stapler staple "$app"; xcrun stapler validate "$app"
+  spctl --assess --type execute --verbose "$app"
   rm -f "$zip"
 fi
 ditto -c -k --keepParent "$app" "$zip"

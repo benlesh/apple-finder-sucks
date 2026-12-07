@@ -94,7 +94,12 @@ jobs:
           P12: ${{ secrets.DEVELOPER_ID_P12 }}
           P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
         run: |
+          for s in P12_PASSWORD NOTARY_KEY_P8 NOTARY_KEY_ID NOTARY_ISSUER; do
+            [[ -n "${!s:-}" ]] || { echo "::error::DEVELOPER_ID_P12 is set but ${s/P12_PASSWORD/DEVELOPER_ID_P12_PASSWORD} is not. See docs/updates.md."; exit 1; }
+          done
           kc="$RUNNER_TEMP/signing.keychain-db"; pass=$(uuidgen)
           security create-keychain -p "$pass" "$kc"
           security set-keychain-settings -lut 3600 "$kc"
@@ -123,6 +128,8 @@ jobs:
             echo "main has moved on since this merge. The run for the newest merge publishes v$VERSION." >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi
           scripts/release.sh --publish
+          if [[ -n "${SIGN_ID:-}" ]]; then echo "Signed with a Developer ID and notarized." >> "$GITHUB_STEP_SUMMARY"
+          else echo "Not signed: the Developer ID secrets aren't set (docs/updates.md)." >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Forget the certificate
         if: always()

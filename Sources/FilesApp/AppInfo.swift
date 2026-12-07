@@ -15,6 +15,10 @@ enum AppInfo {
     static let version = "0.3.0"
     /// The bundle identifier before December 2026. Copies with it can't update to newer versions; they are reinstalled once.
     static let oldIdentifier = "dev.local.apple-finder-sucks"
+    /// The Apple Developer team that signs releases (10 characters, shown as "Team ID" on developer.apple.com/account).
+    /// nil until the first signed release. Once set, every copy built from here, signed or not, only installs updates
+    /// signed with a Developer ID from this team, and scripts/release.sh refuses to publish a release that isn't.
+    static let developerTeam: String? = nil
     /// Where updates come from.
     static let repository = "benlesh/apple-finder-sucks"
     /// The copy in the app bundle, or the standard text online when run outside it.
