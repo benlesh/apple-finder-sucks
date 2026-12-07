@@ -26,10 +26,10 @@ The same .zip is what people download the first time. The app in it installs its
 - The release's download and page are on `https://github.com`. Anything else is refused (debug builds with `FILES_UPDATE_FEED` excepted).
 - The download matches the SHA-256 that GitHub lists for it.
 - It holds one app, with the same bundle identifier, the promised version, and a macOS requirement this Mac meets.
-- Its code signature is intact. If the running app is signed by a developer team, the new one must be from the same team. The signature is checked again right before the swap.
+- Its code signature is intact. If the running app is signed by a developer team, or `AppInfo.developerTeam` names one, the new one must be signed with a Developer ID Application certificate from that team, for this bundle identifier. The signature is checked again right before the swap.
 - Links in the release notes only open web pages.
 
-Until the app has a developer signature, the trust rests on GitHub: whoever can publish a release there can update every copy. Once a signed version is installed, only updates from the same developer team are accepted.
+Until the app has a developer signature, the trust rests on GitHub: whoever can publish a release there can update every copy. Once a signed version is installed, or a version that has `AppInfo.developerTeam` set, only updates from that developer team are accepted.
 
 The bundle identifier is `com.benlesh.apple-finder-sucks`. Changing it stops older copies from updating. Copies from before December 2026 have `dev.local.apple-finder-sucks`, so they can't update and are reinstalled once by hand; the new copy brings their settings across.
 
@@ -45,7 +45,11 @@ Getting them, once:
 4. In [App Store Connect > Users and Access > Integrations > App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api), generate a team key with the Developer role. Download the .p8 (only possible once) and note its Key ID and the Issuer ID.
 5. In the repository's Settings > Secrets and variables > Actions, add the five secrets below.
 
-The next release is then signed and notarized. Copies already installed take it like any other update, and from then on only accept updates signed by the same team.
+The next release is then signed with the hardened runtime, notarized, and stapled, so macOS opens the first download without warnings. The run's summary says whether it was signed. Copies already installed take it like any other update, and from then on only accept updates signed by the same team. If only some of the secrets are set, the release fails and names the missing one. If Apple refuses to notarize, the log shows Apple's reasons.
+
+After the first signed release, set `developerTeam` in `Sources/FilesApp/AppInfo.swift` to the Team ID (10 characters, on [developer.apple.com/account](https://developer.apple.com/account) under Membership details; it isn't secret). From then on even unsigned copies built from that version only take signed updates from that team, and `scripts/release.sh --publish` refuses to publish a release that is unsigned or signed by another team.
+
+Signing on your own Mac instead: `SIGN_ID="Developer ID Application: …" NOTARY_PROFILE=<profile> scripts/release.sh`, after `xcrun notarytool store-credentials <profile>`.
 
 | Secret | What it is |
 |---|---|
@@ -58,7 +62,7 @@ The next release is then signed and notarized. Copies already installed take it 
 ## Limits
 
 - The app must be in a folder the user may change, and not running from the place macOS puts a freshly downloaded app. It says so otherwise.
-- The first download from a browser is still stopped by macOS until the app is notarized. Updates are not, because the app downloads them itself.
+- Until releases are notarized, the first download from a browser is stopped by macOS. Updates are not, because the app downloads them itself.
 - Without a developer signature, macOS may ask for permissions such as Accessibility again after each update.
 
 ## Code
