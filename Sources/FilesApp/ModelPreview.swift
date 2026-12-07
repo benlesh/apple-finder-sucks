@@ -79,7 +79,9 @@ struct ModelPreview: View {
 /// A scene ready to show. SceneKit scenes aren't Sendable, but this one is handed over once and then only used on the main thread.
 final class Loaded: @unchecked Sendable {
     let scene: SCNScene, model: SCNNode, triangles: Int
-    init(scene: SCNScene, model: SCNNode, triangles: Int) { self.scene = scene; self.model = model; self.triangles = triangles }
+    /// Whether the model brings animations of its own. Only then does the view draw every frame.
+    let animated: Bool
+    init(scene: SCNScene, model: SCNNode, triangles: Int, animated: Bool) { self.scene = scene; self.model = model; self.triangles = triangles; self.animated = animated }
 }
 
 enum ModelLoader {
@@ -111,9 +113,10 @@ enum ModelLoader {
         // STL has no idea of "up", and almost everything that makes STL files (CAD, slicers, printers) means Z.
         if ext == "stl" { content.simdEulerAngles.x = -.pi / 2 }
 
-        var triangles = 0
+        var triangles = 0, animated = false
         let plain = ext == "stl" || ext == "ply"
         content.enumerateHierarchy { n, _ in
+            if !n.animationKeys.isEmpty || n.morpher != nil { animated = true }
             guard let g = n.geometry else { return }
             triangles += g.elements.reduce(0) { $0 + ($1.primitiveType == .triangles || $1.primitiveType == .triangleStrip ? $1.primitiveCount : 0) }
             // Models with no colors of their own get clay, so their shape is easy to read.
@@ -128,7 +131,7 @@ enum ModelLoader {
         scene.lightingEnvironment.intensity = 1.2
         let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light!.type = .ambient; ambient.light!.intensity = 250
         scene.rootNode.addChildNode(ambient)
-        return Loaded(scene: scene, model: content, triangles: triangles)
+        return Loaded(scene: scene, model: content, triangles: triangles, animated: animated)
     }
 
     /// Moves a loaded scene's nodes under one node of our own, so lights and the camera can be added beside them.
@@ -226,7 +229,9 @@ final class OrbitView: SCNView {
         antialiasingMode = .multisampling4X
         allowsCameraControl = false
         autoenablesDefaultLighting = false
-        isPlaying = true  // Plays any animation the model brings.
+        // A still model is drawn only when the camera moves. Drawing every frame kept SceneKit and Core Animation
+        // presenting frames for as long as the preview showed, with nothing on screen changing.
+        rendersContinuously = false
         eye.camera = SCNCamera()
         eye.camera!.fieldOfView = 35
         let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 900
@@ -242,6 +247,7 @@ final class OrbitView: SCNView {
         l.scene.rootNode.addChildNode(eye)
         scene = l.scene
         pointOfView = eye
+        isPlaying = l.animated
         frameModel()
     }
 
