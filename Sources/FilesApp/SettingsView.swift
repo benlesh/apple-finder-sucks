@@ -60,10 +60,10 @@ struct SettingsView: View {
             .task { await terminalOpen.refresh() }
             Section {
                 Toggle(isOn: Binding(get: { hideFinder.quits }, set: { on in Task { await hideFinder.setQuits(on) } })) {
-                    detail("Quit Finder", "Takes Finder out of \u{2318}Tab and off the desktop, and quits it again each time this app opens. Its Dock icon stays: click it, or the Trash, to bring Finder back for a while.")
+                    detail("Quit Finder", HideFinder.quitExplanation)
                 }.disabled(hideFinder.busy)
                 Toggle(isOn: Binding(get: { hideFinder.hidesDesktop }, set: { on in Task { await hideFinder.setHidesDesktop(on) } })) {
-                    detail("Hide desktop icons", "Also while Finder is running. Finder restarts to apply it, which closes its windows.")
+                    detail("Hide desktop icons", HideFinder.desktopExplanation)
                 }.disabled(hideFinder.busy)
             } header: { Text("Hide Finder") }
             footer: {

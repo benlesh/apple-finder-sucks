@@ -31,14 +31,57 @@ import Observation
         quits = UserDefaults.standard.bool(forKey: quitKey); hidesDesktop = tweaks.isOn(.desktop)
     }
 
+    /// Set once the person has been asked, whatever they answered.
+    @ObservationIgnored private let askedKey = "hideFinder.asked"
+
     /// At launch: Finder starts again at login, and whenever something asks for it.
+    /// The first time an installed copy opens, after the terminal question, it asks whether to hide Finder.
     func start() async {
         refresh()
-        guard AppState.shared.persists, quits, Self.finder != nil else { return }
-        // A setting turned off by hand, or by a clean-up, means Finder would refuse to quit.
-        tweaks.turnOn(.quittable)
-        await quitFinder()
+        guard AppState.shared.persists else { return }
+        if quits, Self.finder != nil {
+            // A setting turned off by hand, or by a clean-up, means Finder would refuse to quit.
+            tweaks.turnOn(.quittable)
+            await quitFinder()
+        }
+        if !UserDefaults.standard.bool(forKey: askedKey), TerminalOpen.isInstalled(Bundle.main.bundleURL), !quits, !hidesDesktop { ask() }
     }
+
+    /// Asked once, never decided for the person. Settings, Replace Finder, has the same two switches.
+    func ask() {
+        let a = NSAlert()
+        a.messageText = "Hide Finder?"
+        a.informativeText = "Nothing changes unless you click Hide. You can change this later in Settings, Replace Finder."
+        let width: CGFloat = 400
+        func box(_ title: String, _ detail: String, on: Bool) -> [NSView] {
+            let b = NSButton(checkboxWithTitle: title, target: nil, action: nil); b.state = on ? .on : .off
+            let t = NSTextField(wrappingLabelWithString: detail); t.font = .systemFont(ofSize: NSFont.smallSystemFontSize); t.textColor = .secondaryLabelColor
+            t.preferredMaxLayoutWidth = width
+            return [b, t]
+        }
+        let quit = box("Quit Finder", Self.quitExplanation, on: true), desktop = box("Hide desktop icons", Self.desktopExplanation, on: false)
+        let stack = NSStackView(views: quit + desktop); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 4
+        stack.setCustomSpacing(14, after: quit[1])
+        stack.frame.size = NSSize(width: max(width, stack.fittingSize.width), height: stack.fittingSize.height)
+        a.accessoryView = stack
+        a.addButton(withTitle: "Hide"); a.addButton(withTitle: "Not Now")
+        let then: (NSApplication.ModalResponse) -> Void = { [self] r in
+            UserDefaults.standard.set(true, forKey: askedKey)
+            guard r == .alertFirstButtonReturn else { return }
+            let wantsQuit = (quit[0] as? NSButton)?.state == .on, wantsDesktop = (desktop[0] as? NSButton)?.state == .on
+            Task {
+                if wantsDesktop { await setHidesDesktop(true) }
+                if wantsQuit { await setQuits(true) }
+                if let error { BrowserWindowController.front?.model.say(error) }
+            }
+        }
+        // Queued behind the terminal question when both come at once.
+        if let w = BrowserWindowController.front?.window ?? BrowserWindowController.all.first?.window { a.beginSheetModal(for: w, completionHandler: then) }
+        else { NSApp.activate(); then(a.runModal()) }
+    }
+
+    static let quitExplanation = "Takes Finder out of \u{2318}Tab and off the desktop, and quits it again each time this app opens. Its Dock icon stays: click it, or the Trash, to bring Finder back for a while. macOS may ask once whether this app may control Finder."
+    static let desktopExplanation = "Also while Finder is running. Finder restarts to apply it, which closes its windows."
 
     func setQuits(_ on: Bool) async {
         guard AppState.shared.persists, !busy else { return }

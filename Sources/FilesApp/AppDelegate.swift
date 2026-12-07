@@ -12,8 +12,8 @@ import FilesCore
         if SelfTest.isOn { SelfTest.run(); return }
         if BrowserWindowController.all.isEmpty { newWindow() }
         NSApp.activate()
-        Task { await TerminalIntegration.shared.start() }
-        Task { await HideFinder.shared.start() }
+        // In this order, so the first-launch questions come one after the other.
+        Task { await TerminalIntegration.shared.start(); await HideFinder.shared.start() }
         Updater.startChecking()
     }
     func application(_ a: NSApplication, open urls: [URL]) { OpenFolders.open(urls) }

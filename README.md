@@ -238,7 +238,7 @@ The app checks GitHub for a new release quietly, about once a day. When there is
 
 ### Hiding Finder
 
-**Settings → Replace Finder → Hide Finder** has two switches. Both are off until you turn them on, and turning one off puts Finder's setting back exactly as it was.
+The first time the app opens from Applications, it asks whether to hide Finder. After that, **Settings → Replace Finder → Hide Finder** has the same two switches. Nothing changes unless you say so, and turning one off puts Finder's setting back exactly as it was.
 
 - **Quit Finder** lets Finder quit (Finder's own hidden `QuitMenuItem` setting) and quits it. Finder leaves ⌘Tab and the desktop. It comes back when you click its Dock icon or the Trash, and at login, so the app quits it again each time the app opens. macOS may ask once whether the app may control Finder.
 - **Hide desktop icons** (Finder's `CreateDesktop` setting) hides them even while Finder runs. Finder restarts to apply it, which closes its windows.
@@ -265,7 +265,7 @@ The app has no accounts, no analytics and no telemetry. Here is everything it do
 | Asks GitHub or GitLab which pull request a commit belongs to | Only when you right-click a file in a repository with a GitHub or GitLab remote | The **View in Pull Request** item. It uses your `gh` sign-in if you have one, and remembers the answer for a minute |
 | Adds a comment and one line to the shell settings files you pick (`~/.zshrc`, `~/.bashrc`, your bash login file) | Only if you tick them and click Apply: when it asks, the first time it opens from Applications, or in Install Terminal Integration | So `open <folder>` in Terminal opens here. Untick it and it's removed |
 | Makes the symlink `/usr/local/bin/finder-sucks`, with your password | Only if you tick it in Install Terminal Integration, or click Install in Settings | The `finder-sucks` command. Untick it and the link is removed. Nothing else in that folder is touched |
-| Changes Finder's `QuitMenuItem` and `CreateDesktop` settings, quits or restarts Finder | Only if you turn on **Hide Finder** in Settings, and Quit Finder again each time the app opens | So Finder stays out of the way. Turn it off and Finder's settings are put back |
+| Changes Finder's `QuitMenuItem` and `CreateDesktop` settings, quits or restarts Finder | Only if you choose it: when the app asks the first time it opens from Applications, or in Settings. Quit Finder quits it again each time the app opens | So Finder stays out of the way. Turn it off and Finder's settings are put back |
 | Opens Terminal, iTerm, Ghostty, Warp, `claude` or `codex` | When you click those buttons | They run as normal programs in a terminal. The app sends nothing to them or to any AI service itself |
 
 ## Build from source

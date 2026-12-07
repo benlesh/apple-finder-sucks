@@ -93,6 +93,10 @@ Asked, not assumed (Ben, December 5, 2026; before that it was turned on for ever
 - Only copies in `/Applications` or the person's own `Applications` do this. Builds and the installer test don't.
 - fish and other shells are not supported. The switch is gray there.
 
+### Hiding Finder
+
+Ben, December 7, 2026: people should be asked at install. Right after the terminal question, the first time an installed copy opens, a second sheet asks **Hide Finder?** with two checkboxes: Quit Finder (ticked) and Hide desktop icons. Hide applies what is ticked; Not Now changes nothing. Either answer is remembered, and it isn't asked when either is already on. Settings, Replace Finder, has the same two switches. Code: `HideFinder.swift`; see design-notes.md.
+
 ## Signing
 
 Without a Developer ID, every person who downloads this has to go through System Settings once. With one, that whole part disappears:

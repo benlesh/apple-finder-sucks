@@ -138,7 +138,7 @@ Ben asked for this on December 4, 2026: a new tab, or the tab that already shows
 
 ## Hiding Finder
 
-A user asked to hide Finder, December 7, 2026. Settings → Replace Finder → Hide Finder (`HideFinder.swift`, `FinderTweaks.swift`).
+A user asked to hide Finder, December 7, 2026. Ben: ask at install. The installed app asks once at first launch, after the terminal question (installer.md), and Settings → Replace Finder → Hide Finder has the switches (`HideFinder.swift`, `FinderTweaks.swift`).
 
 - **Quit Finder** writes Finder's `QuitMenuItem` and quits it: `terminate()` first, then an Apple event, which can bring up the Automation prompt. Finder comes back at login and from the Dock or Trash, so the app quits it again at each launch.
 - **Hide desktop icons** writes `CreateDesktop = false` and restarts Finder with `killall Finder`, which Finder recovers from by itself.
