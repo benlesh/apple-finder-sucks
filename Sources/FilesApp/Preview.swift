@@ -24,7 +24,7 @@ struct PreviewPanel: View {
     }
     private func one(_ i: FileItem) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            PreviewContent(item: i, height: [.pdf, .code, .document, .model].contains(i.kind) ? 340 : 184)
+            PreviewContent(item: i, height: [.pdf, .code, .document, .model, .other].contains(i.kind) ? 340 : 184)
             VStack(alignment: .leading, spacing: 2) {
                 Text(i.name).font(.system(size: 15, weight: .semibold)).textSelection(.enabled)
                 Text(i.kindName + (i.size.map { ", " + Format.size($0) } ?? "")).foregroundStyle(.secondary)
@@ -90,13 +90,22 @@ struct PreviewContent: View {
     let item: FileItem
     let height: CGFloat
     @State private var text: String?
+    /// For real files: nil while a worker thread reads the file.
+    @State private var load: TextLoad?
     var body: some View {
         Group {
             if !AppState.shared.source.isSample {
                 if item.isDirectory { symbol }
                 else if item.kind == .model, ModelLoader.canPreview(item.fileExtension) { ModelPreview(item: item).frame(height: max(height, 240)) }
-                else if item.kind == .code || item.kind == .document || item.kind == .other, let text { code(text) }
-                else { SystemPreview(path: item.path).frame(maxWidth: .infinity).frame(height: max(height, 240)) }
+                else if TextLoader.mightBeText(item) {
+                    switch load {
+                    case nil: ProgressView().controlSize(.small).frame(maxWidth: .infinity).frame(height: height)
+                    case .text(let source, let formatted)?: TextPreview(source: source, formatted: formatted, height: height)
+                    case .rows(let rows, let language)?: RowsPreview(rows: rows, language: language, height: height)
+                    case .notText?: system
+                    }
+                }
+                else { system }
             } else { switch item.kind {
             case .movie where Artwork.thumbnail(item) != nil:
                 picture.overlay(alignment: .bottom) { Player(item: item, wave: false).padding(8) }
@@ -108,8 +117,20 @@ struct PreviewContent: View {
                 else { symbol }
             } }
         }
-        .task(id: item.path) { text = await AppState.shared.source.text(item.path) }
+        .task(id: item.path) {
+            guard AppState.shared.source.isSample else {
+                guard TextLoader.mightBeText(item) else { return }
+                // Reading, colouring and laying out happen on a worker thread, so a big file never holds up the window.
+                load = nil
+                let path = item.path, size: CGFloat = height > 400 ? 13 : 11
+                let loaded = await WorkPool.run { TextLoader.load(path, fontSize: size, flag: $0) }
+                if !Task.isCancelled { load = loaded }
+                return
+            }
+            text = await AppState.shared.source.text(item.path)
+        }
     }
+    private var system: some View { SystemPreview(path: item.path).frame(maxWidth: .infinity).frame(height: max(height, 240)) }
     private var symbol: some View { Image(nsImage: Artwork.icon(item)).resizable().scaledToFit().frame(maxWidth: 128, maxHeight: 128).accessibilityHidden(true).frame(maxWidth: .infinity).frame(height: min(height, 184)) }
     private var picture: some View { Image(nsImage: Artwork.best(item)).resizable().scaledToFit().clipShape(.rect(cornerRadius: 9)).frame(maxWidth: .infinity).accessibilityLabel("Preview of \(item.name)") }
     private var page: some View {

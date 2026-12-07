@@ -66,7 +66,7 @@ public struct FileItem: Identifiable, Hashable, Sendable {
     }
 
     /// Formats that can look like text inside, but are no use pasted as text.
-    var isFormatted: Bool { ["rtf", "pdf"].contains(fileExtension.lowercased()) }
+    public var isFormatted: Bool { ["rtf", "pdf"].contains(fileExtension.lowercased()) }
     /// Whether the name alone says it is text, for files that can't be looked into.
     var hasTextName: Bool {
         guard !isDirectory, !isFormatted else { return false }
