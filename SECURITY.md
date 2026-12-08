@@ -29,6 +29,6 @@ Not in scope: macOS's own behavior (Gatekeeper, TCC prompts, Finder), the fact t
 
 ## How the project protects itself
 
-- Every change runs the full test suite on macOS, plus CodeQL static analysis, a gitleaks secret scan, and workflow linting (actionlint and zizmor).
+- Every code change runs the full test suite on macOS, plus CodeQL static analysis (the Swift part weekly), a gitleaks secret scan, and workflow linting (actionlint and zizmor).
 - GitHub Actions are pinned to full commit SHAs and updated by Dependabot after a cooldown. Workflows get no permissions by default; only the release job can write, and only to releases.
 - Outside pull requests are not accepted (see [Contributing](README.md#contributing)), so all code is written or reviewed by the maintainer.

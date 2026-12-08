@@ -11,7 +11,7 @@ The installed app also checks by itself, quietly: 30 seconds after it opens, the
 
 That's all. On every merge to `main`, GitHub Actions (`.github/workflows/release.yml`) looks at the version. If `v<version>` isn't released yet, it runs `scripts/release.sh --publish`: the tests, a build for Apple and Intel chips, signing and notarizing when set up (below), and the GitHub release `v<version>` with `Apple-Finder-Sucks-<version>.zip`. It makes the tag itself. Merges that don't change the version release nothing. A version lower than the last release is refused.
 
-If a release fails, fix it and merge again, or press "Run workflow" on the Release workflow's page. A pull request that changes the code, the workflow or the build scripts gets a trial build (the tests and the app), kept for a week under the run's artifacts and never published.
+If a release fails, fix it and merge again, or press "Run workflow" on the Release workflow's page. A pull request that changes the workflow, the build scripts, `Package.swift` or the bundled images gets a trial build (the tests and the app), kept for a week under the run's artifacts and never published. Code-only pull requests are built and tested by CI instead.
 
 `scripts/release.sh --publish` still works from your Mac, with the same checks. Without `--publish` it only makes the .zip.
 

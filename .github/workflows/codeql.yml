@@ -2,23 +2,31 @@
 # SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 # Static security analysis of the Swift code, the workflows and the small amount of JavaScript.
 # Results show under Security > Code scanning once the repository is public (private repositories need GitHub Advanced Security, so they are not uploaded there).
+# The Swift analysis needs a macOS runner and takes about 15 minutes, so it runs weekly and on demand, not on every change.
+# The workflow and JavaScript analyses run on Linux in a minute or two, so they still check every change.
 name: CodeQL
 
 on:
   pull_request:
+    paths-ignore: ["**/*.md", "docs/images/**", "assets/**", "spikes/**", LICENSE]
   push:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/images/**", "assets/**", "spikes/**", LICENSE]
   schedule:
     - cron: "23 5 * * 1"
   workflow_dispatch:
 
 permissions: {}
 
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    runs-on: ${{ matrix.language == 'swift' && 'macos-15' || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       actions: read
@@ -27,12 +35,41 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - language: swift
-            build-mode: manual
           - language: actions
             build-mode: none
           - language: javascript-typescript
             build-mode: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+      - name: Build
+        if: matrix.build-mode == 'manual'
+        run: swift build
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+          upload: ${{ github.event.repository.private && 'never' || 'always' }}
+
+  swift:
+    name: Analyze (${{ matrix.language }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      matrix:
+        include:
+          - language: swift
+            build-mode: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

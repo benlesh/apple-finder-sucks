@@ -1,14 +1,15 @@
 # Copyright (c) 2026 Ben Lesh <ben@benlesh.com>
 # SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 # Publishes a release when a merge to main changes the version in Sources/FilesApp/AppInfo.swift. See docs/updates.md.
-# Other merges stop after the first, cheap step. A pull request that changes the code or how releases are made gets a trial build, never published.
+# Other merges stop after the first, cheap step. A pull request that changes how releases are made gets a trial build, never published.
+# Code changes don't: CI already builds and tests them, and a second macOS build per pull request doubled the cost.
 name: Release
 
 on:
   push:
     branches: [main]
   pull_request:
-    paths: [.github/workflows/release.yml, scripts/release.sh, scripts/build-app.sh, Package.swift, "Sources/**", "Tests/**"]
+    paths: [.github/workflows/release.yml, scripts/release.sh, scripts/build-app.sh, Package.swift, "assets/AppIcon.icns", "assets/installer/**"]
   workflow_dispatch: # Retries a release that failed.
 
 # Nothing by default. Only the job that publishes may write, and only to releases and tags.
@@ -16,7 +17,8 @@ permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  # Never cancel a publish on main; a newer push to a pull request replaces its older trial build.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   decide:
