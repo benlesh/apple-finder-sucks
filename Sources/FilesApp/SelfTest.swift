@@ -172,6 +172,8 @@ import FilesLogic
         check("preview opens by itself for an image", m.previewOpen)
         AppState.shared.settings.previewOnSelect = false; check("Settings can stop it opening by itself", !m.previewOpen)
         AppState.shared.settings.previewOnSelect = true; check("and start it again", m.previewOpen)
+        // Reading saved settings back fails an assertion if a setting is left out of Settings.init(from:).
+        check("saved settings read back", (try? JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(Settings()))) != nil)
         p = spot("harbor.jpg"); await click(p.0, p.1, 1, .command)
         check("Command-click adds", names == ["harbor.jpg", "ridge-sunset.heic"], "\(names)")
         p = spot("aurora.jpg"); await click(p.0, p.1); p = spot("deploy.sh"); await click(p.0, p.1, 1, .shift)
