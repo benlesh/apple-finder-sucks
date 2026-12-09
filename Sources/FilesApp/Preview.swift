@@ -24,7 +24,7 @@ struct PreviewPanel: View {
     }
     private func one(_ i: FileItem) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            PreviewContent(item: i, height: [.pdf, .code, .document, .model, .other].contains(i.kind) ? 340 : 184)
+            PreviewContent(item: i, height: [.pdf, .code, .document, .model, .other].contains(i.kind) ? 340 : 184, seed: seed(i))
             VStack(alignment: .leading, spacing: 2) {
                 Text(i.name).font(.system(size: 15, weight: .semibold)).textSelection(.enabled)
                 Text(i.kindName + (i.size.map { ", " + Format.size($0) } ?? "")).foregroundStyle(.secondary)
@@ -38,6 +38,11 @@ struct PreviewPanel: View {
             }
         }
         .font(.system(size: 13)).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+    }
+    /// When a file search found this file by what is in it, the preview opens finding the same thing, at the first match.
+    private func seed(_ i: FileItem) -> TextQuery? {
+        guard let s = model.tab.search, s.hits.contains(where: { $0.item.path == i.path && $0.place == .contents }) else { return nil }
+        return TextQuery(s.query)
     }
     private func many(_ items: [FileItem]) -> some View {
         VStack(spacing: 14) {
@@ -89,6 +94,8 @@ struct Details: View {
 struct PreviewContent: View {
     let item: FileItem
     let height: CGFloat
+    /// What to find in the text as soon as it shows.
+    var seed: TextQuery? = nil
     @State private var text: String?
     /// For real files: nil while a worker thread reads the file.
     @State private var load: TextLoad?
@@ -100,8 +107,8 @@ struct PreviewContent: View {
                 else if TextLoader.mightBeText(item) {
                     switch load {
                     case nil: ProgressView().controlSize(.small).frame(maxWidth: .infinity).frame(height: height)
-                    case .text(let source, let formatted, let variables)?: TextPreview(source: source, formatted: formatted, variables: variables, height: height)
-                    case .rows(let rows, let language)?: RowsPreview(rows: rows, language: language, height: height)
+                    case .text(let source, let formatted, let variables)?: TextPreview(source: source, formatted: formatted, variables: variables, height: height, seed: seed)
+                    case .rows(let rows, let language)?: RowsPreview(rows: rows, language: language, height: height, seed: seed)
                     case .notText?: system
                     }
                 }
