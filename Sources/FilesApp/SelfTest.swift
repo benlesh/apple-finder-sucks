@@ -137,7 +137,7 @@ import FilesLogic
         m.tab.selection = Set(m.tab.visibleItems.prefix(3).map(\.path)); await look("preview of several")
         if m.previewOpen { m.togglePreview() }; m.tab.selection = []
         m.editPath(); await look("typing a path"); m.pathEditor.send(.cancel); await wait()
-        var q = SearchQuery(scope: h); q.text = "invoice"; q.age = .year; q.minimumSize = 1; m.startSearch(q); await look("search"); m.leaveSearch(); await wait()
+        var q = SearchQuery(folder: h); q.terms = [.init("invoice")]; q.modified = .age(.less, 1, .year); q.size = .compare(.greaterOrEqual, 1); m.startSearch(q); await look("search"); m.leaveSearch(); await wait()
         m.tab.sort.levels = [SortLevel(.size), SortLevel(.name)]; m.toggleSortOptions(); await wait(600)
         if let p = w.childWindows?.first { await look("sort popover", p) } else { check("sort popover has a window", false) }
         m.sortOpen = false; await wait(600)

@@ -21,14 +21,14 @@ public struct TextQuery: Equatable, Sendable {
     }
 
     /// The same search a file search did, so a file it found by its contents can show where.
-    /// Words searched for apart are found apart here too.
+    /// Its words, phrases and `content:` and `regex:` values are found apart, as the file search found them.
+    /// Nil when nothing in it looks inside files.
     public init?(_ search: SearchQuery) {
-        let text = search.text.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty, search.target != .names else { return nil }
-        if search.regex { self.init(text, matchCase: search.matchCase, regex: true); return }
-        let words = text.split(separator: " ").map(String.init)
-        if words.count == 1 { self.init(text, matchCase: search.matchCase) }
-        else { self.init(words.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|"), matchCase: search.matchCase, regex: true) }
+        let terms = search.terms.filter { !$0.excluded && $0.field != .name && !$0.text.isEmpty }
+        guard !terms.isEmpty else { return nil }
+        if terms.count == 1, !terms[0].isRegex { self.init(terms[0].text, matchCase: search.matchCase); return }
+        let pattern = terms.map { $0.isRegex ? "(?:\($0.text))" : NSRegularExpression.escapedPattern(for: $0.text) }.joined(separator: "|")
+        self.init(pattern, matchCase: search.matchCase, regex: true)
     }
 }
 

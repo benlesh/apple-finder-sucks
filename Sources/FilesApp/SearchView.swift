@@ -9,6 +9,8 @@ struct SearchView: View {
     @Bindable var tab: BrowserTab
     @Bindable var search: SearchModel
     @FocusState private var listFocus: Bool
+    /// The query as typed. It is parsed on every change, and only rewritten when the chips change the query.
+    @State private var line = ""
     private var home: String { AppState.shared.source.home }
 
     var body: some View {
@@ -23,17 +25,21 @@ struct SearchView: View {
     private var field: some View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.accentColor).accessibilityHidden(true)
-            CommandField(text: $search.query.text, onCommand: { sel in
+            CommandField(text: $line, onCommand: { sel in
                 switch sel {
                 case #selector(NSResponder.cancelOperation(_:)): model.leaveSearch()
                 case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.insertNewline(_:)): if let h = ordered.first { tab.selection = [h.id]; listFocus = true }
                 default: return false
                 }
                 return true
-            }, onEnd: {}, size: 15, label: "Search", placeholder: "Search names and contents", focus: model.searchFocus)
+            }, onEnd: {}, size: 15, label: "Search", placeholder: "Search names and contents, or try kind:pdf modified:thisweek", focus: model.searchFocus)
+                .onAppear { line = shown(search.query) }
+                .onChange(of: line) { _, new in let q = parsed(new); if q != search.query { search.query = q } }
+                .onChange(of: search.query) { _, q in if parsed(line) != q { line = shown(q) } }
             if search.running { ProgressView().controlSize(.small).accessibilityLabel("Searching") }
             Chip("Aa", on: search.query.matchCase, help: "Match case") { search.query.matchCase.toggle() }
-            Chip(".* Regex", on: search.query.regex, help: "Use a regular expression") { search.query.regex.toggle() }
+            Chip(".* Regex", on: search.query.regex, help: regexHelp) { search.query.regex.toggle() }
+                .disabled(!regexAllowed).opacity(regexAllowed ? 1 : 0.4)
         }
         .padding(.horizontal, 12).frame(height: 38)
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(search.error != nil ? Color.red : .accentColor, lineWidth: 1.5))
@@ -41,18 +47,23 @@ struct SearchView: View {
 
     private var filters: some View {
         HStack(spacing: 6) {
-            MenuChip(AppState.shared.displayName(search.query.scope), help: "Where to search", on: true) {
+            MenuChip(scopeLabel, help: "Where to search", on: true) {
                 let spots = [tab.path, home, "/"]
-                ForEach(Array(Set(spots + [search.query.scope])).sorted(), id: \.self) { p in Button("\(AppState.shared.displayName(p))  (\(PathInput.abbreviate(p, home: home)))") { search.query.scope = p } }
+                ForEach(Array(Set(spots + [search.query.folder])).sorted(), id: \.self) { p in Button("\(AppState.shared.displayName(p))  (\(PathInput.abbreviate(p, home: home)))") { searchIn(p) } }
+                Button("This Git repository") { var q = search.query; q.folder = tab.path; q.scope = .repo; search.query = q }
+                Button("Everywhere") { var q = search.query; q.folder = tab.path; q.scope = .everywhere; search.query = q }
                 Divider()
-                ForEach(AppState.shared.locations.filter { $0.path != "/" }) { l in Button(l.name) { search.query.scope = l.path } }
+                ForEach(AppState.shared.locations.filter { $0.path != "/" }) { l in Button(l.name) { searchIn(l.path) } }
             }
             MenuChip(search.query.target.label, help: "What to search", on: true) { ForEach(SearchQuery.Target.allCases, id: \.self) { t in Button(t.label) { search.query.target = t } } }
-            if search.query.age != .any {
-                MenuChip(search.query.age.label, help: "Date modified", on: true, remove: { search.query.age = .any }) { ages }
+            if let m = search.query.modified {
+                MenuChip(m.label(), help: "Date modified", on: true, remove: { search.query.modified = nil }) { ages }
             }
-            if let k = search.query.kind { MenuChip(Self.kindLabel(k), help: "Kind", on: true, remove: { search.query.kind = nil }) { kinds } }
-            if let m = search.query.minimumSize { MenuChip("Over \(Format.size(m))", help: "Size", on: true, remove: { search.query.minimumSize = nil }) { sizes } }
+            if !search.query.kinds.isEmpty {
+                let label = FileKind.allCases.filter(search.query.kinds.contains).map(Self.kindLabel).joined(separator: ", ")
+                MenuChip(label, help: "Kind", on: true, remove: { search.query.kinds = [] }) { kinds }
+            }
+            if let m = search.query.size { MenuChip(m.label, help: "Size", on: true, remove: { search.query.size = nil }) { sizes } }
             Chip(search.query.includeHidden ? "Dot files included" : "Dot files skipped", on: search.query.includeHidden, help: "Include or skip dot files and folders") { search.query.includeHidden.toggle() }
             MenuChip("Filter", help: "Add a filter", symbol: "plus", on: false) {
                 Menu("Date modified") { ages }
@@ -64,16 +75,30 @@ struct SearchView: View {
         }
         .font(.system(size: 12))
     }
-    private var ages: some View { ForEach(SearchQuery.Age.allCases, id: \.self) { a in Button(a.label) { search.query.age = a } } }
-    private var kinds: some View { ForEach(FileKind.allCases.filter { $0 != .other }, id: \.self) { k in Button(Self.kindLabel(k)) { search.query.kind = k } } }
-    private var sizes: some View { ForEach([1_000_000, 10_000_000, 100_000_000, 1_000_000_000] as [Int64], id: \.self) { n in Button("Over \(Format.size(n))") { search.query.minimumSize = n } } }
+    private static let datePresets: [DateFilter] = DateKeyword.allCases.map { .keyword($0) } + [.age(.less, 7, .day), .age(.less, 30, .day), .age(.less, 1, .year)]
+    private var ages: some View { ForEach(Self.datePresets, id: \.self) { d in Button(d.label()) { search.query.modified = d } } }
+    private var kinds: some View { ForEach(FileKind.allCases.filter { $0 != .other }, id: \.self) { k in Button(Self.kindLabel(k)) { search.query.kinds = [k] } } }
+    private var sizes: some View { ForEach([1_000_000, 10_000_000, 100_000_000, 1_000_000_000] as [Int64], id: \.self) { n in Button("Over \(Format.size(n))") { search.query.size = .compare(.greaterOrEqual, n) } } }
+    private func parsed(_ s: String) -> SearchQuery { SearchQuery.parse(s, currentFolder: tab.path, home: home) }
+    private func shown(_ q: SearchQuery) -> String { q.formatted(home: home, currentFolder: tab.path) }
+    /// A regular expression matches names and contents both, so it can't be turned on while words are limited to one of them.
+    private var regexAllowed: Bool { search.query.regex || search.query.target == .both }
+    private var regexHelp: String { regexAllowed ? "Use a regular expression" : "Regular expressions search names and contents. Choose \u{201C}Names and contents\u{201D} first." }
+    private func searchIn(_ folder: String) { var q = search.query; q.folder = folder; q.scope = .folder; search.query = q }
+    private var scopeLabel: String {
+        switch search.query.scope {
+        case .folder: AppState.shared.displayName(search.query.folder)
+        case .repo: "Repository: \(AppState.shared.displayName(search.query.root))"
+        case .everywhere: "Everywhere"
+        }
+    }
     static func kindLabel(_ k: FileKind) -> String {
         switch k { case .folder: "Folders"; case .image: "Images"; case .movie: "Movies"; case .audio: "Audio"; case .pdf: "PDFs"; case .document: "Documents"; case .spreadsheet: "Spreadsheets"; case .code: "Code"; case .model: "3D models"; case .archive: "Archives"; case .diskImage: "Disk images"; case .other: "Other" }
     }
     private func save() {
         guard let w = model.window else { return }
         let a = NSAlert(); a.messageText = "Save this search"; a.informativeText = "It appears in the sidebar and always shows current results."
-        let f = NSTextField(string: search.query.text.isEmpty ? "New search" : search.query.text); f.frame = NSRect(x: 0, y: 0, width: 230, height: 24)
+        let text = shown(search.query), f = NSTextField(string: text.isEmpty ? "New search" : text); f.frame = NSRect(x: 0, y: 0, width: 230, height: 24)
         a.accessoryView = f; a.window.initialFirstResponder = f
         a.addButton(withTitle: "Save"); a.addButton(withTitle: "Cancel")
         a.beginSheetModal(for: w) { r in if r == .alertFirstButtonReturn, !f.stringValue.isEmpty { AppState.shared.settings.savedSearches.append(SavedSearch(name: f.stringValue, query: search.query)) } }
@@ -86,14 +111,15 @@ struct SearchView: View {
         else if search.query.isEmpty { message("magnifyingglass", "Type to search names and the text inside files.") }
         else if search.hits.isEmpty, !search.running {
             VStack(spacing: 14) {
-                message("magnifyingglass", "Nothing in \(AppState.shared.displayName(search.query.scope)) matches.").frame(maxHeight: 90)
-                if let wider = search.query.scope == "/" ? nil : search.query.scope.hasPrefix(home + "/") ? home : "/" { Button("Search \(AppState.shared.displayName(wider)) instead") { search.query.scope = wider } }
+                let root = search.query.root
+                message("magnifyingglass", "Nothing in \(AppState.shared.displayName(root)) matches.").frame(maxHeight: 90)
+                if let wider = root == "/" ? nil : root.hasPrefix(home + "/") ? home : "/" { Button("Search \(AppState.shared.displayName(wider)) instead") { searchIn(wider) } }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         else {
             let names = search.hits.filter { $0.place == .name }, inside = search.hits.filter { $0.place == .contents }
             List(selection: $tab.selection) {
-                if !names.isEmpty { Section(search.query.text.isEmpty ? "Files" : "Name matches") { ForEach(names) { NameRow(hit: $0, home: home).tag($0.id).onDrag(provider($0)) } } }
+                if !names.isEmpty { Section(search.query.terms.contains { !$0.excluded } ? "Name matches" : "Files") { ForEach(names) { NameRow(hit: $0, home: home).tag($0.id).onDrag(provider($0)) } } }
                 if !inside.isEmpty { Section("Inside files") { ForEach(inside) { TextRow(hit: $0, home: home).tag($0.id).onDrag(provider($0)) } } }
             }
             .focused($listFocus).listStyle(.inset).scrollContentBackground(.hidden)

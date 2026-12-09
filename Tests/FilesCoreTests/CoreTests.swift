@@ -81,31 +81,31 @@ private func names(_ items: [FileItem], _ change: (inout SortSpec) -> Void = { _
 }
 
 @Suite struct Searching {
-    func run(_ change: (inout SearchQuery) -> Void) async throws -> [SearchHit] {
-        var q = SearchQuery(scope: home); change(&q)
+    func run(_ line: String) async throws -> [SearchHit] {
+        let q = SearchQuery.parse(line, currentFolder: home, home: home, dates: .none)
         var out: [SearchHit] = []
         for try await hits in SampleFileSource().search(q) { out += hits }
         return out
     }
     @Test func namesAndContentsIncludingDotFiles() async throws {
-        let hits = try await run { $0.text = "invoice acme" }
+        let hits = try await run("invoice acme")
         let n = Set(hits.map(\.item.name))
         #expect(n.isSuperset(of: ["acme-invoice-1042.pdf", "client-notes.md", ".billing.json", "scan-0087.jpg"]))
         #expect(hits.first { $0.item.name == ".billing.json" }?.place == .contents)
-        #expect(!(try await run { $0.text = "invoice acme"; $0.includeHidden = false }).contains { $0.item.name == ".billing.json" })
+        #expect(!(try await run("invoice acme hidden:no")).contains { $0.item.name == ".billing.json" })
     }
     @Test func filtersAloneWork() async throws {
-        let hits = try await run { $0.kind = .movie }
+        let hits = try await run("kind:movie")
         #expect(!hits.isEmpty && hits.allSatisfy { $0.item.kind == .movie })
-        #expect(try await run { _ in }.isEmpty)
+        #expect(try await run("").isEmpty)
     }
     @Test func caseAndRegex() async throws {
-        #expect(try await run { $0.text = "MAYA"; $0.matchCase = true }.isEmpty)
-        #expect(try await run { $0.text = "^receipt-\\d\\.pdf$"; $0.regex = true }.count == 9)
-        await #expect(throws: (any Error).self) { try await run { $0.text = "("; $0.regex = true } }
+        #expect(try await run("MAYA case:yes").isEmpty)
+        #expect(try await run(#"regex:"^receipt-\d\.pdf$""#).count == 9)
+        await #expect(throws: (any Error).self) { try await run("regex:(") }
     }
     @Test func highlightPieces() throws {
-        var q = SearchQuery(scope: "/"); q.text = "b"
+        var q = SearchQuery(folder: "/"); q.terms = [.init("b")]
         #expect(try SearchMatcher(q).pieces("abcB").map(\.text) == ["a", "b", "c", "B"])
     }
 }
