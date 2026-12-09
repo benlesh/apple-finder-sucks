@@ -26,8 +26,7 @@ struct Settings: Codable {
     /// Only read to move them into .afsearch files (AppState.moveSearches), then emptied.
     var savedSearches: [SavedSearch] = []
     /// True once the saved searches live in files, so a deleted last search doesn't come back.
-    /// Optional, so settings saved before it existed still decode.
-    var searchesInFiles: Bool?
+    var searchesInFiles = false
     var defaultSort = SortSpec()
     var folderSorts: [String: SortSpec] = [:]
     var viewMode = ViewMode.details
@@ -50,7 +49,7 @@ struct Settings: Codable {
         }
         read(.showHidden, &showHidden); read(.confirmTrash, &confirmTrash); read(.returnKey, &returnKey)
         read(.previewOnSelect, &previewOnSelect); read(.previewKinds, &previewKinds); read(.terminal, &terminal)
-        read(.favorites, &favorites); read(.savedSearches, &savedSearches); read(.defaultSort, &defaultSort)
+        read(.favorites, &favorites); read(.savedSearches, &savedSearches); read(.searchesInFiles, &searchesInFiles); read(.defaultSort, &defaultSort)
         read(.folderSorts, &folderSorts); read(.viewMode, &viewMode)
         // A new setting has to be read above too, or it would go back to its default every time the app opens.
         assert(seen == Self.storedNames, "Settings.init(from:) doesn't read \(Self.storedNames.subtracting(seen).sorted())")
@@ -111,7 +110,7 @@ struct Settings: Codable {
         }
         searchStore = SearchStore(folder: persists ? SearchStore.standardFolder(appName: AppInfo.name)
                                   : FileManager.default.temporaryDirectory.appendingPathComponent("afs-searches-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
-        if !persists { try? FileManager.default.removeItem(at: searchStore.folder); s.searchesInFiles = nil; s.savedSearches = [] }
+        if !persists { try? FileManager.default.removeItem(at: searchStore.folder); s.searchesInFiles = false; s.savedSearches = [] }
         let moved = Self.moveSearches(&s, to: searchStore, home: h)
         settings = s
         if moved { save() }
@@ -127,7 +126,7 @@ struct Settings: Codable {
     /// Writes the searches from the settings into files, once. A first run gets one to start from.
     /// Returns whether the settings changed and need saving.
     private static func moveSearches(_ s: inout Settings, to store: SearchStore, home: String) -> Bool {
-        guard s.searchesInFiles != true else { return false }
+        guard !s.searchesInFiles else { return false }
         if s.savedSearches.isEmpty {
             var q = SearchQuery(folder: home); q.size = .compare(.greaterOrEqual, 100_000_000); q.modified = .keyword(.thismonth)
             s.savedSearches = [SavedSearch(name: "Big files this month", query: q)]
