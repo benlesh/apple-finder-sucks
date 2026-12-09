@@ -59,33 +59,3 @@ public enum SearchMachine {
     /// Where a search for this question starts.
     public static func start(_ q: SearchQuery) -> State { q.isEmpty ? .blank : .waiting }
 }
-
-/// Whether a tab shows its folder or a search. A search always gets its own tab, so the folder you came from stays as it was.
-public enum PageMachine {
-    public enum State: String, CaseIterable { case folder, search, closed }
-    public typealias Runner = MachineActor<State, Event, Context, Effect>
-
-    public enum Event: MachineEvent {
-        case find(SearchQuery?), leave(otherTabs: Bool), openFolder
-        public enum Kind: String, CaseIterable { case find, leave, openFolder }
-        public var kind: Kind { switch self { case .find: .find; case .leave: .leave; case .openFolder: .openFolder } }
-    }
-    public struct Context: Hashable { public init() {} }
-    public enum Effect: Equatable { case openSearchTab(SearchQuery?), changeQuery(SearchQuery), focusSearchField, endSearch, closeTab, focusFiles }
-    typealias M = Machine<State, Event, Context, Effect>
-
-    public static let machine = Machine<State, Event, Context, Effect>(
-        id: "page", title: "Tab page", about: "Whether a tab shows a folder or a search, and what leaving a search does.",
-        initial: .folder, alsoStarts: [.search],
-        states: [.folder: .init(staysPut: true), .closed: .init(isFinal: true)],
-        rules: [
-            .on(.find, from: .folder, do: .init("open a search tab") { _, e, out in if case .find(let q) = e { out.append(.openSearchTab(q)) } }),
-            .on(.find, from: .search, do: .init("change the question, go to the search field") { _, e, out in
-                if case .find(let q?) = e { out.append(.changeQuery(q)) }
-                out.append(.focusSearchField)
-            }),
-            .on(.leave, from: .search, to: .closed, if: .init("other tabs are open") { _, e in e == .leave(otherTabs: true) }, do: .effect("close this tab", .closeTab), .effect("go to the files", .focusFiles)),
-            .on(.leave, from: .search, to: .folder, do: .effect("drop the search", .endSearch), .effect("go to the files", .focusFiles)),
-            .on(.openFolder, from: .search, to: .folder, do: .effect("drop the search", .endSearch)),
-        ])
-}

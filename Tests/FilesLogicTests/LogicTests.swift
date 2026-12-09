@@ -32,7 +32,7 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             let saved = try? String(contentsOf: dir.appendingPathComponent("\(g.id).dot"), encoding: .utf8)
             #expect(saved == g.dot, "\(g.id) changed. Run scripts/graphs.sh and look at the new graph.")
         }
-        #expect(Set(AllMachines.graphs.map(\.id)).count == 19)
+        #expect(Set(AllMachines.graphs.map(\.id)).count == 18)
     }
 
     @Test func folder() {
@@ -42,7 +42,7 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             var e: [FolderMachine.Event] = [.back, .forward, .up, .changedOnDisk, .reload(select: "/a/x"), .reload(select: nil), .failed("gone"),
                 .listed([a, b], free: 1, sort: c.sort), .listed([b], free: 1, sort: c.sort), .arranged([FileSection(title: nil, items: c.showHidden ? c.items : c.items.filter { !$0.isHidden })]),
                 .showHidden(!c.showHidden), .select(["/a/x", "/a/.y"]), .select([]), .reveal("/a/x"), .revealed("/a/x"), .go(c.path, select: "/a/x")]
-            if c.back.count + c.forward.count < 2 { e += [.go("/a", select: nil), .go("/b", select: nil)] }
+            if c.back.count + c.forward.count < 2 { e += [.go("/a", select: nil), .go("/b", select: nil), .search(1), .search(2)] }
             if c.back.count >= 2 || c.path == "/" { e.removeAll { $0 == .up } }
             // The sort is stored, never decided on, so one change from each side is enough.
             if c.back.isEmpty, c.forward.isEmpty { e += [.sort(c.sort == bySize ? SortSpec() : bySize), .sortScope(.everywhere)] }
@@ -53,6 +53,7 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             if s == .failed, !c.items.isEmpty { return "files left over after a failure" }
             if s == .ready, c.wanted != nil { return "still waiting to select something" }
             if !c.showHidden, s == .ready, c.sections.flatMap(\.items).contains(where: \.isHidden) { return "dot files shown when hidden" }
+            if c.back.last == c.stop || c.forward.last == c.stop { return "the page before or after is this one" }
             return nil
         })
     }
@@ -63,10 +64,25 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
         var c = FolderMachine.Context(path: "/a"), s = FolderMachine.State.listing
         func send(_ e: FolderMachine.Event) { if let m = FolderMachine.machine.next(s, c, e) { s = m.state; c = m.context } }
         send(.go("/a/b", select: nil)); send(.go("/c", select: nil)); send(.back)
-        #expect(c.path == "/a/b" && c.forward == ["/c"])
+        #expect(c.path == "/a/b" && c.forward == [.folder("/c")])
         send(.back); #expect(c.path == "/a" && c.wanted == "/a/b", "the folder you left gets selected")
-        send(.forward); send(.forward); #expect(c.path == "/c" && c.forward.isEmpty && c.back == ["/a", "/a/b"])
+        send(.forward); send(.forward); #expect(c.path == "/c" && c.forward.isEmpty && c.back == [.folder("/a"), .folder("/a/b")])
         send(.back); send(.go("/d", select: nil)); #expect(c.forward.isEmpty)
+    }
+
+    @Test func searchesArePagesInHistory() {
+        var c = FolderMachine.Context(path: "/a"), s = FolderMachine.State.ready
+        c.selection = ["/a/x"]
+        func send(_ e: FolderMachine.Event) { if let m = FolderMachine.machine.next(s, c, e) { s = m.state; c = m.context } }
+        send(.search(1)); #expect(c.search == 1 && c.back == [.folder("/a")] && s == .ready)
+        send(.back); #expect(c.search == nil && c.path == "/a" && s == .ready && c.selection == ["/a/x"], "Back shows the folder as it was, without listing it again")
+        send(.forward); #expect(c.search == 1 && c.forward.isEmpty && s == .ready, "Forward shows the search again")
+        send(.go("/b", select: nil)); #expect(c.search == nil && c.path == "/b" && c.back == [.folder("/a"), .search(1)] && s == .listing)
+        send(.back); #expect(c.search == 1 && c.forward == [.folder("/b")])
+        send(.back); #expect(c.search == nil && c.path == "/a" && s == .listing && c.forward == [.folder("/b"), .search(1)])
+        for e in [.listed([], free: nil, sort: c.sort), .arranged([])] as [FolderMachine.Event] { send(e) }
+        send(.search(2)); #expect(c.back == [.folder("/a")] && c.forward.isEmpty, "a new search drops the pages ahead")
+        send(.go("/a", select: "/a/y")); #expect(c.search == nil && c.selection == ["/a/y"] && c.back == [.folder("/a"), .search(2)] && s == .ready, "going to the folder behind a search shows it")
     }
 
     /// A change on disk used to cancel the load that was going to select the new folder.
@@ -76,15 +92,6 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             let m = FolderMachine.machine.next(s, c, e)!; s = m.state; c = m.context
         }
         #expect(s == .ready && c.selection == ["/a/x"] && c.reveal == "/a/x")
-    }
-
-    @Test func page() {
-        let q = SearchQuery(scope: "/")
-        prove(PageMachine.machine, from: .init(), also: [(.search, .init())], events: { _, _ in [.find(nil), .find(q), .leave(otherTabs: true), .leave(otherTabs: false), .openFolder] }, promise: { s, _, out in
-            if s == .closed, out.contains(.endSearch) { return "a closed tab dropped its search" }
-            if s == .folder, out.contains(.closeTab) { return "closed the only tab" }
-            return nil
-        })
     }
 
     @Test func search() {

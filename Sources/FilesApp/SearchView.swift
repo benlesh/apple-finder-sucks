@@ -79,7 +79,8 @@ struct SearchView: View {
         a.beginSheetModal(for: w) { r in if r == .alertFirstButtonReturn, !f.stringValue.isEmpty { AppState.shared.settings.savedSearches.append(SavedSearch(name: f.stringValue, query: search.query)) } }
     }
 
-    private var ordered: [SearchHit] { search.hits.filter { $0.place == .name } + search.hits.filter { $0.place == .contents } }
+    /// Exact name matches first, then other names, then matches inside files.
+    private var ordered: [SearchHit] { SearchHit.ranked(search.hits, words: search.query.text) }
 
     @ViewBuilder private var results: some View {
         if let e = search.error { message("exclamationmark.triangle", e) }
@@ -91,7 +92,7 @@ struct SearchView: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         else {
-            let names = search.hits.filter { $0.place == .name }, inside = search.hits.filter { $0.place == .contents }
+            let all = ordered, names = all.filter { $0.place == .name }, inside = all.filter { $0.place == .contents }
             List(selection: $tab.selection) {
                 if !names.isEmpty { Section(search.query.text.isEmpty ? "Files" : "Name matches") { ForEach(names) { NameRow(hit: $0, home: home).tag($0.id).onDrag(provider($0)) } } }
                 if !inside.isEmpty { Section("Inside files") { ForEach(inside) { TextRow(hit: $0, home: home).tag($0.id).onDrag(provider($0)) } } }

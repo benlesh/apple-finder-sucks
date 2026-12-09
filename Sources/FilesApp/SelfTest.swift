@@ -260,12 +260,14 @@ import FilesLogic
 
         print("-- search")
         m.tab.go(h); await wait()
-        await key("f", 3, .command); await wait(500); check("Command-F opens a search tab", m.tab.search != nil && m.tabs.count == 2)
+        await key("f", 3, .command); await wait(500); check("Command-F opens a search in this tab", m.tab.search != nil && m.tabs.count == 1)
         await type("invoice"); await wait(700)
         let hits = m.tab.search?.hits ?? []
         check("finds names, contents and dot files", hits.contains { $0.place == .name } && hits.contains { $0.item.name == ".billing.json" }, "\(hits.map(\.item.name))")
         await click(500, 248); check("clicking a result selects it", names.count == 1, "\(names)")
-        await click(985, 68); check("the search button closes the tab", m.tab.search == nil && m.tabs.count == 1)
+        await click(985, 68); check("the search button goes back to the folder", m.tab.search == nil && m.tab.path == h && m.tabs.count == 1)
+        m.tab.goForward(); await wait(); check("Forward shows the results as they were", m.tab.search?.query.text == "invoice" && m.tab.search?.hits.isEmpty == false)
+        m.tab.goBack(); await wait(); check("and Back leaves them again", m.tab.search == nil && m.tab.path == h)
 
         print("-- panels")
         await click(1184, 68); check("Claude button", m.notice?.hasPrefix("Claude would open in ~") == true, m.notice ?? "-")
