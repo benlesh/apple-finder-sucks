@@ -113,18 +113,24 @@ public final class TextRows: @unchecked Sendable {
     /// Reads the disk, so call it on a worker thread.
     public func block(_ n: Int) -> [String]? {
         if let k = kept(n) { return k }
+        guard let out = read(n) else { return nil }
+        lock.withLock {
+            cache[n] = out
+            recent.removeAll { $0 == n }
+            recent.append(n)
+            if recent.count > keep { cache[recent.removeFirst()] = nil }
+        }
+        return out
+    }
+
+    /// The rows of a block, read from the disk and not kept. Call it on a worker thread.
+    func read(_ n: Int) -> [String]? {
         guard let bytes = raw(n) else { return nil }
         var out: [String] = []
         out.reserveCapacity(Self.rowsPerBlock)
         bytes.withUnsafeBytes { b in
             var from = 0
             while let end = Self.rowEnd(b, from: from, atEnd: true) { out.append(Self.decode(UnsafeRawBufferPointer(rebasing: b[from..<end]))); from = end }
-        }
-        lock.withLock {
-            cache[n] = out
-            recent.removeAll { $0 == n }
-            recent.append(n)
-            if recent.count > keep { cache[recent.removeFirst()] = nil }
         }
         return out
     }
