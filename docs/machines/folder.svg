@@ -1,12 +1,12 @@
-<svg width="534pt" height="1169pt"
- viewBox="0.00 0.00 534.00 1169.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<svg width="534pt" height="1375pt"
+ viewBox="0.00 0.00 534.00 1375.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <title>Folder</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
-<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 1147.6)">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 1353.2)">
 
 <!-- start -->
 <g id="node1" class="node">
 
-<ellipse cx="199.85" cy="-1040.2" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+<ellipse cx="196.85" cy="-1143" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
 </g>
 <!-- listing -->
 <g id="node2" class="node">
@@ -25,8 +25,8 @@
 <!-- start&#45;&gt;listing -->
 <g id="edge1" class="edge">
 
-<path fill="none" d="M200.39,-1034.17C204.76,-994.05 234.14,-723.68 249.52,-582.25" class="s-c6"/>
-<polygon points="252.1,-582.79 250.3,-575.05 246.88,-582.22 252.1,-582.79" class="f-c6 s-c6"/>
+<path fill="none" d="M197.35,-1136.8C201.8,-1090.44 234.91,-745.63 250.62,-582.05" class="s-c6"/>
+<polygon points="253.2,-582.67 251.3,-574.96 247.97,-582.17 253.2,-582.67" class="f-c6 s-c6"/>
 </g>
 <!-- arranging -->
 <g id="node3" class="node">
@@ -110,43 +110,57 @@
 <!-- group0 -->
 <g id="node6" class="node">
 
-<path fill="none" stroke-dasharray="5,2" d="M386.45,-1126C386.45,-1126 249.25,-1126 249.25,-1126 243.25,-1126 237.25,-1120 237.25,-1114 237.25,-1114 237.25,-966.4 237.25,-966.4 237.25,-960.4 243.25,-954.4 249.25,-954.4 249.25,-954.4 386.45,-954.4 386.45,-954.4 392.45,-954.4 398.45,-960.4 398.45,-966.4 398.45,-966.4 398.45,-1114 398.45,-1114 398.45,-1120 392.45,-1126 386.45,-1126" class="s-c5"/>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-1108.1" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state</text>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-1087.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">sort scope</text>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-1071.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the sort for this</text>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-1058.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">folder or all</text>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-1042.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">select</text>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-1027" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ set the selection</text>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-1011" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">reveal</text>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-995.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ scroll to it</text>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-979.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">revealed</text>
-<text xml:space="preserve" text-anchor="start" x="248.77" y="-963.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ stop scrolling</text>
+<path fill="none" stroke-dasharray="5,2" d="M394.65,-1331.6C394.65,-1331.6 247.05,-1331.6 247.05,-1331.6 241.05,-1331.6 235.05,-1325.6 235.05,-1319.6 235.05,-1319.6 235.05,-966.4 235.05,-966.4 235.05,-960.4 241.05,-954.4 247.05,-954.4 247.05,-954.4 394.65,-954.4 394.65,-954.4 400.65,-954.4 406.65,-960.4 406.65,-966.4 406.65,-966.4 406.65,-1319.6 406.65,-1319.6 406.65,-1325.6 400.65,-1331.6 394.65,-1331.6" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1313.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1293" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">go</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1277.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is the folder behind the</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1264.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">search</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1251" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ show the folder, remember</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1237.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">the search</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1221.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">search</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1206.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ show the search, remember</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1193" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">where you were</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1177" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">back</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1161.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if that page is already loaded</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1148.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ show it again as it was</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1132.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">forward</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1116.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if that page is already loaded</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1103.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ show it again as it was</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1087.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">sort scope</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1071.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the sort for this</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1058.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">folder or all</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1042.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">select</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1027" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ set the selection</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-1011" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">reveal</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-995.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ scroll to it</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-979.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">revealed</text>
+<text xml:space="preserve" text-anchor="start" x="246.57" y="-963.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ stop scrolling</text>
 </g>
 <!-- group0&#45;&gt;listing -->
 <g id="edge7" class="edge">
 
-<path fill="none" stroke-dasharray="5,2" d="M308.6,-954.09C297.57,-852.62 279.24,-684.01 268.18,-582.23" class="s-c6"/>
-<polygon points="270.81,-582.18 267.39,-575.01 265.59,-582.75 270.81,-582.18" class="f-c6 s-c6"/>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-923.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">go</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-906" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-890.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ move there, remember where</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-875.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">you were</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-855.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">back</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-838" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if there is a folder to go</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-822.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">back to</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-807.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ move back, select the folder</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-792.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">you left</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-772.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">forward</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-754.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if there is one to go forward</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-739.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">to</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-724.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ move forward</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-704.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">up</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-686.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if this is not the top</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-671.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ move up, select the folder</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-656.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">you left</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-636.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">changed on disk</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-614" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">reload</text>
-<text xml:space="preserve" text-anchor="start" x="314.1" y="-596.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember what to select</text>
+<path fill="none" stroke-dasharray="5,2" d="M302.79,-953.96C291,-831.18 276.16,-676.68 267.1,-582.3" class="s-c6"/>
+<polygon points="269.71,-582.08 266.38,-574.87 264.49,-582.58 269.71,-582.08" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-923.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">go</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-906" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">otherwise</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-890.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ move there, remember where</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-875.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">you were</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-855.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">back</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-838" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if there is a folder to go</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-822.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">back to</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-807.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ move back, select the folder</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-792.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">you left</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-772.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">forward</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-754.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if there is one to go forward</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-739.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">to</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-724.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ move forward</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-704.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">up</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-686.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if this is not the top</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-671.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ move up, select the folder</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-656.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">you left</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-636.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">changed on disk</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-614" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">reload</text>
+<text xml:space="preserve" text-anchor="start" x="309.79" y="-596.4" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember what to select</text>
 </g>
 </g>
 </svg>

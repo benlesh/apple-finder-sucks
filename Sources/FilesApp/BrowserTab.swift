@@ -11,11 +11,13 @@ import StateMachine
     let id = UUID()
     let app = AppState.shared
     let folder: FolderMachine.Runner
-    let page: PageMachine.Runner
     let naming = NameMachine.Runner(NameMachine.machine, context: .init())
     let git: GitMachine.Runner
-    /// There exactly while `page` is in its search state.
-    private(set) var search: SearchModel?
+    /// The searches in this tab's history, by number. Each keeps its results, so Back and Forward show them as they were.
+    private var searches: [Int: SearchModel]
+    @ObservationIgnored private var nextSearch = 1
+    /// The search showing. nil while the folder shows.
+    var search: SearchModel? { folder.context.search.flatMap { searches[$0] } }
     /// The window the tab is in now. It changes when the tab is dragged to another one.
     @ObservationIgnored weak var owner: WindowModel?
     var viewMode: ViewMode { didSet { app.settings.viewMode = viewMode; if viewMode.isGrid { app.lastGrid = viewMode } } }
@@ -23,13 +25,14 @@ import StateMachine
 
     init(path: String, select: String? = nil, search query: SearchQuery? = nil) {
         let s = AppState.shared.settings
-        folder = .init(FolderMachine.machine, context: .init(path: path, select: select, sort: Self.sort(for: path), showHidden: s.showHidden))
+        var c = FolderMachine.Context(path: path, select: select, sort: Self.sort(for: path), showHidden: s.showHidden)
+        // A tab opened on a search has its folder behind it, so Back goes there.
+        if query != nil { c.back = [.folder(path)]; c.search = 0 }
+        folder = .init(FolderMachine.machine, context: c)
         git = .init(GitMachine.machine, context: .init(path: path))
-        page = .init(PageMachine.machine, state: query == nil ? .folder : .search, context: .init())
-        search = query.map(SearchModel.init)
+        searches = query.map { [0: SearchModel(query: $0)] } ?? [:]
         viewMode = s.viewMode
         folder.start { [weak self] e, send in self?.perform(e, send) }
-        page.start { [weak self] e, _ in self?.perform(e); return nil }
         naming.start { [weak self] e, send in self?.perform(e, send) }
         git.start { [weak self, source = app.source] e, send in
             guard case .read(let path) = e else { return nil }
@@ -82,20 +85,30 @@ import StateMachine
         get { folder.context.sortScope }
         set { folder.send(.sortScope(newValue)) }
     }
-    var canGoBack: Bool { search != nil || !folder.context.back.isEmpty }
-    var canGoForward: Bool { search == nil && !folder.context.forward.isEmpty }
+    var canGoBack: Bool { !folder.context.back.isEmpty }
+    var canGoForward: Bool { !folder.context.forward.isEmpty }
     var canGoUp: Bool { path != "/" && search == nil }
 
     // MARK: Going places
-    func go(_ new: String, select: String? = nil) { page.send(.openFolder); travel(.go(new, select: select)) }
-    /// Leaves a search, or goes to the folder before this one.
-    func goBack() { if page.state == .search { page.send(.leave(otherTabs: (owner?.tabs.count ?? 1) > 1)) } else { travel(.back) } }
-    func goForward() { if canGoForward { travel(.forward) } }
+    func go(_ new: String, select: String? = nil) { travel(.go(new, select: select)) }
+    /// To the page before this one, which can be a search.
+    func goBack() { travel(.back) }
+    func goForward() { travel(.forward) }
     func goUp() { if canGoUp { travel(.up) } }
+    /// Shows a search in this tab, as a new page in its history.
+    func find(_ q: SearchQuery) {
+        let n = nextSearch; nextSearch += 1
+        searches[n] = SearchModel(query: q)
+        travel(.search(n))
+    }
     private func travel(_ e: FolderMachine.Event) {
-        let was = path
+        let was = path, page = folder.context.stop
         folder.send(e)
-        if path != was { naming.send(.left); git.send(.folder(path)) }
+        if folder.context.stop != page { naming.send(.left) }
+        if path != was { git.send(.folder(path)) }
+        // A search that can't be reached by Back or Forward any more is let go.
+        let c = folder.context, kept = Set(([c.stop] + c.back + c.forward).compactMap { if case .search(let n) = $0 { n } else { nil } })
+        if searches.keys.contains(where: { !kept.contains($0) }) { searches = searches.filter { kept.contains($0.key) } }
     }
 
     /// Opens whatever the path bar resolved to: a folder, or a file's folder with the file selected.
@@ -129,17 +142,6 @@ import StateMachine
         case .rememberSort(let s, _, .everywhere): app.settings.defaultSort = s; app.settings.folderSorts = [:]
         }
         return nil
-    }
-
-    private func perform(_ e: PageMachine.Effect) {
-        switch e {
-        case .openSearchTab(let q): owner?.openSearchTab(q ?? SearchQuery(folder: path))
-        case .changeQuery(let q): search?.query = q
-        case .focusSearchField: owner?.searchFocus += 1
-        case .endSearch: search = nil
-        case .closeTab: owner?.closeSearchTab(id)
-        case .focusFiles: owner?.focusFiles()
-        }
     }
 
     private func perform(_ e: NameMachine.Effect, _ send: @escaping NameMachine.Runner.Send) -> (() -> Void)? {

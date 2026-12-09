@@ -211,14 +211,16 @@ import StateMachine
     }
 
     // MARK: Search
-    func startSearch(_ query: SearchQuery? = nil) { tab.page.send(.find(query)) }
-    func leaveSearch() { if tab.search != nil { tab.goBack() } }
-    func openSearchTab(_ q: SearchQuery) { add(BrowserTab(path: tab.path, search: q)) }
-    /// Goes back to the tab on the left, where the search was started.
-    func closeSearchTab(_ id: UUID) {
-        guard let i = tabs.firstIndex(where: { $0.id == id }) else { return }
-        let before = tabs[max(0, i - 1)].id
-        remove(id)
-        if tabs.contains(where: { $0.id == before }) { activeID = before }
+    /// Shows a search in this tab, as a page in its back and forward history, like a web page.
+    /// Without a question, it goes to the search already showing, or starts a blank one here.
+    func startSearch(_ query: SearchQuery? = nil) {
+        let tab = tab
+        if let query { if query != tab.search?.query { tab.find(query) } }
+        else if tab.search == nil { tab.find(SearchQuery(folder: tab.path)) }
+        searchFocus += 1
     }
+    /// Back to the page the search was started from.
+    func leaveSearch() { if tab.search != nil { tab.goBack(); focusFiles() } }
+    /// A search in a new tab (Command-Return). Back in that tab goes to the folder it was started from.
+    func openSearchTab(_ q: SearchQuery) { add(BrowserTab(path: tab.path, search: q)) }
 }

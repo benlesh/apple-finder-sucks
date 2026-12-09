@@ -108,6 +108,14 @@ private func names(_ items: [FileItem], _ change: (inout SortSpec) -> Void = { _
         var q = SearchQuery(folder: "/"); q.terms = [.init("b")]
         #expect(try SearchMatcher(q).pieces("abcB").map(\.text) == ["a", "b", "c", "B"])
     }
+    @Test func exactNamesRankFirst() {
+        func hit(_ p: String, dir: Bool = false, _ place: SearchHit.Place = .name) -> SearchHit {
+            SearchHit(item: FileItem(path: p, isDirectory: dir, size: 1, modified: Date()), place: place, pieces: [])
+        }
+        let found = [hit("/a/old-docs"), hit("/a/notes.txt", .contents), hit("/a/docs.md"), hit("/b/docs-site", dir: true), hit("/b/Docs", dir: true), hit("/c/my-docs", dir: true)]
+        #expect(SearchHit.ranked(found, words: " docs ").map(\.item.path) == ["/b/Docs", "/a/docs.md", "/b/docs-site", "/a/old-docs", "/c/my-docs", "/a/notes.txt"])
+        #expect(SearchHit.ranked(found, words: "").map(\.item.path) == ["/a/old-docs", "/a/docs.md", "/b/docs-site", "/b/Docs", "/c/my-docs", "/a/notes.txt"])
+    }
 }
 
 @Suite struct Changing {
