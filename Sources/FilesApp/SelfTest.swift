@@ -170,6 +170,8 @@ import FilesLogic
         var p = spot("ridge-sunset.heic"); await click(p.0, p.1)
         check("click selects", names == ["ridge-sunset.heic"], "\(names)")
         check("preview opens by itself for an image", m.previewOpen)
+        AppState.shared.settings.previewOnSelect = false; check("Settings can stop it opening by itself", !m.previewOpen)
+        AppState.shared.settings.previewOnSelect = true; check("and start it again", m.previewOpen)
         p = spot("harbor.jpg"); await click(p.0, p.1, 1, .command)
         check("Command-click adds", names == ["harbor.jpg", "ridge-sunset.heic"], "\(names)")
         p = spot("aurora.jpg"); await click(p.0, p.1); p = spot("deploy.sh"); await click(p.0, p.1, 1, .shift)
