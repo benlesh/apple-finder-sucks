@@ -85,6 +85,7 @@ struct SourceBox: NSViewRepresentable {
     /// Shows `s`. False when it is already showing.
     @discardableResult func show(_ s: SourceText) -> Bool {
         guard s.text !== source.text else { return false }
+        job?.cancel()
         source = s
         folded = []
         foldOn = [:]
@@ -153,10 +154,12 @@ struct SourceBox: NSViewRepresentable {
         mark()
     }
 
-    /// Where a line of the file ends, before its line break.
+    /// Where a line of the file ends, before its line break, "\r\n" included, so a fold keeps the pair together.
     private func lineEnd(_ line: Int) -> Int {
         let ns = source.text.string as NSString, length = ns.length, starts = source.lineStarts
-        return line + 1 < starts.count ? starts[line + 1] - 1 : length > 0 && ns.character(at: length - 1) == 10 ? length - 1 : length
+        var e = line + 1 < starts.count ? starts[line + 1] - 1 : length > 0 && ns.character(at: length - 1) == 10 ? length - 1 : length
+        if e > starts[line], ns.character(at: e - 1) == 13 { e -= 1 }
+        return e
     }
 
     /// The part of the file a fold hides when folded: from the line break after its first line to the end of its last.
