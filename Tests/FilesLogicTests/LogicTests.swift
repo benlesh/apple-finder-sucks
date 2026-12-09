@@ -42,7 +42,9 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             var e: [FolderMachine.Event] = [.back, .forward, .up, .changedOnDisk, .reload(select: "/a/x"), .reload(select: nil), .failed("gone"),
                 .listed([a, b], free: 1, sort: c.sort), .listed([b], free: 1, sort: c.sort), .arranged([FileSection(title: nil, items: c.showHidden ? c.items : c.items.filter { !$0.isHidden })]),
                 .showHidden(!c.showHidden), .select(["/a/x", "/a/.y"]), .select([]), .reveal("/a/x"), .revealed("/a/x"), .go(c.path, select: "/a/x")]
-            if c.back.count + c.forward.count < 2 { e += [.go("/a", select: nil), .go("/b", select: nil), .search(1), .search(2)] }
+            if c.back.count + c.forward.count < 2 { e += [.go("/a", select: nil), .go("/b", select: nil)] }
+            // Every way through history with searches in it is walked in historyWithSearches().
+            if c.back.isEmpty, c.forward.isEmpty { e.append(.search(1)) }
             if c.back.count >= 2 || c.path == "/" { e.removeAll { $0 == .up } }
             // The sort is stored, never decided on, so one change from each side is enough.
             if c.back.isEmpty, c.forward.isEmpty { e += [.sort(c.sort == bySize ? SortSpec() : bySize), .sortScope(.everywhere)] }
@@ -56,6 +58,21 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             if c.back.last == c.stop || c.forward.last == c.stop { return "the page before or after is this one" }
             return nil
         })
+    }
+
+    /// Only the history, with searches in it: listing is answered at once, and the files are left out.
+    @Test func historyWithSearches() {
+        let r = FolderMachine.machine.explore(from: .init(path: "/a"), state: .listing, simplify: { $0.version = 0 }, events: { s, c in
+            if s == .listing { return [.listed([], free: nil, sort: c.sort)] }
+            if s == .arranging { return [.arranged([])] }
+            var e: [FolderMachine.Event] = [.back, .forward, .up, .go(c.path, select: nil)]
+            if c.back.count + c.forward.count < 3 { e += [.go("/a", select: nil), .go("/b", select: nil), .search(1), .search(2)] }
+            if c.back.count >= 3 || c.path == "/" { e.removeAll { $0 == .up } }
+            return e
+        }, promise: { _, c, _ in c.back.last == c.stop || c.forward.last == c.stop ? "the page before or after is this one" : nil })
+        #expect(r.failure == nil, "\(r.failure ?? "")")
+        #expect(r.finished, "folder history was not walked to the end")
+        print("walked folder history: \(r.count) situations")
     }
 
     @Test func topOfTheDiskHasNoParent() { #expect(FolderMachine.machine.next(.ready, .init(path: "/"), .up) == nil) }
