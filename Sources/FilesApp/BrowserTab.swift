@@ -164,15 +164,18 @@ import StateMachine
     let machine: SearchMachine.Runner
     init(query: SearchQuery) {
         machine = .init(SearchMachine.machine, state: SearchMachine.start(query), context: .init(query: query))
+        Clicks.watch()
         machine.start { e, send in
             guard case .search(let q) = e else { return nil }
-            return job {
+            let deliver = AfterClicks(send)
+            let stop = job {
                 let start = Date(); var found: [SearchHit] = []
                 do {
-                    for try await batch in AppState.shared.source.search(q) { found += batch; send(.partial(found)) }
-                    send(.results(found, seconds: Date().timeIntervalSince(start)))
-                } catch { send(.failed(q.regex ? "That regular expression isn\u{2019}t valid." : error.localizedDescription)) }
+                    for try await batch in AppState.shared.source.search(q) { found += batch; deliver(.partial(found)) }
+                    deliver(.results(found, seconds: Date().timeIntervalSince(start)))
+                } catch { deliver(.failed(q.regex ? "That regular expression isn\u{2019}t valid." : error.localizedDescription)) }
             }
+            return { stop(); deliver.cancel() }
         }
     }
     var query: SearchQuery { get { machine.context.query } set { machine.send(.ask(newValue)) } }
@@ -182,4 +185,42 @@ import StateMachine
     var error: String? { machine.context.error }
     var running: Bool { machine.state == .waiting || machine.state == .searching }
     func run() { machine.send(.again) }
+}
+
+/// Whether someone is in the middle of a click.
+@MainActor enum Clicks {
+    private static var lastPress = Date.distantPast
+    private static var monitor: Any?
+    static func watch() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { e in lastPress = Date(); return e }
+    }
+    /// While a button is down, and for a double-click's length after a press, in case a second click is on its way.
+    static var happening: Bool { NSEvent.pressedMouseButtons != 0 || Date().timeIntervalSince(lastPress) < NSEvent.doubleClickInterval }
+}
+
+/// Hands a running search's results to its machine, but never in the middle of a click.
+///
+/// New results change the rows of the list. A list that changes between a click's press and its release, or between
+/// the two clicks of a double-click, drops the click, so while results kept coming most clicks on them did nothing.
+/// Each batch carries everything found so far, so only the newest one waiting is worth handing over.
+@MainActor final class AfterClicks {
+    private let send: (SearchMachine.Event) -> Void
+    private var waiting: SearchMachine.Event?
+    private var waiter: Task<Void, Never>?
+    init(_ send: @escaping (SearchMachine.Event) -> Void) { self.send = send }
+
+    func callAsFunction(_ e: SearchMachine.Event) {
+        guard Clicks.happening || waiter != nil else { send(e); return }
+        waiting = e
+        if waiter == nil {
+            waiter = Task { [weak self] in
+                while Clicks.happening, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+                guard let self, !Task.isCancelled else { return }
+                self.waiter = nil
+                if let e = self.waiting { self.waiting = nil; self.send(e) }
+            }
+        }
+    }
+    func cancel() { waiter?.cancel(); waiter = nil; waiting = nil }
 }
