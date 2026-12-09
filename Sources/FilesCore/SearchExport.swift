@@ -90,7 +90,7 @@ public enum SearchCommand {
                 : [q.matchCase ? "-name" : "-iname", quote("*" + glob(term.text) + "*")]
         }
         func inside(_ term: SearchQuery.Term) -> [String] {
-            ["-exec", "grep", "-q"] + (q.matchCase ? [] : ["-i"]) + [term.isRegex ? "-E" : "-F", "-e", quote(term.text), "{}", "\;"]
+            ["-exec", "grep", "-q"] + (q.matchCase ? [] : ["-i"]) + [term.isRegex ? "-E" : "-F", "-e", quote(term.text), "{}", "\\;"]
         }
         out += t.name.flatMap(name)
         if !t.content.isEmpty { out += ["-type", "f"] + t.content.flatMap(inside) }
