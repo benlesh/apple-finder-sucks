@@ -6,8 +6,8 @@ import SwiftUI
 
 /// A text file, ready to show. Everything slow (reading, colouring, laying out Markdown) is done on a worker thread first.
 enum TextLoad: @unchecked Sendable {
-    /// Small enough to hold: coloured source, and the formatted page for Markdown.
-    case text(source: NSAttributedString, formatted: NSAttributedString?)
+    /// Small enough to hold: coloured source, the formatted page for Markdown, and the variables in a .env or shell startup file.
+    case text(source: NSAttributedString, formatted: NSAttributedString?, variables: [EnvVariable]?)
     /// Too big to hold, or with lines too long to lay out: read as it scrolls.
     case rows(TextRows, Language?)
     case notText
@@ -46,7 +46,8 @@ enum TextLoader {
         guard !flag.isCancelled else { return .notText }
         let formatted = language?.mode == .markdown
             ? MarkdownRender.render(text, base: URL(fileURLWithPath: path).deletingLastPathComponent(), size: fontSize + 1) : nil
-        return .text(source: source, formatted: formatted)
+        let variables = EnvFile.style(forFile: name).map { EnvFile.parse(text, style: $0) }
+        return .text(source: source, formatted: formatted, variables: variables?.isEmpty == false ? variables : nil)
     }
 }
 
@@ -110,9 +111,10 @@ enum CodeStyle {
     }
 }
 
-/// The text of a file in the preview. Markdown can be shown formatted or as written.
+/// The text of a file in the preview. Markdown can be shown formatted or as written, and a .env file as a list of variables.
 struct TextPreview: View {
     let source: NSAttributedString, formatted: NSAttributedString?
+    var variables: [EnvVariable]? = nil
     let height: CGFloat
     @State private var asWritten = false
     var body: some View {
@@ -121,11 +123,18 @@ struct TextPreview: View {
             if formatted != nil {
                 Picker("Show", selection: $asWritten) { Text("Formatted").tag(false); Text("Markdown").tag(true) }
                     .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+            } else if variables != nil {
+                Picker("Show", selection: $asWritten) { Text("Variables").tag(false); Text("Text").tag(true) }
+                    .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
             }
-            TextBox(text: showFormatted ? formatted ?? source : source, wraps: showFormatted).id(showFormatted)
-                .frame(maxWidth: .infinity).frame(height: height)
-                .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8))
-                .clipShape(.rect(cornerRadius: 8))
+            if let variables, !asWritten {
+                EnvVariablesView(variables: variables, height: height)
+            } else {
+                TextBox(text: showFormatted ? formatted ?? source : source, wraps: showFormatted).id(showFormatted)
+                    .frame(maxWidth: .infinity).frame(height: height)
+                    .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8))
+                    .clipShape(.rect(cornerRadius: 8))
+            }
         }
     }
 }
