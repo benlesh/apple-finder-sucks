@@ -184,7 +184,7 @@ private func canonical(_ s: String, dates: DateReader = .none) -> String { line(
     }
 
     @Test func badDatesAreText() {
-        for s in ["2026-13-01", "2026-02-30", "26-12-01", "2026-12-01..2026-11-01", "*..*", "<soon", "0d", "7 fortnights"] {
+        for s in ["2026-13-01", "2026-02-30", "26-12-01", "2026-12-01..2026-11-01", "*..*", "<soon", "0d", "7 fortnights", "<99999999999999d", "<100001y"] {
             #expect(parse("modified:\(s)").modified == nil, "\(s)")
         }
     }
