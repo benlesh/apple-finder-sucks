@@ -23,7 +23,7 @@ public enum PanelMachine {
     private static let previewable = M.Guard("the selection previews by itself") { _, e in e == .togglePreview(previewable: true) }
 
     public static let machine = Machine<State, Event, Context, Effect>(
-        id: "panel", title: "Side panel", about: "The preview. Automatic opens it for the file types chosen in Settings.",
+        id: "panel", title: "Side panel", about: "The preview. Automatic opens it when one file is selected, unless Settings turns that off or leaves out its kind.",
         initial: .automatic,
         rules: [
             .on(.togglePreview, from: .automatic, to: .previewClosed, if: previewable),
