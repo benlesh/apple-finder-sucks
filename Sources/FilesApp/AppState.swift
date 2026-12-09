@@ -17,13 +17,41 @@ struct Settings: Codable {
     /// No longer used: the Trash always asks. Kept so saved settings still read.
     var confirmTrash = true
     var returnKey = ReturnKeyAction.open
-    var previewKinds: Set<FileKind> = [.image, .movie, .audio, .pdf, .document, .spreadsheet, .model]
+    /// Selecting one file opens the preview panel, for the kinds below. Settings, Previews turns it off.
+    var previewOnSelect = true
+    var previewKinds: Set<FileKind> = Settings.allPreviewKinds
     var terminal = "Terminal"
     var favorites: [String] = []
     var savedSearches: [SavedSearch] = []
     var defaultSort = SortSpec()
     var folderSorts: [String: SortSpec] = [:]
     var viewMode = ViewMode.details
+
+    /// The names of every stored setting, to check that reading saved settings misses none.
+    static var storedNames: Set<String> { Set(Mirror(reflecting: Settings()).children.compactMap(\.label)) }
+
+    /// Every kind of file. Folders never open the preview by themselves.
+    static let allPreviewKinds = Set(FileKind.allCases.filter { $0 != .folder })
+
+    init() {}
+
+    /// Reads what an older version saved: a setting it didn't have keeps its default instead of throwing every setting away.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        var seen: Set<String> = []
+        func read<T: Decodable>(_ k: CodingKeys, _ into: inout T) {
+            seen.insert(k.stringValue)
+            if let v = try? c.decodeIfPresent(T.self, forKey: k) { into = v }
+        }
+        read(.showHidden, &showHidden); read(.confirmTrash, &confirmTrash); read(.returnKey, &returnKey)
+        read(.previewOnSelect, &previewOnSelect); read(.previewKinds, &previewKinds); read(.terminal, &terminal)
+        read(.favorites, &favorites); read(.savedSearches, &savedSearches); read(.defaultSort, &defaultSort)
+        read(.folderSorts, &folderSorts); read(.viewMode, &viewMode)
+        // A new setting has to be read above too, or it would go back to its default every time the app opens.
+        assert(seen == Self.storedNames, "Settings.init(from:) doesn't read \(Self.storedNames.subtracting(seen).sorted())")
+        // Before this switch existed the preview opened only for pictures, media, documents and 3D models. Opening it for every file is the new default.
+        if !c.contains(.previewOnSelect) { previewKinds.formUnion([.code, .archive, .diskImage, .other]) }
+    }
 
     /// Version 0.1.0 showed only sample files and saved their paths. Points them at the real home folder,
     /// and drops the ones that aren't there.
@@ -32,7 +60,7 @@ struct Settings: Codable {
         func fix(_ p: String) -> String { p == old || p.hasPrefix(old + "/") ? home + p.dropFirst(old.count) : p }
         guard home != old else { return }
         favorites = favorites.compactMap { let p = fix($0); return p == $0 || FileManager.default.fileExists(atPath: p) ? p : nil }
-        for i in savedSearches.indices { savedSearches[i].query.scope = fix(savedSearches[i].query.scope) }
+        for i in savedSearches.indices { savedSearches[i].query.folder = fix(savedSearches[i].query.folder) }
         folderSorts = Dictionary(folderSorts.map { (fix($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
     }
 }
@@ -73,7 +101,7 @@ struct Settings: Codable {
             s.favorites = [h] + ["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Projects"].map { h + "/" + $0 }.filter { !real || FileManager.default.fileExists(atPath: $0) }
         }
         if s.savedSearches.isEmpty {
-            var q = SearchQuery(scope: h); q.minimumSize = 100_000_000; q.age = .month
+            var q = SearchQuery(folder: h); q.size = .compare(.greaterOrEqual, 100_000_000); q.modified = .keyword(.thismonth)
             s.savedSearches = [SavedSearch(name: "Big files this month", query: q)]
         }
         settings = s

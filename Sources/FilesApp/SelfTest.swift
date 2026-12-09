@@ -137,7 +137,7 @@ import FilesLogic
         m.tab.selection = Set(m.tab.visibleItems.prefix(3).map(\.path)); await look("preview of several")
         if m.previewOpen { m.togglePreview() }; m.tab.selection = []
         m.editPath(); await look("typing a path"); m.pathEditor.send(.cancel); await wait()
-        var q = SearchQuery(scope: h); q.text = "invoice"; q.age = .year; q.minimumSize = 1; m.startSearch(q); await look("search"); m.leaveSearch(); await wait()
+        var q = SearchQuery(folder: h); q.terms = [.init("invoice")]; q.modified = .age(.less, 1, .year); q.size = .compare(.greaterOrEqual, 1); m.startSearch(q); await look("search"); m.leaveSearch(); await wait()
         m.tab.sort.levels = [SortLevel(.size), SortLevel(.name)]; m.toggleSortOptions(); await wait(600)
         if let p = w.childWindows?.first { await look("sort popover", p) } else { check("sort popover has a window", false) }
         m.sortOpen = false; await wait(600)
@@ -170,6 +170,10 @@ import FilesLogic
         var p = spot("ridge-sunset.heic"); await click(p.0, p.1)
         check("click selects", names == ["ridge-sunset.heic"], "\(names)")
         check("preview opens by itself for an image", m.previewOpen)
+        AppState.shared.settings.previewOnSelect = false; check("Settings can stop it opening by itself", !m.previewOpen)
+        AppState.shared.settings.previewOnSelect = true; check("and start it again", m.previewOpen)
+        // Reading saved settings back fails an assertion if a setting is left out of Settings.init(from:).
+        check("saved settings read back", (try? JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(Settings()))) != nil)
         p = spot("harbor.jpg"); await click(p.0, p.1, 1, .command)
         check("Command-click adds", names == ["harbor.jpg", "ridge-sunset.heic"], "\(names)")
         p = spot("aurora.jpg"); await click(p.0, p.1); p = spot("deploy.sh"); await click(p.0, p.1, 1, .shift)
@@ -266,7 +270,7 @@ import FilesLogic
         check("finds names, contents and dot files", hits.contains { $0.place == .name } && hits.contains { $0.item.name == ".billing.json" }, "\(hits.map(\.item.name))")
         await click(500, 248); check("clicking a result selects it", names.count == 1, "\(names)")
         await click(985, 68); check("the search button goes back to the folder", m.tab.search == nil && m.tab.path == h && m.tabs.count == 1)
-        m.tab.goForward(); await wait(); check("Forward shows the results as they were", m.tab.search?.query.text == "invoice" && m.tab.search?.hits.isEmpty == false)
+        m.tab.goForward(); await wait(); check("Forward shows the results as they were", m.tab.search?.query.terms == [.init("invoice")] && m.tab.search?.hits.isEmpty == false)
         m.tab.goBack(); await wait(); check("and Back leaves them again", m.tab.search == nil && m.tab.path == h)
 
         print("-- panels")

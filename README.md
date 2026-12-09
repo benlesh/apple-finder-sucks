@@ -81,7 +81,7 @@ Images, movies, audio, PDFs, documents, code and 3D models, right next to the li
 
 ### Search that finds your stuff
 
-Spotlight skips dot files and most project files. (In one measured folder it found 2,653 of 216,063 `package.json` files.) This app reads the disk itself: names and contents together, dot files included, with filters as chips you can remove. Results show up right in the tab as a page in its history, so Back returns to the folder you searched from and Forward brings the results back.
+Spotlight skips dot files and most project files. (In one measured folder it found 2,653 of 216,063 `package.json` files.) This app reads the disk itself: names and contents together, dot files included, with filters as chips you can remove, or typed right into the search as `kind:pdf modified:thisweek -draft` ([the query language](docs/search-queries.md)). Results show up right in the tab as a page in its history, so Back returns to the folder you searched from and Forward brings the results back.
 
 <p align="center">
   <img src="docs/images/screenshots/search.png" alt="A search for invoice showing name matches, matches inside files with the matching line, and a PDF preview" width="100%">
@@ -337,6 +337,7 @@ More reading:
 
 - [docs/design-notes.md](docs/design-notes.md): status, decisions and what's next
 - [docs/research.md](docs/research.md): why macOS won't hand over folders, and what other projects found
+- [docs/search-queries.md](docs/search-queries.md): what you can type into a search
 - [docs/installer.md](docs/installer.md): how the app installs itself
 - [docs/updates.md](docs/updates.md): how updates and releases work
 

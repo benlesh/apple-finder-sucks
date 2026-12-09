@@ -2,31 +2,6 @@
 // SPDX-License-Identifier: CPAL-1.0 (terms and required attribution: see LICENSE)
 import Foundation
 
-public struct SearchQuery: Codable, Hashable, Sendable {
-    public enum Target: String, Codable, CaseIterable, Sendable {
-        case both, names, contents
-        public var label: String { switch self { case .both: "Names and contents"; case .names: "Names only"; case .contents: "Contents only" } }
-    }
-    public enum Age: String, Codable, CaseIterable, Sendable {
-        case any, day, week, month, year
-        public var label: String { switch self { case .any: "Any time"; case .day: "Today"; case .week: "Last 7 days"; case .month: "Last 30 days"; case .year: "Last 12 months" } }
-        public var days: Int? { switch self { case .any: nil; case .day: 1; case .week: 7; case .month: 30; case .year: 365 } }
-    }
-    public var text = ""
-    public var scope: String
-    public var target: Target = .both
-    public var age: Age = .any
-    public var kind: FileKind?
-    public var minimumSize: Int64?
-    public var includeHidden = true
-    public var matchCase = false
-    public var regex = false
-    public init(scope: String) { self.scope = scope }
-
-    public var hasFilters: Bool { age != .any || kind != nil || minimumSize != nil }
-    public var isEmpty: Bool { text.trimmingCharacters(in: .whitespaces).isEmpty && !hasFilters }
-}
-
 public struct SearchHit: Identifiable, Hashable, Sendable {
     public enum Place: Hashable, Sendable { case name, contents }
     public var item: FileItem
@@ -38,6 +13,11 @@ public struct SearchHit: Identifiable, Hashable, Sendable {
         public var text: String; public var matched: Bool
         public init(_ text: String, matched: Bool) { self.text = text; self.matched = matched }
     }
+}
+
+public extension SearchQuery {
+    /// The words a name can match, for putting exact names first: not excluded, not regular expressions, not `content:` only.
+    var nameWords: String { terms.filter { !$0.excluded && !$0.isRegex && $0.field != .content }.map(\.text).joined(separator: " ") }
 }
 
 public extension SearchHit {
@@ -59,48 +39,86 @@ public extension SearchHit {
 
 public struct SearchMatcher: Sendable {
     let query: SearchQuery
-    let patterns: [NSRegularExpression]
-    let cutoff: Date?
+    /// The folder being searched, with `in:repo` and `in:everywhere` worked out.
+    let root: String
+    /// Words, phrases and `regex:` values: all in the name, or all in the contents.
+    let anywhere: [NSRegularExpression]
+    let names: [NSRegularExpression]
+    let contents: [NSRegularExpression]
+    /// Excluded ones. Nothing may match them.
+    let notAnywhere: [NSRegularExpression]
+    let notNames: [NSRegularExpression]
+    let notContents: [NSRegularExpression]
+    let from: Date?, to: Date?
 
-    /// Throws when the query is a regular expression that does not parse.
-    public init(_ query: SearchQuery, now: Date = Date()) throws {
+    /// Throws when a `regex:` doesn't parse. `root` defaults to the query's, which looks at the disk for `in:repo`.
+    public init(_ query: SearchQuery, root: String? = nil, now: Date = Date(), calendar: Calendar = .current) throws {
         self.query = query
+        self.root = root ?? query.root
         let options: NSRegularExpression.Options = query.matchCase ? [] : [.caseInsensitive]
-        let text = query.text.trimmingCharacters(in: .whitespaces)
-        if text.isEmpty { patterns = [] }
-        else if query.regex { patterns = [try NSRegularExpression(pattern: text, options: options)] }
-        else {
-            patterns = try text.split(separator: " ").map {
-                try NSRegularExpression(pattern: NSRegularExpression.escapedPattern(for: String($0)), options: options)
+        func patterns(_ field: SearchQuery.Term.Field, excluded: Bool) throws -> [NSRegularExpression] {
+            try query.terms.filter { $0.field == field && $0.excluded == excluded && !$0.text.isEmpty }.map {
+                try NSRegularExpression(pattern: $0.isRegex ? $0.text : NSRegularExpression.escapedPattern(for: $0.text), options: options)
             }
         }
-        cutoff = query.age.days.map { now.addingTimeInterval(-Double($0) * 86400) }
+        anywhere = try patterns(.anywhere, excluded: false); notAnywhere = try patterns(.anywhere, excluded: true)
+        names = try patterns(.name, excluded: false); notNames = try patterns(.name, excluded: true)
+        contents = try patterns(.content, excluded: false); notContents = try patterns(.content, excluded: true)
+        let bounds = query.modified?.bounds(now: now, calendar: calendar)
+        from = bounds?.from; to = bounds?.to
     }
 
+    /// Whether a file's text has to be read before its name alone can be called a match: something to look for, or leave out, inside it.
+    public var needsTextForNames: Bool { !notAnywhere.isEmpty || !contents.isEmpty || !notContents.isEmpty }
+
+    /// `text` is the file's text, or nil when it has none.
     public func match(_ item: FileItem, text: String?) -> SearchHit? {
-        if !query.includeHidden, item.path.dropFirst(query.scope.count).contains("/.") { return nil }
-        if let kind = query.kind, item.kind != kind { return nil }
-        if let min = query.minimumSize, (item.size ?? 0) < min { return nil }
-        if let cutoff, item.modified < cutoff { return nil }
-        if patterns.isEmpty { return query.hasFilters ? SearchHit(item: item, place: .name, pieces: [.init(item.name, matched: false)]) : nil }
-        if query.target != .contents, all(in: item.name) { return SearchHit(item: item, place: .name, pieces: pieces(item.name)) }
-        if query.target != .names, let text, all(in: text) {
-            // Show the line where the most words match.
-            let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-            let best = lines.max { hits(in: $0) < hits(in: $1) } ?? ""
-            return SearchHit(item: item, place: .contents, pieces: pieces(String(best.prefix(220))))
+        if !query.includeHidden, (root == "/" ? item.path[...] : item.path.dropFirst(root.count)).contains("/.") { return nil }
+        if !query.kinds.isEmpty, !query.kinds.contains(item.kind) { return nil }
+        if query.excludedKinds.contains(item.kind) { return nil }
+        if let size = query.size, !size.contains(item.size ?? 0) { return nil }
+        if let from, item.modified < from { return nil }
+        if let to, item.modified >= to { return nil }
+        guard nameCouldMatch(item.name) else { return nil }
+        if !contents.isEmpty { guard let text, matchesAll(contents, in: text) else { return nil } }
+        if let text, matchesAny(notContents, in: text) || matchesAny(notAnywhere, in: text) { return nil }
+        let inName = anywhere.isEmpty || matchesAll(anywhere, in: item.name)
+        if contents.isEmpty, inName {
+            if anywhere.isEmpty, names.isEmpty, !query.hasFilters { return nil }
+            return SearchHit(item: item, place: .name, pieces: pieces(item.name, anywhere + names))
         }
-        return nil
+        let lookFor = anywhere + contents
+        guard let text, matchesAll(anywhere, in: text) else { return nil }
+        // Show the line where the most of them match.
+        let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        let best = lines.max { hits(lookFor, in: $0) < hits(lookFor, in: $1) } ?? ""
+        return SearchHit(item: item, place: .contents, pieces: pieces(String(best.prefix(220)), lookFor))
     }
 
     /// A quick check that needs only the name. False means the name can't be what matches.
-    func couldMatch(name: String) -> Bool { patterns.isEmpty || (query.target != .contents && all(in: name)) }
+    func couldMatch(name: String) -> Bool {
+        nameCouldMatch(name) && contents.isEmpty && (anywhere.isEmpty || matchesAll(anywhere, in: name))
+    }
+
+    /// The parts of the query that only need the name: `name:`, `ext:`, and words left out.
+    private func nameCouldMatch(_ name: String) -> Bool {
+        if !query.extensions.isEmpty || !query.excludedExtensions.isEmpty {
+            let lower = name.lowercased()
+            if !query.extensions.isEmpty, !query.extensions.contains(where: { lower.hasSuffix("." + $0) }) { return false }
+            if query.excludedExtensions.contains(where: { lower.hasSuffix("." + $0) }) { return false }
+        }
+        return matchesAll(names, in: name) && !matchesAny(notNames, in: name) && !matchesAny(notAnywhere, in: name)
+    }
 
     private func found(_ re: NSRegularExpression, _ s: String) -> Bool { re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil }
-    private func all(in s: String) -> Bool { patterns.allSatisfy { found($0, s) } }
-    private func hits(in s: String) -> Int { patterns.filter { found($0, s) }.count }
+    private func matchesAll(_ patterns: [NSRegularExpression], in s: String) -> Bool { patterns.allSatisfy { found($0, s) } }
+    private func matchesAny(_ patterns: [NSRegularExpression], in s: String) -> Bool { patterns.contains { found($0, s) } }
+    private func hits(_ patterns: [NSRegularExpression], in s: String) -> Int { patterns.filter { found($0, s) }.count }
 
-    func pieces(_ s: String) -> [SearchHit.Piece] {
+    /// Splits text so the parts that match any word, phrase or `name:`/`content:` value can be highlighted.
+    func pieces(_ s: String) -> [SearchHit.Piece] { pieces(s, anywhere + names + contents) }
+
+    private func pieces(_ s: String, _ patterns: [NSRegularExpression]) -> [SearchHit.Piece] {
         let ns = s as NSString
         var marks = IndexSet()
         for re in patterns {

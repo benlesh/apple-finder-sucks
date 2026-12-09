@@ -97,11 +97,16 @@ struct SettingsView: View {
         case .search:
             Section { LabeledContent("Index", value: "Not built yet") } footer: { Text("For now each search reads the disk, so a big folder takes a while. It skips your Library folder unless you start there. Search will keep its own index, because Spotlight skips dot files and most project files. This page will choose which folders it covers.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
         case .previews:
-            Section("Open the preview panel automatically for") {
-                ForEach([FileKind.image, .movie, .audio, .pdf, .document, .spreadsheet, .code, .model], id: \.self) { k in
-                    Toggle(SearchView.kindLabel(k), isOn: Binding(get: { app.settings.previewKinds.contains(k) }, set: { if $0 { app.settings.previewKinds.insert(k) } else { app.settings.previewKinds.remove(k) } }))
+            Section {
+                Toggle(isOn: $app.settings.previewOnSelect) {
+                    detail("Open the preview when you select a file", "The preview button in the toolbar, or \u{2325}\u{2318}P, still opens and closes it any time.")
                 }
             }
+            Section("For these kinds of file") {
+                ForEach([FileKind.image, .movie, .audio, .pdf, .document, .spreadsheet, .code, .model, .archive, .diskImage, .other], id: \.self) { k in
+                    Toggle(SearchView.kindLabel(k), isOn: Binding(get: { app.settings.previewKinds.contains(k) }, set: { if $0 { app.settings.previewKinds.insert(k) } else { app.settings.previewKinds.remove(k) } }))
+                }
+            }.disabled(!app.settings.previewOnSelect)
         case .terminal:
             Section { Picker("Open folders in", selection: $app.settings.terminal) { ForEach(["Terminal", "iTerm", "Ghostty", "Warp"], id: \.self) { Text($0) } } } footer: { Text("Claude and Codex open in Terminal for now.").font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
             Section {

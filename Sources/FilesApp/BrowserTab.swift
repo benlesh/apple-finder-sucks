@@ -64,7 +64,7 @@ import StateMachine
     var reveal: String? { folder.context.reveal }
     var loading: Bool { folder.state == .listing || folder.state == .arranging }
     var title: String {
-        if let search { return search.query.text.isEmpty ? "Search" : "Search: \(search.query.text)" }
+        if let search { let t = search.query.formatted(home: app.source.home, currentFolder: path); return t.isEmpty ? "Search" : "Search: \(t)" }
         return app.displayName(path)
     }
     var visibleItems: [FileItem] { sections.flatMap(\.items) }

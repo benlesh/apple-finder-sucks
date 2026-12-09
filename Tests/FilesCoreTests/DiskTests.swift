@@ -113,12 +113,12 @@ import Testing
         #expect(try await names("/.Trash") == [] && read("a/note.txt") != nil)
     }
     @Test func searching() async throws {
-        var q = SearchQuery(scope: root); q.text = "needle"
+        var q = SearchQuery(folder: root); q.terms = [.init("needle")]
         func find(_ q: SearchQuery) async throws -> [SearchHit] { var out: [SearchHit] = []; for try await b in disk.search(q) { out += b }; return out }
         #expect(try await find(q).map(\.id) == [root + "/a/note.txt"], "Library is skipped from outside")
         #expect(try await find(q).first?.place == .contents)
-        q.scope = root + "/Library"; #expect(try await find(q).map(\.id) == [root + "/Library/needle.txt"])
-        q.scope = root; q.text = "env"; #expect(try await find(q).map(\.id) == [root + "/a/.env"])
+        q.folder = root + "/Library"; #expect(try await find(q).map(\.id) == [root + "/Library/needle.txt"])
+        q.folder = root; q.terms = [.init("env")]; #expect(try await find(q).map(\.id) == [root + "/a/.env"])
         q.includeHidden = false; #expect(try await find(q).isEmpty)
     }
     @Test func textOnly() async throws {
