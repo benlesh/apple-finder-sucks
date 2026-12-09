@@ -33,20 +33,19 @@ private func found(_ q: TextQuery, _ text: String) throws -> [String] {
     }
 
     @Test func fromAFileSearch() {
-        var s = SearchQuery(scope: "/")
-        s.text = "  hello  "
+        var s = SearchQuery(folder: "/")
+        s.terms = [.init("hello")]
         #expect(TextQuery(s) == TextQuery("hello"))
-        s.text = "hello wor.ld"
-        s.matchCase = true
         // Words are found apart, as the file search found them.
-        let q = TextQuery(s)
-        #expect(q == TextQuery("hello|wor\\.ld", matchCase: true, regex: true))
-        s.regex = true
-        #expect(TextQuery(s) == TextQuery("hello wor.ld", matchCase: true, regex: true))
-        s.target = .names
+        s.terms = [.init("hello"), .init("wor.ld")]
+        s.matchCase = true
+        #expect(TextQuery(s) == TextQuery("hello|wor\\.ld", matchCase: true, regex: true))
+        s.terms = [.init("wor.ld", isRegex: true)]
+        #expect(TextQuery(s) == TextQuery("(?:wor.ld)", matchCase: true, regex: true))
+        // Only names, or only things to leave out: nothing to find in the text.
+        s.terms = [.init("hello", field: .name)]
         #expect(TextQuery(s) == nil)
-        s.target = .both
-        s.text = " "
+        s.terms = [.init("hello", excluded: true)]
         #expect(TextQuery(s) == nil)
     }
 
