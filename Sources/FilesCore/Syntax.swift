@@ -141,6 +141,8 @@ public struct Language: Sendable {
         default: break
         }
         if lower.hasPrefix("dockerfile.") { return dockerfile }
+        // .env.local, .env.production, and Docker's web.env.
+        if EnvFile.style(forFile: lower) == .dotenv { return shell }
         let ext = (lower as NSString).pathExtension
         return ext.isEmpty ? nil : named(ext)
     }

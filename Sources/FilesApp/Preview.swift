@@ -100,7 +100,7 @@ struct PreviewContent: View {
                 else if TextLoader.mightBeText(item) {
                     switch load {
                     case nil: ProgressView().controlSize(.small).frame(maxWidth: .infinity).frame(height: height)
-                    case .text(let source, let formatted)?: TextPreview(source: source, formatted: formatted, height: height)
+                    case .text(let source, let formatted, let variables)?: TextPreview(source: source, formatted: formatted, variables: variables, height: height)
                     case .rows(let rows, let language)?: RowsPreview(rows: rows, language: language, height: height)
                     case .notText?: system
                     }
