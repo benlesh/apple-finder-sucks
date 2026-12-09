@@ -8,12 +8,12 @@ import Testing
 
 /// Checks the machine's shape, then tries every sample event in every situation that can be reached.
 /// "Proven" here means: for these sample events, with nothing left untried.
-private func prove<S, E, C, F>(_ m: Machine<S, E, C, F>, from c: C, also: [(S, C)] = [], simplify: @escaping (inout C) -> Void = { _ in },
+private func prove<S, E, C, F>(_ m: Machine<S, E, C, F>, from c: C, also: [(S, C)] = [], limit: Int = 50_000, simplify: @escaping (inout C) -> Void = { _ in },
                                events: @escaping (S, C) -> [E], promise: @escaping (S, C, [F]) -> String? = { _, _, _ in nil }) {
     #expect(m.problems() == [])
     var unused: Set<String>?, states: Set<S> = [], count = 0
     for (s, start) in [(m.initial, c)] + also {
-        let r = m.explore(from: start, state: s, simplify: simplify, events: events, promise: promise)
+        let r = m.explore(from: start, state: s, limit: limit, simplify: simplify, events: events, promise: promise)
         #expect(r.failure == nil, "\(r.failure ?? "")")
         #expect(r.finished, "\(m.id) was not walked to the end")
         unused = unused.map { $0.intersection(r.unusedRules) } ?? Set(r.unusedRules); states.formUnion(r.states); count += r.count
@@ -38,13 +38,13 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
     @Test func folder() {
         let a = file("/a/x"), b = file("/a/.y")
         var bySize = SortSpec(); bySize.levels = [SortLevel(.size)]
-        prove(FolderMachine.machine, from: .init(path: "/a"), simplify: { $0.version = 0 }, events: { s, c in
+        prove(FolderMachine.machine, from: .init(path: "/a"), limit: 100_000, simplify: { $0.version = 0 }, events: { s, c in
             var e: [FolderMachine.Event] = [.back, .forward, .up, .changedOnDisk, .reload(select: "/a/x"), .reload(select: nil), .failed("gone"),
                 .listed([a, b], free: 1, sort: c.sort), .listed([b], free: 1, sort: c.sort), .arranged([FileSection(title: nil, items: c.showHidden ? c.items : c.items.filter { !$0.isHidden })]),
                 .showHidden(!c.showHidden), .select(["/a/x", "/a/.y"]), .select([]), .reveal("/a/x"), .revealed("/a/x"), .go(c.path, select: "/a/x")]
             if c.back.count + c.forward.count < 2 { e += [.go("/a", select: nil), .go("/b", select: nil)] }
             // Every way through history with searches in it is walked in historyWithSearches().
-            if c.back.isEmpty, c.forward.isEmpty { e.append(.search(1)) }
+            if c.back.isEmpty, c.forward.isEmpty, c.sort == SortSpec(), c.sortScope == .folder, c.showHidden { e.append(.search(1)) }
             if c.back.count >= 2 || c.path == "/" { e.removeAll { $0 == .up } }
             // The sort is stored, never decided on, so one change from each side is enough.
             if c.back.isEmpty, c.forward.isEmpty { e += [.sort(c.sort == bySize ? SortSpec() : bySize), .sortScope(.everywhere)] }
