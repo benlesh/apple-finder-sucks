@@ -422,7 +422,10 @@ final class RowsView: NSView, LineSource {
         recent.removeAll { $0 == n }
         recent.append(n)
         if recent.count > 24 { let old = recent.removeFirst(); shown[old] = nil; numbers[old] = nil }
-        setNeedsDisplay(NSRect(x: 0, y: inset + CGFloat(n * per) * lineHeight, width: bounds.width, height: CGFloat(lines.count) * lineHeight))
+        // Only when the block is in view. Marking just the block's rect was sometimes lost far down a big file, which
+        // left the rows blank until the next scroll; the whole view is cheap, since `draw` draws only what is in view.
+        let rect = NSRect(x: 0, y: inset + CGFloat(n * per) * lineHeight, width: bounds.width, height: CGFloat(lines.count) * lineHeight)
+        if rect.intersects(visibleRect) { needsDisplay = true }
         enclosingScrollView?.verticalRulerView?.needsDisplay = true
     }
 
