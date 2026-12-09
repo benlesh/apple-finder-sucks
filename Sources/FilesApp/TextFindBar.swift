@@ -104,7 +104,8 @@ private struct FindBar: View {
         .padding(.horizontal, 6).padding(.vertical, 4)
         .background(.regularMaterial, in: .rect(cornerRadius: 7))
         .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
-        .onAppear { focused = true }
+        // Only when asked for. A bar opened by a file search finding the file leaves the keys with the list of results.
+        .onAppear { if state.focus > 0 { focused = true } }
         .onChange(of: state.focus) { focused = true }
         .onChange(of: focused) {
             if focused { FindViews.typing = state } else if FindViews.typing === state { FindViews.typing = nil }
