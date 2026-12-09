@@ -20,21 +20,23 @@ public enum FileKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    public static func from(extension ext: String) -> FileKind {
-        switch ext.lowercased() {
-        case "jpg", "jpeg", "png", "heic", "gif", "webp", "tiff", "svg": .image
-        case "mov", "mp4", "m4v", "mkv", "avi": .movie
-        case "m4a", "mp3", "wav", "aiff", "flac": .audio
-        case "pdf": .pdf
-        case "md", "txt", "docx", "doc", "pages", "rtf": .document
-        case "xlsx", "xls", "csv", "numbers": .spreadsheet
-        case "swift", "js", "ts", "tsx", "jsx", "json", "sh", "py", "rs", "go", "html", "css", "yml", "yaml", "toml": .code
-        case "gltf", "glb", "obj", "stl", "ply", "usdz", "usd", "usda", "usdc", "fbx", "dae", "abc", "scn": .model
-        case "zip", "gz", "tar", "tgz", "7z": .archive
-        case "dmg", "iso": .diskImage
-        default: .other
-        }
-    }
+    /// The file name extensions of each kind. Folders and other files have none.
+    public static let extensionTable: [(FileKind, [String])] = [
+        (.image, ["jpg", "jpeg", "png", "heic", "gif", "webp", "tiff", "svg"]),
+        (.movie, ["mov", "mp4", "m4v", "mkv", "avi"]),
+        (.audio, ["m4a", "mp3", "wav", "aiff", "flac"]),
+        (.pdf, ["pdf"]),
+        (.document, ["md", "txt", "docx", "doc", "pages", "rtf"]),
+        (.spreadsheet, ["xlsx", "xls", "csv", "numbers"]),
+        (.code, ["swift", "js", "ts", "tsx", "jsx", "json", "sh", "py", "rs", "go", "html", "css", "yml", "yaml", "toml"]),
+        (.model, ["gltf", "glb", "obj", "stl", "ply", "usdz", "usd", "usda", "usdc", "fbx", "dae", "abc", "scn"]),
+        (.archive, ["zip", "gz", "tar", "tgz", "7z"]),
+        (.diskImage, ["dmg", "iso"]),
+    ]
+    private static let byExtension = Dictionary(extensionTable.flatMap { k, exts in exts.map { ($0, k) } }, uniquingKeysWith: { a, _ in a })
+
+    public static func from(extension ext: String) -> FileKind { byExtension[ext.lowercased()] ?? .other }
+    public static func extensions(of kind: FileKind) -> [String] { extensionTable.first { $0.0 == kind }?.1 ?? [] }
 }
 
 /// One file or folder, as the UI needs it. Cheap to copy and safe to hand between threads.

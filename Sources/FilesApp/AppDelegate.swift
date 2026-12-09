@@ -16,8 +16,14 @@ import FilesCore
         Task { await TerminalIntegration.shared.start(); await HideFinder.shared.start() }
         Updater.startChecking()
     }
-    func application(_ a: NSApplication, open urls: [URL]) { OpenFolders.open(urls) }
-    func applicationDidBecomeActive(_ n: Notification) { AppState.shared.findTools() }
+    /// Folders and files from Finder and `open`, plus saved searches (.afsearch) and `afs:search?q=` links.
+    func application(_ a: NSApplication, open urls: [URL]) {
+        let searches = urls.filter(OpenSearches.isSearch)
+        if !searches.isEmpty { OpenSearches.open(searches) }
+        let rest = urls.filter { !OpenSearches.isSearch($0) }
+        if !rest.isEmpty { OpenFolders.open(rest) }
+    }
+    func applicationDidBecomeActive(_ n: Notification) { AppState.shared.findTools(); AppState.shared.reloadSearches() }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows v: Bool) -> Bool { if !v { newWindow() }; return true }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
