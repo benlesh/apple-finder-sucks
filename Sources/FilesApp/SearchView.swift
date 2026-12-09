@@ -52,7 +52,8 @@ struct SearchView: View {
                 Menu("Size") { sizes }
             }
             Spacer(minLength: 0)
-            Button("Save search") { save() }.buttonStyle(.plain).foregroundStyle(Color.accentColor).disabled(search.query.isEmpty).opacity(search.query.isEmpty ? 0.4 : 1).fixedSize()
+            Button("Save search") { SearchSharing(model: model).save(search.query, name: shown(search.query)) }.buttonStyle(.plain).foregroundStyle(Color.accentColor).disabled(search.query.isEmpty).opacity(search.query.isEmpty ? 0.4 : 1).fixedSize()
+            if !search.query.isEmpty { MenuChip("Share", help: "Copy or export this search", symbol: "square.and.arrow.up", on: false) { shareMenu } }
         }
         .font(.system(size: 12))
     }
@@ -75,13 +76,16 @@ struct SearchView: View {
     static func kindLabel(_ k: FileKind) -> String {
         switch k { case .folder: "Folders"; case .image: "Images"; case .movie: "Movies"; case .audio: "Audio"; case .pdf: "PDFs"; case .document: "Documents"; case .spreadsheet: "Spreadsheets"; case .code: "Code"; case .model: "3D models"; case .archive: "Archives"; case .diskImage: "Disk images"; case .other: "Other" }
     }
-    private func save() {
-        guard let w = model.window else { return }
-        let a = NSAlert(); a.messageText = "Save this search"; a.informativeText = "It appears in the sidebar and always shows current results."
-        let text = shown(search.query), f = NSTextField(string: text.isEmpty ? "New search" : text); f.frame = NSRect(x: 0, y: 0, width: 230, height: 24)
-        a.accessoryView = f; a.window.initialFirstResponder = f
-        a.addButton(withTitle: "Save"); a.addButton(withTitle: "Cancel")
-        a.beginSheetModal(for: w) { r in if r == .alertFirstButtonReturn, !f.stringValue.isEmpty { AppState.shared.settings.savedSearches.append(SavedSearch(name: f.stringValue, query: search.query)) } }
+    @ViewBuilder private var shareMenu: some View {
+        let share = SearchSharing(model: model), q = search.query
+        Button("Copy Link") { share.copyLink(q) }
+        Button("Copy as fd Command") { share.copyFd(q) }
+        Button("Copy as find Command") { share.copyFind(q) }
+        Divider()
+        let name = shown(q)
+        Button("Export Search\u{2026}") { share.export(q, name: name.isEmpty ? "Search" : name) }
+        Button("Export Results as Text\u{2026}") { share.exportResults(ordered.map(\.item), as: .text, name: name.isEmpty ? "Results" : name) }.disabled(search.hits.isEmpty)
+        Button("Export Results as CSV\u{2026}") { share.exportResults(ordered.map(\.item), as: .csv, name: name.isEmpty ? "Results" : name) }.disabled(search.hits.isEmpty)
     }
 
     private var ordered: [SearchHit] { search.hits.filter { $0.place == .name } + search.hits.filter { $0.place == .contents } }

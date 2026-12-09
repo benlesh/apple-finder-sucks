@@ -161,7 +161,7 @@ import StateMachine
         var places = app.frecency.top(6, except: [here])
         for p in app.recentFolders where p != here && !places.contains(p) && places.count < 6 { places.append(p) }
         let rows = places.map { PathMachine.Row(.place, $0, title: app.displayName($0), detail: PathInput.abbreviate($0, home: home), folder: true) }
-            + app.settings.savedSearches.prefix(4).map { PathMachine.Row(.saved, $0.id.uuidString, title: $0.name, detail: $0.query.formatted(home: home, currentFolder: nil)) }
+            + app.searches.prefix(4).map { PathMachine.Row(.saved, $0.id, title: $0.name, detail: $0.file.query) }
         pathEditor.send(.open(current: here, home: home, recents: rows, text: text ?? tab.search.map { $0.query.formatted(home: home, currentFolder: $0.query.folder) }))
     }
     /// ⌘F: the bar, ready for a search. On a search page it starts from that search.
@@ -182,7 +182,7 @@ import StateMachine
         case .search(let text, let newTab):
             search(SearchQuery.parse(text, currentFolder: tab.path, home: app.source.home), newTab: newTab)
         case .openSaved(let id, let newTab):
-            if let s = app.settings.savedSearches.first(where: { $0.id.uuidString == id }) { search(s.query, newTab: newTab) }
+            if let s = app.searches.first(where: { $0.id == id }) { search(app.query(of: s.file), newTab: newTab) }
         case .forget(let p): app.forget(p)
         case .focusFiles: focusFiles()
         case .beep: NSSound.beep()
@@ -244,8 +244,8 @@ import StateMachine
             return (p, Double(f) + min(app.frecency.score(p, now: now), 400))
         }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }.prefix(5)
         rows += places.map { PathMachine.Row(.place, $0.0, title: app.displayName($0.0), detail: PathInput.abbreviate($0.0, home: home), folder: true) }
-        rows += app.settings.savedSearches.filter { Omnibox.fuzzyScore(text, name: $0.name) != nil }.prefix(3)
-            .map { PathMachine.Row(.saved, $0.id.uuidString, title: $0.name, detail: $0.query.formatted(home: home, currentFolder: nil)) }
+        rows += app.searches.filter { Omnibox.fuzzyScore(text, name: $0.name) != nil }.prefix(3)
+            .map { PathMachine.Row(.saved, $0.id, title: $0.name, detail: $0.file.query) }
         return rows
     }
 
