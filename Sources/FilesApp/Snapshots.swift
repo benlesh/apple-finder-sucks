@@ -62,7 +62,7 @@ import FilesLogic
         await wait(); save(w, "02-audio", out)
         if let i = m.tab.visibleItems.first(where: { $0.kind == .pdf }) { m.tab.selection = [i.path] }
         await wait(); save(w, "03-pdf", out)
-        if let i = m.tab.visibleItems.first(where: { $0.name == "deploy.sh" }) { m.tab.selection = [i.path]; m.togglePreview() }
+        if let i = m.tab.visibleItems.first(where: { $0.name == "deploy.sh" }) { m.tab.selection = [i.path]; if !m.previewOpen { m.togglePreview() } }
         await wait(); save(w, "04-code", out)
         // Closing it and opening it on an image goes back to automatic.
         m.togglePreview(); m.tab.selection = Set(m.tab.visibleItems.filter { $0.kind == .image }.prefix(1).map(\.path)); m.togglePreview(); m.tab.selection = []
