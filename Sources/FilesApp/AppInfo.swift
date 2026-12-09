@@ -12,7 +12,7 @@ enum AppInfo {
     static let reason = "out of frustration with Apple Finder (which sucks)"
     static let copyright = "Copyright (c) 2026 Ben Lesh <ben@benlesh.com>"
     /// The only place the version is set. scripts/build-app.sh and scripts/release.sh read it from this line.
-    static let version = "0.4.0"
+    static let version = "0.5.0"
     /// The bundle identifier before December 2026. Copies with it can't update to newer versions; they are reinstalled once.
     static let oldIdentifier = "dev.local.apple-finder-sucks"
     /// The Apple Developer team that signs releases (10 characters, shown as "Team ID" on developer.apple.com/account).
