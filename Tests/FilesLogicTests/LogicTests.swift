@@ -116,12 +116,14 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
     @Test func path() {
         typealias P = PathMachine
         let rows = ["/h/a", "/h/b"].map { P.Row(.place, $0, title: $0, detail: "", folder: true) }, one = [P.Row(.place, "/h/f.txt", title: "f.txt", detail: "")]
-        let recents = rows + [P.Row(.saved, "id", title: "Big files", detail: "size:>100MB")]
-        let found = [P.Row(.goTo, "/h/docs", title: "Go to docs", detail: "~", folder: true)] + rows, kinds = [P.Row(.value, "kind:pdf ", title: "kind:pdf", detail: "PDFs")]
-        prove(P.machine, from: .init(), events: { _, _ in
+        // Kept small on purpose: every row and text multiplies the situations to walk. ⌘Return is checked on its own below.
+        let recents = [rows[0], P.Row(.saved, "id", title: "Big files", detail: "size:>100MB")]
+        let found = [P.Row(.goTo, "/h/docs", title: "Go to docs", detail: "~", folder: true)], kinds = [P.Row(.value, "kind:pdf ", title: "kind:pdf", detail: "PDFs")]
+        // What to open is only read by the work that opens it, and each way into that work sets it again.
+        prove(P.machine, from: .init(), simplify: { $0.target = ""; $0.fallback = nil; $0.newTab = false }, events: { _, _ in
             [.open(current: "/h", home: "/h", recents: recents, text: nil), .typed("~/x"), .typed(""), .typed("docs"), .typed("kind:p"),
-             .found(found), .found(kinds), .found([]), .up, .down, .hover(0), .hover(5), .complete,
-             .enter(.here), .enter(.newTab), .enter(.everywhere), .pick(0), .pick(1), .forget, .opened, .missing("no"), .cancel, .lostFocus, .tabChanged]
+             .found(found), .found(kinds), .found([]), .up, .down, .hover(0), .complete,
+             .enter(.here), .enter(.everywhere), .pick(0), .pick(1), .forget, .opened, .missing("no"), .cancel, .lostFocus, .tabChanged]
         }, promise: { s, c, out in
             if let p = c.picked, !c.rows.indices.contains(p) { return "highlights a row that isn't there" }
             if s == .notFound, c.error == nil { return "not found without saying so" }
