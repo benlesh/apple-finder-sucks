@@ -70,7 +70,7 @@ extension TextRows {
         var out: [RowMatch] = []
         for n in blocks {
             if flag?.isCancelled == true || out.count >= limit { break }
-            guard let lines = read(n) else { break }
+            guard let lines = read(n)?.rows else { break }
             for (i, line) in lines.enumerated() {
                 let text = TextFind.shown(line)
                 for r in TextFind.ranges(re, in: text, limit: limit - out.count) {

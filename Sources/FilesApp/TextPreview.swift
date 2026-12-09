@@ -6,8 +6,8 @@ import SwiftUI
 
 /// A text file, ready to show. Everything slow (reading, colouring, laying out Markdown) is done on a worker thread first.
 enum TextLoad: @unchecked Sendable {
-    /// Small enough to hold: coloured source, the formatted page for Markdown, and the variables in a .env or shell startup file.
-    case text(source: NSAttributedString, formatted: NSAttributedString?, variables: [EnvVariable]?)
+    /// Small enough to hold: coloured source with its folds, the formatted page for Markdown, and the variables in a .env or shell startup file.
+    case text(source: SourceText, formatted: NSAttributedString?, variables: [EnvVariable]?)
     /// Too big to hold, or with lines too long to lay out: read as it scrolls.
     case rows(TextRows, Language?)
     case notText
@@ -42,7 +42,7 @@ enum TextLoader {
         for c in units { if c == 10 { run = 0 } else { run += 1; longest = max(longest, run) } }
         if longest > longestLine { return TextRows(path: path).map { .rows($0, language) } ?? .notText }
         guard !flag.isCancelled else { return .notText }
-        let source = CodeStyle.attributed(text, units: units, language: language, size: fontSize)
+        let source = CodeStyle.source(text, units: units, language: language, size: fontSize)
         guard !flag.isCancelled else { return .notText }
         let formatted = language?.mode == .markdown
             ? MarkdownRender.render(text, base: URL(fileURLWithPath: path).deletingLastPathComponent(), size: fontSize + 1) : nil
@@ -79,12 +79,18 @@ enum CodeStyle {
         return p
     }
 
-    static func attributed(_ text: String, units: [UInt16], language: Language?, size: CGFloat) -> NSAttributedString {
+    /// Coloured, with the blocks that can fold.
+    static func source(_ text: String, units: [UInt16], language: Language?, size: CGFloat) -> SourceText {
         let f = Self.font(size)
         let s = NSMutableAttributedString(string: text, attributes: [.font: f, .foregroundColor: NSColor.labelColor, .paragraphStyle: paragraph(f)])
-        var state = Syntax.State()
-        if let language { paint(s, Syntax.tokens(units, language, &state), font: f) }
-        return s
+        var folds: [Fold] = []
+        if let language {
+            var state = Syntax.State()
+            let tokens = Syntax.tokens(units, language, &state)
+            paint(s, tokens, font: f)
+            folds = Folding.folds(units, language, tokens: tokens)
+        }
+        return SourceText(text: s, lineStarts: Folding.lineStarts(units), folds: folds)
     }
 
     static func paint(_ s: NSMutableAttributedString, _ tokens: [Token], font: NSFont, offset: Int = 0) {
@@ -111,14 +117,15 @@ enum CodeStyle {
     }
 }
 
-/// The text of a file in the preview. Markdown can be shown formatted or as written, and a .env file as a list of variables.
+/// The text of a file in the preview, with line numbers and blocks that fold.
+/// Markdown can be shown formatted or as written, and a .env file as a list of variables.
 struct TextPreview: View {
-    let source: NSAttributedString, formatted: NSAttributedString?
+    let source: SourceText, formatted: NSAttributedString?
     let variables: [EnvVariable]?
     let height: CGFloat
     @State private var asWritten: Bool
     @State private var find: FindState
-    init(source: NSAttributedString, formatted: NSAttributedString?, variables: [EnvVariable]? = nil, height: CGFloat, seed: TextQuery? = nil) {
+    init(source: SourceText, formatted: NSAttributedString?, variables: [EnvVariable]? = nil, height: CGFloat, seed: TextQuery? = nil) {
         self.source = source; self.formatted = formatted; self.variables = variables; self.height = height
         _find = State(initialValue: FindState(seed: seed))
         // A file search that found a .env file by what is in it opens on its text, where the match can be shown.
@@ -145,11 +152,13 @@ struct TextPreview: View {
             if let variables, !asWritten {
                 EnvVariablesView(variables: variables, height: height)
             } else {
-                TextBox(text: showFormatted ? formatted ?? source : source, wraps: showFormatted, find: find).id(showFormatted)
-                    .frame(maxWidth: .infinity).frame(height: height)
-                    .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8))
-                    .clipShape(.rect(cornerRadius: 8))
-                    .overlay(alignment: .topTrailing) { FindOverlay(state: find) }
+                Group {
+                    if showFormatted, let formatted { TextBox(text: formatted, find: find) } else { SourceBox(source: source, find: find) }
+                }
+                .frame(maxWidth: .infinity).frame(height: height)
+                .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8))
+                .clipShape(.rect(cornerRadius: 8))
+                .overlay(alignment: .topTrailing) { FindOverlay(state: find) }
             }
         }
     }
@@ -190,10 +199,9 @@ struct RowsPreview: View {
     }
 }
 
-/// A read-only text view that scrolls, and wraps or doesn't.
+/// A read-only text view that scrolls and wraps, for formatted Markdown.
 private struct TextBox: NSViewRepresentable {
     let text: NSAttributedString
-    let wraps: Bool
     let find: FindState
     func makeCoordinator() -> TextFinder { TextFinder() }
 
@@ -201,7 +209,7 @@ private struct TextBox: NSViewRepresentable {
         let s = NSTextView.scrollableTextView()
         s.drawsBackground = false
         s.autohidesScrollers = true
-        s.hasHorizontalScroller = !wraps
+        s.hasHorizontalScroller = false
         guard let t = s.documentView as? NSTextView else { return s }
         t.isEditable = false
         t.isSelectable = true
@@ -214,13 +222,6 @@ private struct TextBox: NSViewRepresentable {
         _ = t.layoutManager
         t.textContainerInset = NSSize(width: 8, height: 12)
         t.linkTextAttributes = [.foregroundColor: NSColor.linkColor, .cursor: NSCursor.pointingHand]
-        if !wraps {
-            t.isHorizontallyResizable = true
-            t.autoresizingMask = [.width, .height]
-            t.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-            t.textContainer?.widthTracksTextView = false
-            t.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        }
         context.coordinator.view = t
         return s
     }
@@ -305,6 +306,12 @@ private struct RowsBox: NSViewRepresentable {
         s.autohidesScrollers = true
         let v = RowsView(rows: rows, language: language, size: size)
         s.documentView = v
+        let g = LineGutter(scrollView: s, textFont: v.font)
+        g.clientView = v
+        g.source = v
+        s.verticalRulerView = g
+        s.hasVerticalRuler = true
+        s.rulersVisible = true
         find.attach(v, view: s)
         return s
     }
@@ -319,14 +326,16 @@ private struct RowsBox: NSViewRepresentable {
 /// Draws only the rows in view. Each block of rows is read and coloured on a worker thread the first time it shows,
 /// and only the last few blocks are kept, so a file of any size takes little memory.
 /// Click or drag to pick rows, and Copy copies them as they are in the file.
-final class RowsView: NSView {
+final class RowsView: NSView, LineSource {
     let rows: TextRows
     private let language: Language?
-    private let font: NSFont
+    let font: NSFont
     private let lineHeight: CGFloat, charWidth: CGFloat
     private let inset: CGFloat = 10
     private var known = TextRows.Progress()
     private var shown: [Int: [NSAttributedString]] = [:]
+    /// The line number of each row of the blocks in `shown`, or 0 for the rest of a long line.
+    private var numbers: [Int: [Int]] = [:]
     private var recent: [Int] = []
     private var asked: Set<Int> = []
     private var anchor: Int?
@@ -363,6 +372,19 @@ final class RowsView: NSView {
                           height: ceil(max(content.height, CGFloat(p.rows) * lineHeight + inset * 2)))
         if size != frame.size { setFrameSize(size) }
         needsDisplay = true
+        if let g = enclosingScrollView?.verticalRulerView as? LineGutter { g.fit(lines: p.lines); g.needsDisplay = true }
+    }
+
+    /// The line numbers of the rows in view, for the gutter. Rows not read yet have none.
+    func marks(in rect: NSRect) -> [LineGutter.Mark] {
+        guard known.rows > 0 else { return [] }
+        let first = max(0, Int((rect.minY - inset) / lineHeight)), last = min(known.rows - 1, Int((rect.maxY - inset) / lineHeight))
+        guard first <= last else { return [] }
+        return (first...last).map { r in
+            let n = r / per, k = r - n * per
+            let number = numbers[n].flatMap { k < $0.count ? $0[k] : nil } ?? 0
+            return .init(rect: NSRect(x: 0, y: inset + CGFloat(r) * lineHeight, width: bounds.width, height: lineHeight), number: number)
+        }
     }
 
     override func draw(_ dirty: NSRect) {
@@ -388,18 +410,20 @@ final class RowsView: NSView {
         asked.insert(n)
         let rows = self.rows, language = self.language, font = Handed(self.font), me = Handed(Weak(self))
         WorkPool.start {
-            guard let lines = rows.block(n) else { return }
-            let styled = Handed(CodeStyle.rows(lines, language: language, font: font.value))
-            Task { @MainActor in me.value.view?.keep(n, styled.value) }
+            guard let block = rows.numbered(n) else { return }
+            let styled = Handed(CodeStyle.rows(block.rows, language: language, font: font.value)), numbers = block.numbers
+            Task { @MainActor in me.value.view?.keep(n, styled.value, numbers) }
         }
     }
 
-    private func keep(_ n: Int, _ lines: [NSAttributedString]) {
+    private func keep(_ n: Int, _ lines: [NSAttributedString], _ lineNumbers: [Int]) {
         shown[n] = lines
+        numbers[n] = lineNumbers
         recent.removeAll { $0 == n }
         recent.append(n)
-        if recent.count > 24 { shown[recent.removeFirst()] = nil }
+        if recent.count > 24 { let old = recent.removeFirst(); shown[old] = nil; numbers[old] = nil }
         setNeedsDisplay(NSRect(x: 0, y: inset + CGFloat(n * per) * lineHeight, width: bounds.width, height: CGFloat(lines.count) * lineHeight))
+        enclosingScrollView?.verticalRulerView?.needsDisplay = true
     }
 
     // MARK: Picking and copying rows

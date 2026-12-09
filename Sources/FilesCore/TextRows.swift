@@ -31,9 +31,11 @@ public final class TextRows: @unchecked Sendable {
     private let lock = NSLock()
     /// Where each block starts.
     private var starts: [Int64] = [0]
+    /// The line each block starts in, counting from 0, and whether its first row goes on from the row before.
+    private var heads: [(line: Int, continued: Bool)] = [(0, false)]
     private var state = Progress()
     private var stopped = false, started = false
-    private var cache: [Int: [String]] = [:]
+    private var cache: [Int: (rows: [String], numbers: [Int])] = [:]
     private var recent: [Int] = []
     private let keep = 32
 
@@ -63,6 +65,7 @@ public final class TextRows: @unchecked Sendable {
         var at: Int64 = 0
         var p = Progress()
         var found: [Int64] = []
+        var foundHeads: [(line: Int, continued: Bool)] = []
         while true {
             if lock.withLock({ stopped }) { return }
             let got = buffer.withUnsafeMutableBytes { pread(fd, $0.baseAddress, Self.chunk, off_t(at)) }
@@ -76,7 +79,7 @@ public final class TextRows: @unchecked Sendable {
                         if b[end - 1] == 0x0A || end == got && atEnd { p.lines += 1 }
                         p.rows += 1
                         from = end
-                        if p.rows % Self.rowsPerBlock == 0 { found.append(at + Int64(end)) }
+                        if p.rows % Self.rowsPerBlock == 0 { found.append(at + Int64(end)); foundHeads.append((p.lines, b[end - 1] != 0x0A)) }
                     }
                 }
             }
@@ -84,8 +87,9 @@ public final class TextRows: @unchecked Sendable {
             p.scanned = at
             p.done = atEnd
             let now = p
-            lock.withLock { starts += found; state = now }
+            lock.withLock { starts += found; heads += foundHeads; state = now }
             found.removeAll(keepingCapacity: true)
+            foundHeads.removeAll(keepingCapacity: true)
             if atEnd { return }
         }
     }
@@ -107,12 +111,17 @@ public final class TextRows: @unchecked Sendable {
     }
 
     /// The rows of a block if they are kept. Quick, so the main thread can ask.
-    public func kept(_ block: Int) -> [String]? { lock.withLock { cache[block] } }
+    public func kept(_ block: Int) -> [String]? { lock.withLock { cache[block]?.rows } }
 
     /// The rows of a block, read from the disk when they aren't kept. Nil when the reading hasn't got that far yet.
     /// Reads the disk, so call it on a worker thread.
-    public func block(_ n: Int) -> [String]? {
-        if let k = kept(n) { return k }
+    public func block(_ n: Int) -> [String]? { numbered(n)?.rows }
+
+    /// The rows of a block, and the line number of each, counting from 1, or 0 for a row that goes on from the row before,
+    /// the rest of a line too long for one row. Nil when the reading hasn't got that far yet.
+    /// Reads the disk, so call it on a worker thread.
+    public func numbered(_ n: Int) -> (rows: [String], numbers: [Int])? {
+        if let k = lock.withLock({ cache[n] }) { return k }
         guard let out = read(n) else { return nil }
         lock.withLock {
             cache[n] = out
@@ -123,14 +132,21 @@ public final class TextRows: @unchecked Sendable {
         return out
     }
 
-    /// The rows of a block, read from the disk and not kept. Call it on a worker thread.
-    func read(_ n: Int) -> [String]? {
-        guard let bytes = raw(n) else { return nil }
-        var out: [String] = []
-        out.reserveCapacity(Self.rowsPerBlock)
+    /// The rows of a block and their line numbers, read from the disk and not kept. Call it on a worker thread.
+    func read(_ n: Int) -> (rows: [String], numbers: [Int])? {
+        guard let bytes = raw(n), let head = lock.withLock({ () -> (line: Int, continued: Bool)? in n < heads.count ? heads[n] : nil }) else { return nil }
+        var out: (rows: [String], numbers: [Int]) = ([], [])
+        out.rows.reserveCapacity(Self.rowsPerBlock)
+        out.numbers.reserveCapacity(Self.rowsPerBlock)
         bytes.withUnsafeBytes { b in
-            var from = 0
-            while let end = Self.rowEnd(b, from: from, atEnd: true) { out.append(Self.decode(UnsafeRawBufferPointer(rebasing: b[from..<end]))); from = end }
+            var from = 0, line = head.line, continued = head.continued
+            while let end = Self.rowEnd(b, from: from, atEnd: true) {
+                out.rows.append(Self.decode(UnsafeRawBufferPointer(rebasing: b[from..<end])))
+                out.numbers.append(continued ? 0 : line + 1)
+                continued = b[end - 1] != 0x0A
+                if !continued { line += 1 }
+                from = end
+            }
         }
         return out
     }
