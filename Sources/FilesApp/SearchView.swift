@@ -38,7 +38,8 @@ struct SearchView: View {
                 .onChange(of: search.query) { _, q in if parsed(line) != q { line = shown(q) } }
             if search.running { ProgressView().controlSize(.small).accessibilityLabel("Searching") }
             Chip("Aa", on: search.query.matchCase, help: "Match case") { search.query.matchCase.toggle() }
-            Chip(".* Regex", on: search.query.regex, help: "Use a regular expression") { search.query.regex.toggle() }
+            Chip(".* Regex", on: search.query.regex, help: regexHelp) { search.query.regex.toggle() }
+                .disabled(!regexAllowed).opacity(regexAllowed ? 1 : 0.4)
         }
         .padding(.horizontal, 12).frame(height: 38)
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(search.error != nil ? Color.red : .accentColor, lineWidth: 1.5))
@@ -50,7 +51,7 @@ struct SearchView: View {
                 let spots = [tab.path, home, "/"]
                 ForEach(Array(Set(spots + [search.query.folder])).sorted(), id: \.self) { p in Button("\(AppState.shared.displayName(p))  (\(PathInput.abbreviate(p, home: home)))") { searchIn(p) } }
                 Button("This Git repository") { var q = search.query; q.folder = tab.path; q.scope = .repo; search.query = q }
-                Button("Everywhere") { var q = search.query; q.scope = .everywhere; search.query = q }
+                Button("Everywhere") { var q = search.query; q.folder = tab.path; q.scope = .everywhere; search.query = q }
                 Divider()
                 ForEach(AppState.shared.locations.filter { $0.path != "/" }) { l in Button(l.name) { searchIn(l.path) } }
             }
@@ -80,6 +81,9 @@ struct SearchView: View {
     private var sizes: some View { ForEach([1_000_000, 10_000_000, 100_000_000, 1_000_000_000] as [Int64], id: \.self) { n in Button("Over \(Format.size(n))") { search.query.size = .compare(.greaterOrEqual, n) } } }
     private func parsed(_ s: String) -> SearchQuery { SearchQuery.parse(s, currentFolder: tab.path, home: home) }
     private func shown(_ q: SearchQuery) -> String { q.formatted(home: home, currentFolder: tab.path) }
+    /// A regular expression matches names and contents both, so it can't be turned on while words are limited to one of them.
+    private var regexAllowed: Bool { search.query.regex || search.query.target == .both }
+    private var regexHelp: String { regexAllowed ? "Use a regular expression" : "Regular expressions search names and contents. Choose \u{201C}Names and contents\u{201D} first." }
     private func searchIn(_ folder: String) { var q = search.query; q.folder = folder; q.scope = .folder; search.query = q }
     private var scopeLabel: String {
         switch search.query.scope {

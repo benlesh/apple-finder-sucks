@@ -228,7 +228,8 @@ extension DateFilter {
     /// `7d`, `2 weeks`, `1y`.
     static func age(_ s: String) -> (Int, AgeUnit)? {
         let digits = s.prefix { $0.isASCII && $0.isNumber }
-        guard !digits.isEmpty, let n = Int(digits), n > 0 else { return nil }
+        // Capped so date arithmetic never overflows: 100,000 years is plenty.
+        guard !digits.isEmpty, digits.count <= 6, let n = Int(digits), n > 0, n <= 100_000 else { return nil }
         let word = s.dropFirst(digits.count).trimmingCharacters(in: .whitespaces).lowercased()
         guard let unit = AgeUnit.allCases.first(where: { $0.words.contains(word) }) else { return nil }
         return (n, unit)
