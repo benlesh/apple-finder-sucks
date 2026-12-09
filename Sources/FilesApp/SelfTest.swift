@@ -270,12 +270,14 @@ import FilesLogic
         m.tab.go(h); await wait()
         await key("f", 3, .command); await wait(500); check("Command-F opens the bar for a search", m.editingPath && m.pathEditor.context.text.isEmpty)
         await type("invoice"); check("a word is a search, first in the list", m.pathEditor.context.pickedRow?.kind == .search)
-        await key("\r", 36); await wait(700); check("Return searches", m.tab.search != nil && !m.editingPath)
+        await key("\r", 36); await wait(700); check("Return searches in this tab", m.tab.search != nil && !m.editingPath && m.tabs.count == 1)
         let hits = m.tab.search?.hits ?? []
         check("finds names, contents and dot files", hits.contains { $0.place == .name } && hits.contains { $0.item.name == ".billing.json" }, "\(hits.map(\.item.name))")
         // The search is typed in the bar, so the results start right under the chips.
         await click(500, 196); check("clicking a result selects it", names.count == 1, "\(names)")
-        await click(985, 68); check("the search button closes the tab", m.tab.search == nil && m.tabs.count == 1)
+        await click(985, 68); check("the search button goes back to the folder", m.tab.search == nil && m.tab.path == h && m.tabs.count == 1)
+        m.tab.goForward(); await wait(); check("Forward shows the results as they were", m.tab.search?.query.terms == [.init("invoice")] && m.tab.search?.hits.isEmpty == false)
+        m.tab.goBack(); await wait(); check("and Back leaves them again", m.tab.search == nil && m.tab.path == h)
 
         print("-- panels")
         await click(1184, 68); check("Claude button", m.notice?.hasPrefix("Claude would open in ~") == true, m.notice ?? "-")

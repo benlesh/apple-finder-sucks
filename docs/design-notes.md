@@ -64,6 +64,7 @@ Decided later:
 - **License: CPAL 1.0, for Ben Lesh <ben@benlesh.com>.** Ben wants the code open source, but nobody making money from it without his name prominent in the About page. Exhibit B of `LICENSE` sets the credit; the About window (`AboutView.swift`) shows it, with the text in `AppInfo.swift`. Keep them the same. New source files need the two-line notice the others have
 - **Copy Content in the right-click menu** (December 4, 2026), also in search results. It copies all the text in one file, up to 50 MB. What is in the file decides, not its name, so `Makefile` and `.env` count. RTF, PDF and text that isn't UTF-8 are left out. For files that are only in the cloud the name decides, and copying downloads them
 - **Our own solution.** Ben does not want to use ForkLift, including as a test.
+- **A search is a page in the tab's history** (December 9, 2026), like a web page in a browser. Back from the results returns to the folder searched from, as it was, and Forward shows the results again without searching again. Command-Return opens a search in a new tab, whose Back goes to the folder. An exact name match is listed first, folders before files
 
 ## Mockups
 
@@ -115,7 +116,6 @@ Decided later:
 - Path bar shows breadcrumbs and turns into a text field on click or Command-L
 - Toolbar order: back, forward, parent, path, search, views, sort, Terminal, Claude, Codex, preview
 - Sidebar order: Favorites, Locations (with eject buttons), Saved searches, Trash
-- Search opens as its own tab
 - F2 renames. Return is not decided: it renames in Finder and opens in many other file managers
 
 ## Accessibility and hover text

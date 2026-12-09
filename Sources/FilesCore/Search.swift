@@ -15,6 +15,28 @@ public struct SearchHit: Identifiable, Hashable, Sendable {
     }
 }
 
+public extension SearchQuery {
+    /// The words a name can match, for putting exact names first: not excluded, not regular expressions, not `content:` only.
+    var nameWords: String { terms.filter { !$0.excluded && !$0.isRegex && $0.field != .content }.map(\.text).joined(separator: " ") }
+}
+
+public extension SearchHit {
+    /// Name matches first, best first: an exact name (folders before files), then names that start with the words, then the rest.
+    /// Matches inside files come after. Otherwise hits keep the order they were found in.
+    /// `words` is what the names are searched for.
+    static func ranked(_ hits: [SearchHit], words: String) -> [SearchHit] {
+        let w = words.trimmingCharacters(in: .whitespaces).lowercased()
+        func rank(_ h: SearchHit) -> Int {
+            guard h.place == .name else { return 4 }
+            guard !w.isEmpty else { return 3 }
+            let name = h.item.name.lowercased(), base = (name as NSString).deletingPathExtension
+            if name == w || base == w { return h.item.isDirectory ? 0 : 1 }
+            return name.hasPrefix(w) ? 2 : 3
+        }
+        return hits.enumerated().map { (rank($1), $0, $1) }.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map(\.2)
+    }
+}
+
 public struct SearchMatcher: Sendable {
     let query: SearchQuery
     /// The folder being searched, with `in:repo` and `in:everywhere` worked out.
