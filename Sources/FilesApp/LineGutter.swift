@@ -69,7 +69,12 @@ final class LineGutter: NSRulerView {
     func fit(lines: Int) {
         self.lines = lines
         let width = ceil(12 + CGFloat(max(2, String(lines).count)) * digit + (folds ? Self.toggleWidth : 6))
-        if ruleThickness != width { ruleThickness = width }
+        guard ruleThickness != width else { return }
+        ruleThickness = width
+        // The scroll view only makes room for a wider ruler when it lays itself out again. Without this the big-file
+        // viewer, whose line count grows as it reads, kept its first narrow gutter and the numbers ran into the text.
+        // Later, since this can be called while SwiftUI or AppKit is part way through laying out.
+        DispatchQueue.main.async { [weak self] in self?.scrollView?.tile() }
     }
 
     @objc private func scrolled(_ n: Notification) { needsDisplay = true }
