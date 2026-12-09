@@ -143,7 +143,7 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
     private func walk(_ query: SearchQuery, _ matcher: SearchMatcher, found: ([SearchHit]) -> Void) throws {
         let scope = matcher.root, root = Self.real(scope)
         // Skipped unless the search starts inside them: other apps' data, which macOS asks about, and second views of the same disk.
-        let skipped = Set([trashPath, home + "/Library", "/System/Volumes", "/Volumes", "/dev"].filter { scope != $0 && !scope.hasPrefix($0 + "/") })
+        let skipped = Set([trashPath, home + "/Library", "/System/Volumes", "/Volumes", "/dev", "/net", "/Network"].filter { scope != $0 && !scope.hasPrefix($0 + "/") })
         let wantsText = query.needsContents
         guard let walker = fm.enumerator(at: URL(fileURLWithPath: root, isDirectory: true), includingPropertiesForKeys: wantsText || query.hasFilters ? Array(Self.keys) : [.isPackageKey],
                                          options: .skipsPackageDescendants, errorHandler: { _, _ in true }) else { return }

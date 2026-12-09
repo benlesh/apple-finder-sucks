@@ -18,16 +18,34 @@ extension UTType {
     static func open(_ urls: [URL]) {
         for u in urls {
             if u.isFileURL {
-                do { show(AppState.shared.query(of: try SearchFile.read(u))) }
+                do { ask(AppState.shared.query(of: try SearchFile.read(u)), from: "\u{201C}\(u.lastPathComponent)\u{201D}") }
                 catch { warn("\u{201C}\(u.lastPathComponent)\u{201D} isn\u{2019}t a saved search this app can read.") }
             } else if let line = SearchLink.query(from: u) {
                 let home = AppState.shared.source.home
-                show(SearchQuery.parse(line, currentFolder: home, home: home))
+                ask(SearchQuery.parse(line, currentFolder: home, home: home), from: "A link")
             } else {
                 warn("This app opens links that start with \(SearchLink.scheme):search?q=")
             }
         }
         NSApp.activate()
+    }
+
+    /// A search from outside the app runs at once only when it stays in the home folder and has no regular expression.
+    /// Anything wider (the whole disk, network folders, other drives) or costlier asks first.
+    static func needsAsking(_ q: SearchQuery, home: String) -> Bool {
+        let root = q.scope == .everywhere ? "/" : q.root
+        return !(root == home || root.hasPrefix(home + "/")) || q.terms.contains { $0.isRegex }
+    }
+
+    private static func ask(_ q: SearchQuery, from source: String) {
+        let home = AppState.shared.source.home
+        guard needsAsking(q, home: home) else { show(q); return }
+        let a = NSAlert()
+        a.messageText = "Run this search?"
+        a.informativeText = "\(source) asks to search:\n\n\(q.formatted(home: home, currentFolder: nil))\n\nIt looks outside your home folder or uses a regular expression, so it can take a while."
+        a.addButton(withTitle: "Search"); a.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        if a.runModal() == .alertFirstButtonReturn { show(q) }
     }
 
     /// In the front window, or a new one when none is open yet (as at launch).
@@ -51,7 +69,7 @@ extension UTType {
     let model: WindowModel
     private var home: String { AppState.shared.source.home }
 
-    func line(_ q: SearchQuery) -> String { q.formatted(home: home, currentFolder: nil) }
+    func line(_ q: SearchQuery) -> String { AppState.line(q, home: home) }
 
     func copyLink(_ q: SearchQuery) { copy(SearchLink.string(for: line(q)), "Link copied") }
     func copyFd(_ q: SearchQuery) { copy(SearchCommand.fd(q, home: home), "fd command copied") }

@@ -106,8 +106,12 @@ public struct SearchStore: Sendable {
     /// Changes what a saved file holds, keeping its file name unless the name changed.
     @discardableResult public func update(_ entry: SavedSearchEntry, to file: SearchFile) throws -> URL {
         var url = entry.url
-        if file.name != entry.file.name, Self.baseName(file.name ?? "") != entry.url.deletingPathExtension().lastPathComponent {
-            url = freeURL(for: file.name ?? "Search")
+        let now = entry.url.deletingPathExtension().lastPathComponent, wanted = Self.baseName(file.name ?? "")
+        if file.name != entry.file.name, wanted != now {
+            // Only capitals changing is the same file on most Macs, so it keeps its name without a number.
+            url = wanted.lowercased() == now.lowercased()
+                ? folder.appendingPathComponent(wanted).appendingPathExtension(SearchFile.fileExtension)
+                : freeURL(for: wanted)
             try FileManager.default.moveItem(at: entry.url, to: url)
         }
         try file.data().write(to: url, options: .atomic)

@@ -66,6 +66,10 @@ import Testing
         #expect(moved.lastPathComponent == "Huge files.afsearch")
         #expect(!FileManager.default.fileExists(atPath: a.path))
         #expect(try SearchFile.read(moved).name == "Huge files")
+
+        let huge = try #require(store.load().first { $0.url.lastPathComponent == moved.lastPathComponent })
+        var capitals = huge.file; capitals.name = "HUGE files"
+        #expect(try store.update(huge, to: capitals).lastPathComponent == "HUGE files.afsearch")
     }
 
     @Test func baseNames() {
@@ -97,13 +101,13 @@ import Testing
 
     @Test func namesOnly() {
         var q = SearchQuery(folder: home); q.terms = [.init("readme", field: .name)]; q.includeHidden = false
-        #expect(SearchCommand.fd(q, home: home) == "fd --no-ignore --ignore-case --fixed-strings readme ~")
+        #expect(SearchCommand.fd(q, home: home) == "fd --no-ignore --ignore-case --fixed-strings -- readme ~")
         #expect(SearchCommand.find(q, home: home) == "find ~ -mindepth 1 -name '.*' -prune -o -iname '*readme*' -print")
     }
 
     @Test func contentsWithASize() {
         var q = SearchQuery(folder: "/tmp/x"); q.terms = [.init("TODO", field: .content)]; q.matchCase = true; q.size = .compare(.greaterOrEqual, 1000)
-        #expect(SearchCommand.fd(q, home: home) == #"fd --hidden --no-ignore --size +1000b --type f . /tmp/x | tr '\n' '\0' | xargs -0 rg -l -s -F -e TODO"#)
+        #expect(SearchCommand.fd(q, home: home) == #"fd --hidden --no-ignore --size +1000b --type f -- . /tmp/x | tr '\n' '\0' | xargs -0 rg -l -s -F -e TODO"#)
         #expect(SearchCommand.find(q, home: home) == #"find /tmp/x -size +999c -type f -exec grep -q -F -e TODO {} \; -print"#)
     }
 
@@ -111,8 +115,8 @@ import Testing
         var q = SearchQuery(folder: home + "/Client Work"); q.terms = [.init("invoice"), .init("acme")]; q.kinds = [.pdf]
         q.modified = .day(.greaterOrEqual, Day(year: 2026, month: 12, day: 1))
         let fd = SearchCommand.fd(q, home: home, calendar: utc)
-        #expect(fd == #"{ fd --hidden --no-ignore -e pdf --changed-after '2026-12-01 00:00:00' --ignore-case --fixed-strings invoice ~/'Client Work' | rg -i '[^/]*acme[^/]*$'; "#
-            + #"fd --hidden --no-ignore -e pdf --changed-after '2026-12-01 00:00:00' --type f . ~/'Client Work' | tr '\n' '\0' | xargs -0 rg -l -i -F -e invoice | tr '\n' '\0' | xargs -0 rg -l -i -F -e acme; } | sort -u"#)
+        #expect(fd == #"{ fd --hidden --no-ignore --extension=pdf --changed-after '2026-12-01 00:00:00' --ignore-case --fixed-strings -- invoice ~/'Client Work' | rg -i -e '[^/]*acme[^/]*$'; "#
+            + #"fd --hidden --no-ignore --extension=pdf --changed-after '2026-12-01 00:00:00' --type f -- . ~/'Client Work' | tr '\n' '\0' | xargs -0 rg -l -i -F -e invoice | tr '\n' '\0' | xargs -0 rg -l -i -F -e acme; } | sort -u"#)
         #expect(SearchCommand.find(q, home: home, calendar: utc) == #"find ~/'Client Work' \( -iname '*.pdf' \) -newermt '2026-12-01 00:00:00' \( -iname '*invoice*' -iname '*acme*' -o -type f -exec grep -q -i -F -e invoice {} \; -exec grep -q -i -F -e acme {} \; \) -print"#)
     }
 
@@ -125,13 +129,19 @@ import Testing
 
     @Test func foldersHaveNoContents() {
         var q = SearchQuery(folder: home); q.terms = [.init("src")]; q.kinds = [.folder]
-        #expect(SearchCommand.fd(q, home: home) == "fd --hidden --no-ignore --type d --ignore-case --fixed-strings src ~")
+        #expect(SearchCommand.fd(q, home: home) == "fd --hidden --no-ignore --type d --ignore-case --fixed-strings -- src ~")
     }
 
     @Test func exclusions() {
         var q = SearchQuery(folder: home); q.terms = [.init("notes", field: .name), .init("draft", excluded: true)]; q.excludedExtensions = ["log"]
-        #expect(SearchCommand.fd(q, home: home) == #"fd --hidden --no-ignore -E '*.log' --ignore-case --fixed-strings notes ~ | rg -v -i '[^/]*draft[^/]*$' | tr '\n' '\0' | xargs -0 rg --files-without-match -i -F -e draft"#)
+        #expect(SearchCommand.fd(q, home: home) == #"fd --hidden --no-ignore '--exclude=*.log' --ignore-case --fixed-strings -- notes ~ | rg -v -i -e '[^/]*draft[^/]*$' | tr '\n' '\0' | xargs -0 rg --files-without-match -i -F -e draft"#)
         #expect(SearchCommand.find(q, home: home) == #"find ~ ! -iname '*.log' -iname '*notes*' ! -iname '*draft*' ! -exec grep -q -i -F -e draft {} \; -print"#)
+    }
+
+    @Test func dashWordsStayPatterns() {
+        var q = SearchQuery(folder: home); q.terms = [.init("-xrm", field: .name)]
+        #expect(SearchCommand.fd(q, home: home) == "fd --hidden --no-ignore --ignore-case --fixed-strings -- -xrm ~")
+        #expect(SearchCommand.find(q, home: home) == "find ~ -iname '*-xrm*' -print")
     }
 
     @Test func sizesBecomeInclusiveBytes() {

@@ -24,7 +24,8 @@ struct Settings: Codable {
     /// Only read to move them into .afsearch files (AppState.moveSearches), then emptied.
     var savedSearches: [SavedSearch] = []
     /// True once the saved searches live in files, so a deleted last search doesn't come back.
-    var searchesInFiles = false
+    /// Optional, so settings saved before it existed still decode.
+    var searchesInFiles: Bool?
     var defaultSort = SortSpec()
     var folderSorts: [String: SortSpec] = [:]
     var viewMode = ViewMode.details
@@ -82,9 +83,10 @@ struct Settings: Codable {
         }
         searchStore = SearchStore(folder: persists ? SearchStore.standardFolder(appName: AppInfo.name)
                                   : FileManager.default.temporaryDirectory.appendingPathComponent("afs-searches-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
-        if !persists { try? FileManager.default.removeItem(at: searchStore.folder); s.searchesInFiles = false; s.savedSearches = [] }
-        Self.moveSearches(&s, to: searchStore, home: h)
+        if !persists { try? FileManager.default.removeItem(at: searchStore.folder); s.searchesInFiles = nil; s.savedSearches = [] }
+        let moved = Self.moveSearches(&s, to: searchStore, home: h)
         settings = s
+        if moved { save() }
         searches = searchStore.load()
         if s.viewMode.isGrid { lastGrid = s.viewMode }
         findTools()
@@ -95,20 +97,31 @@ struct Settings: Codable {
     }
 
     /// Writes the searches from the settings into files, once. A first run gets one to start from.
-    private static func moveSearches(_ s: inout Settings, to store: SearchStore, home: String) {
-        guard !s.searchesInFiles else { return }
-        var old = s.savedSearches.map { (name: $0.name, query: $0.query) }
-        if old.isEmpty {
+    /// Returns whether the settings changed and need saving.
+    private static func moveSearches(_ s: inout Settings, to store: SearchStore, home: String) -> Bool {
+        guard s.searchesInFiles != true else { return false }
+        if s.savedSearches.isEmpty {
             var q = SearchQuery(folder: home); q.size = .compare(.greaterOrEqual, 100_000_000); q.modified = .keyword(.thismonth)
-            old = [("Big files this month", q)]
+            s.savedSearches = [SavedSearch(name: "Big files this month", query: q)]
         }
-        do {
-            for o in old { try store.add(SearchFile(name: o.name, query: o.query.formatted(home: home, currentFolder: nil))) }
-            s.savedSearches = []; s.searchesInFiles = true
-        } catch {
-            // Kept in the settings, to try again next time.
-            NSLog("Could not move saved searches to %@: %@", store.folder.path, "\(error)")
+        // One at a time, dropping each once written, so a failure partway doesn't write duplicates next time.
+        while let o = s.savedSearches.first {
+            do { try store.add(SearchFile(name: o.name, query: line(o.query, home: home))) }
+            catch {
+                NSLog("Could not move saved searches to %@: %@", store.folder.path, "\(error)")
+                return true
+            }
+            s.savedSearches.removeFirst()
         }
+        s.searchesInFiles = true
+        return true
+    }
+
+    /// The line a saved file keeps. A saved file has no current folder, so `in:repo` is written as the repository's folder.
+    static func line(_ q: SearchQuery, home: String) -> String {
+        var q = q
+        if q.scope == .repo { q.folder = q.root; q.scope = .folder }
+        return q.formatted(home: home, currentFolder: nil)
     }
 
     /// Reads the Searches folder again, for files added or removed outside the app.
@@ -122,7 +135,7 @@ struct Settings: Codable {
 
     /// Saves a search as a new .afsearch file and shows it in the sidebar.
     @discardableResult func saveSearch(_ q: SearchQuery, name: String) throws -> URL {
-        let url = try searchStore.add(SearchFile(name: name, query: q.formatted(home: source.home, currentFolder: nil)))
+        let url = try searchStore.add(SearchFile(name: name, query: Self.line(q, home: source.home)))
         reloadSearches()
         return url
     }

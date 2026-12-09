@@ -30,8 +30,9 @@ public enum SearchCommand {
         let f = Filters(q)
         var common = q.includeHidden ? ["--hidden", "--no-ignore"] : ["--no-ignore"]
         if f.onlyFolders { common += ["--type", "d"] } else if f.noFolders { common += ["--type", "f"] }
-        common += f.extensions.flatMap { ["-e", quote($0)] }
-        common += f.excludedExtensions.flatMap { ["-E", quote("*." + $0)] }
+        // Values go in with `=`, and the pattern after `--`, so a word starting with a dash can't become an option.
+        common += f.extensions.map { quote("--extension=" + $0) }
+        common += f.excludedExtensions.map { quote("--exclude=*." + $0) }
         if let m = q.modified {
             let b = m.bounds(now: now, calendar: calendar)
             if let from = b.from { common += ["--changed-after", quote(stamp(from, calendar))] }
@@ -48,11 +49,11 @@ public enum SearchCommand {
             var line = ["fd"] + common
             if !contents.isEmpty, !f.noFolders { line += ["--type", "f"] }
             if let first = names.first {
-                line += [q.matchCase ? "--case-sensitive" : "--ignore-case"] + (first.isRegex ? [] : ["--fixed-strings"]) + [quote(first.text)]
-            } else { line.append(".") }
+                line += [q.matchCase ? "--case-sensitive" : "--ignore-case"] + (first.isRegex ? [] : ["--fixed-strings"]) + ["--", quote(first.text)]
+            } else { line += ["--", "."] }
             var out = join(line + [root])
-            for n in names.dropFirst() { out += " | rg \(caseFlag) " + quote(lastPart(n)) }
-            for n in t.notInName { out += " | rg -v \(caseFlag) " + quote(lastPart(n)) }
+            for n in names.dropFirst() { out += " | rg \(caseFlag) -e " + quote(lastPart(n)) }
+            for n in t.notInName { out += " | rg -v \(caseFlag) -e " + quote(lastPart(n)) }
             for c in contents { out += " | tr '\\n' '\\0' | xargs -0 rg -l \(caseFlag)\(c.isRegex ? "" : " -F") -e " + quote(c.text) }
             for c in t.notInContents { out += " | tr '\\n' '\\0' | xargs -0 rg --files-without-match \(caseFlag)\(c.isRegex ? "" : " -F") -e " + quote(c.text) }
             return out
