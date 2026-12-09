@@ -198,6 +198,10 @@ import FilesLogic
         check("pasting a file path selects the file", m.tab.path == dl && names == ["harbor.jpg"], "\(m.tab.path) \(names)")
         await key("l", 37, .command); await type("/nowhere"); await key("\r", 36); check("a wrong path stays open with an error", m.editingPath && m.tab.path == dl)
         await key("\u{1b}", 53); check("Escape cancels", !m.editingPath)
+        await key("l", 37, .command); await type("fonts"); await wait(500)
+        let rows = m.pathEditor.context.rows
+        check("a folder's name searches, and offers to go there", rows.first?.kind == .search && rows.contains { $0.kind == .goTo && $0.value == dl + "/fonts" }, "\(rows.map(\.id))")
+        await key("\u{1b}", 53)
         await click(600, 68); await type("~/Pic"); await click(250, 110); check("clicking a suggestion goes there", m.tab.path == h + "/Pictures", m.tab.path)
         await click(152, 68); check("clicking a crumb goes there", m.tab.path == h, m.tab.path)
 
@@ -264,11 +268,13 @@ import FilesLogic
 
         print("-- search")
         m.tab.go(h); await wait()
-        await key("f", 3, .command); await wait(500); check("Command-F opens a search in this tab", m.tab.search != nil && m.tabs.count == 1)
-        await type("invoice"); await wait(700)
+        await key("f", 3, .command); await wait(500); check("Command-F opens the bar for a search", m.editingPath && m.pathEditor.context.text.isEmpty)
+        await type("invoice"); check("a word is a search, first in the list", m.pathEditor.context.pickedRow?.kind == .search)
+        await key("\r", 36); await wait(700); check("Return searches in this tab", m.tab.search != nil && !m.editingPath && m.tabs.count == 1)
         let hits = m.tab.search?.hits ?? []
         check("finds names, contents and dot files", hits.contains { $0.place == .name } && hits.contains { $0.item.name == ".billing.json" }, "\(hits.map(\.item.name))")
-        await click(500, 248); check("clicking a result selects it", names.count == 1, "\(names)")
+        // The search is typed in the bar, so the results start right under the chips.
+        await click(500, 196); check("clicking a result selects it", names.count == 1, "\(names)")
         await click(985, 68); check("the search button goes back to the folder", m.tab.search == nil && m.tab.path == h && m.tabs.count == 1)
         m.tab.goForward(); await wait(); check("Forward shows the results as they were", m.tab.search?.query.terms == [.init("invoice")] && m.tab.search?.hits.isEmpty == false)
         m.tab.goBack(); await wait(); check("and Back leaves them again", m.tab.search == nil && m.tab.path == h)

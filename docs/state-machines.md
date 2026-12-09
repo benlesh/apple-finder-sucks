@@ -22,7 +22,7 @@ Anything with more than a simple on and off goes in a finite state machine, in t
 | History | Which commit is chosen, and what it changed |
 | Search | Waiting for a pause in typing, searching, results |
 | Naming a file | New Folder and Rename |
-| Path editor | Typing a path, suggestions, errors |
+| Path and search bar | Typing a path or a search, suggestions, errors |
 | File job | Ask, do it, show an error. One per change to files |
 | Dragging a tab | Reorder, pull out, carry a window |
 | Side panel | Preview open, closed or automatic |

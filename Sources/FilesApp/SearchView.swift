@@ -9,40 +9,18 @@ struct SearchView: View {
     @Bindable var tab: BrowserTab
     @Bindable var search: SearchModel
     @FocusState private var listFocus: Bool
-    /// The query as typed. It is parsed on every change, and only rewritten when the chips change the query.
-    @State private var line = ""
     private var home: String { AppState.shared.source.home }
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) { field; filters }.padding(.horizontal, 18).padding(.vertical, 13)
+            // The search is typed in the bar at the top. The chips here are another view of the same query.
+            filters.padding(.horizontal, 18).padding(.vertical, 11)
             Divider()
             results
         }
         .background(Color(nsColor: .controlBackgroundColor))
-    }
-
-    private var field: some View {
-        HStack(spacing: 9) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.accentColor).accessibilityHidden(true)
-            CommandField(text: $line, onCommand: { sel in
-                switch sel {
-                case #selector(NSResponder.cancelOperation(_:)): model.leaveSearch()
-                case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.insertNewline(_:)): if let h = ordered.first { tab.selection = [h.id]; listFocus = true }
-                default: return false
-                }
-                return true
-            }, onEnd: {}, size: 15, label: "Search", placeholder: "Search names and contents, or try kind:pdf modified:thisweek", focus: model.searchFocus)
-                .onAppear { line = shown(search.query) }
-                .onChange(of: line) { _, new in let q = parsed(new); if q != search.query { search.query = q } }
-                .onChange(of: search.query) { _, q in if parsed(line) != q { line = shown(q) } }
-            if search.running { ProgressView().controlSize(.small).accessibilityLabel("Searching") }
-            Chip("Aa", on: search.query.matchCase, help: "Match case") { search.query.matchCase.toggle() }
-            Chip(".* Regex", on: search.query.regex, help: regexHelp) { search.query.regex.toggle() }
-                .disabled(!regexAllowed).opacity(regexAllowed ? 1 : 0.4)
-        }
-        .padding(.horizontal, 12).frame(height: 38)
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(search.error != nil ? Color.red : .accentColor, lineWidth: 1.5))
+        // A search from the bar hands the keyboard to the results, so the arrow keys move through them.
+        .onChange(of: model.searchFocus) { _, _ in listFocus = true }
     }
 
     private var filters: some View {
@@ -64,6 +42,9 @@ struct SearchView: View {
                 MenuChip(label, help: "Kind", on: true, remove: { search.query.kinds = [] }) { kinds }
             }
             if let m = search.query.size { MenuChip(m.label, help: "Size", on: true, remove: { search.query.size = nil }) { sizes } }
+            Chip("Aa", on: search.query.matchCase, help: "Match case") { search.query.matchCase.toggle() }
+            Chip(".* Regex", on: search.query.regex, help: regexHelp) { search.query.regex.toggle() }
+                .disabled(!regexAllowed).opacity(regexAllowed ? 1 : 0.4)
             Chip(search.query.includeHidden ? "Dot files included" : "Dot files skipped", on: search.query.includeHidden, help: "Include or skip dot files and folders") { search.query.includeHidden.toggle() }
             MenuChip("Filter", help: "Add a filter", symbol: "plus", on: false) {
                 Menu("Date modified") { ages }
@@ -80,7 +61,6 @@ struct SearchView: View {
     private var ages: some View { ForEach(Self.datePresets, id: \.self) { d in Button(d.label()) { search.query.modified = d } } }
     private var kinds: some View { ForEach(FileKind.allCases.filter { $0 != .other }, id: \.self) { k in Button(Self.kindLabel(k)) { search.query.kinds = [k] } } }
     private var sizes: some View { ForEach([1_000_000, 10_000_000, 100_000_000, 1_000_000_000] as [Int64], id: \.self) { n in Button("Over \(Format.size(n))") { search.query.size = .compare(.greaterOrEqual, n) } } }
-    private func parsed(_ s: String) -> SearchQuery { SearchQuery.parse(s, currentFolder: tab.path, home: home) }
     private func shown(_ q: SearchQuery) -> String { q.formatted(home: home, currentFolder: tab.path) }
     /// A regular expression matches names and contents both, so it can't be turned on while words are limited to one of them.
     private var regexAllowed: Bool { search.query.regex || search.query.target == .both }
@@ -131,7 +111,7 @@ struct SearchView: View {
             .contextMenu(forSelectionType: String.self) { ids in menu(ids) } primaryAction: { _ in FileActions(model: model).open(tab.selectedItems) }
             .onKeyPress(keys: [.space, .delete, .deleteForward, .escape]) { k in
                 let a = FileActions(model: model)
-                switch k.key { case .space: a.quickLook(); case .escape: if QuickLook.isOpen { QuickLook.close() } else { model.searchFocus += 1 }; default: a.trash() }
+                switch k.key { case .space: a.quickLook(); case .escape: if QuickLook.isOpen { QuickLook.close() } else { model.findInBar() }; default: a.trash() }
                 return .handled
             }
         }

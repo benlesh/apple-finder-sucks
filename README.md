@@ -52,7 +52,7 @@ This app is what Finder would be if it were built for the person who keeps three
 
 - **Tabs by default.** They live in the title bar. Drag to reorder them, or pull one out into its own window and drop it back.
 - **Four views:** Details, and Small, Medium and Large icons with thumbnails for images and movies. <kbd>⌘1</kbd>–<kbd>⌘4</kbd>.
-- **A path bar you can type in.** Click it or press <kbd>⌘L</kbd>, then type or paste any path. <kbd>Tab</kbd> completes, recent folders are suggested, and pasting a file's path takes you to its folder with the file selected.
+- **One bar for paths and searches.** Click it or press <kbd>⌘L</kbd>, then type or paste any path, or just type to search. Places you go most are suggested as you type (`dl` finds Downloads), <kbd>Tab</kbd> completes paths and search filters such as `kind:` and `modified:`, and pasting a file's path takes you to its folder with the file selected. <kbd>Return</kbd> searches this folder, <kbd>⌘Return</kbd> opens a new tab, <kbd>⌥Return</kbd> searches everywhere, and <kbd>⇧⌘Return</kbd> searches the Git repository.
 - **Dot files are visible.** `.env`, `.gitignore` and `.github` show up like everything else. <kbd>⇧⌘.</kbd> hides them if you insist.
 - **Better sorting.** Several sort levels, folders first, group by kind, and each folder remembers its own order. <kbd>⌘J</kbd>.
 - **Sidebar** with your favorites on top (drag folders in), then drives, thumb drives and cloud drives, with eject buttons.

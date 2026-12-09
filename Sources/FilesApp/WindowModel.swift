@@ -12,7 +12,7 @@ import StateMachine
     var activeID: UUID { didSet { if activeID != oldValue { sortOptions.send(.tabChanged); gitMenu.send(.tabChanged); pathEditor.send(.tabChanged) } } }
     var sidebarWidth: CGFloat = 212
     var panelWidth: CGFloat = 300
-    /// Goes up to ask the search field to take the keyboard.
+    /// Goes up to ask the search results to take the keyboard.
     var searchFocus = 0
     let pathEditor = PathMachine.Runner(PathMachine.machine, context: .init())
     private let sidePanel = PanelMachine.Runner(PanelMachine.machine, context: .init())
@@ -152,34 +152,101 @@ import StateMachine
     var notice: String? { noticeBar.state == .showing ? noticeBar.context.text : nil }
     func say(_ text: String) { noticeBar.send(.say(text)) }
 
-    // MARK: Path editor
+    // MARK: Path and search bar
     var editingPath: Bool { pathEditor.state != .closed }
-    func editPath() {
-        let app = AppState.shared, home = app.source.home
-        pathEditor.send(.open(current: tab.path, home: home, recents: app.recentFolders.filter { $0 != tab.path }.prefix(6).map {
-            .init(path: $0, title: app.displayName($0), detail: PathInput.abbreviate($0, home: home), folder: true)
-        }))
+    /// Opens the bar. `text` is what to start with: nil for the current path, or the search when one is showing.
+    func editPath(text: String? = nil) {
+        let app = AppState.shared, home = app.source.home, here = tab.path
+        // The places this person goes most, then the folders they were in just now, then saved searches.
+        var places = app.frecency.top(6, except: [here])
+        for p in app.recentFolders where p != here && !places.contains(p) && places.count < 6 { places.append(p) }
+        let rows = places.map { PathMachine.Row(.place, $0, title: app.displayName($0), detail: PathInput.abbreviate($0, home: home), folder: true) }
+            + app.searches.prefix(4).map { PathMachine.Row(.saved, $0.id, title: $0.name, detail: $0.file.query) }
+        pathEditor.send(.open(current: here, home: home, recents: rows, text: text ?? tab.search.map { $0.query.formatted(home: home, currentFolder: $0.query.folder) }))
     }
+    /// ⌘F: the bar, ready for a search. On a search page it starts from that search.
+    func findInBar() { editPath(text: tab.search.map { $0.query.formatted(home: AppState.shared.source.home, currentFolder: $0.query.folder) } ?? "") }
+
     private func perform(_ e: PathMachine.Effect, _ send: @escaping PathMachine.Runner.Send) -> (() -> Void)? {
         let app = AppState.shared, tab = tab
         switch e {
         case .suggest(let typed):
-            guard let p = PathInput.completionParts(typed, home: app.source.home, current: tab.path) else { send(.found([])); return nil }
-            return job {
-                let found = ((try? await app.source.list(p.folder)) ?? [])
-                    .filter { p.prefix.isEmpty || $0.name.lowercased().hasPrefix(p.prefix.lowercased()) }
-                    .sorted { ($0.isDirectory ? 0 : 1, $0.name.lowercased()) < ($1.isDirectory ? 0 : 1, $1.name.lowercased()) }.prefix(8)
-                send(.found(found.map { .init(path: $0.path, title: $0.name, detail: $0.kindName, folder: $0.isDirectory) }))
+            let here = tab.path
+            return job { send(.found(await Self.suggestions(typed, here: here))) }
+        case .openPath(let target, let fallback, let newTab):
+            return job { [weak self] in
+                guard let self else { return }
+                guard let problem = await self.open(typed: target, in: tab, newTab: newTab) else { return send(.opened) }
+                if let fallback, await self.open(typed: "\"\(fallback)\"", in: tab, newTab: newTab) == nil { send(.opened) } else { send(.missing(problem)) }
             }
-        case .openPath(let target, let fallback):
-            return job {
-                guard let problem = await tab.open(typed: target) else { return send(.opened) }
-                if let fallback, await tab.open(typed: "\"\(fallback)\"") == nil { send(.opened) } else { send(.missing(problem)) }
-            }
+        case .search(let text, let newTab):
+            search(SearchQuery.parse(text, currentFolder: tab.path, home: app.source.home), newTab: newTab)
+        case .openSaved(let id, let newTab):
+            if let s = app.searches.first(where: { $0.id == id }) { search(app.query(of: s.file), newTab: newTab) }
+        case .forget(let p): app.forget(p)
         case .focusFiles: focusFiles()
         case .beep: NSSound.beep()
         }
         return nil
+    }
+
+    /// A search from the bar. When a search is already showing, this changes it without adding a stop to the history.
+    private func search(_ q: SearchQuery, newTab: Bool) {
+        if newTab { openSearchTab(q) } else if let s = tab.search { s.query = q } else { startSearch(q) }
+        searchFocus += 1
+    }
+
+    /// Opens a typed path here or in a new tab. Returns a message when there is nothing there.
+    private func open(typed: String, in tab: BrowserTab, newTab: Bool) async -> String? {
+        guard newTab else { return await tab.open(typed: typed) }
+        let source = AppState.shared.source
+        guard let p = PathInput.resolve(typed, home: source.home, current: tab.path) else { return "That isn\u{2019}t a path." }
+        guard let item = await source.item(p) else { return "\(PathInput.abbreviate(p, home: source.home)) doesn\u{2019}t exist." }
+        if item.isDirectory { self.newTab(p) } else { self.newTab(item.parent, select: p) }
+        return nil
+    }
+
+    /// What the list below the bar shows for some typed text.
+    private static func suggestions(_ typed: String, here: String) async -> [PathMachine.Row] {
+        let app = AppState.shared, source = app.source, home = source.home
+        if Omnibox.intent(typed) == .path {
+            // Names in the folder being typed, folders first.
+            guard let p = PathInput.completionParts(typed, home: home, current: here) else { return [] }
+            return ((try? await source.list(p.folder)) ?? [])
+                .filter { p.prefix.isEmpty || $0.name.lowercased().hasPrefix(p.prefix.lowercased()) }
+                .sorted { ($0.isDirectory ? 0 : 1, $0.name.lowercased()) < ($1.isDirectory ? 0 : 1, $1.name.lowercased()) }.prefix(8)
+                .map { PathMachine.Row(.place, $0.path, title: $0.name, detail: $0.kindName, folder: $0.isDirectory) }
+        }
+        let text = Omnibox.searchText(typed)
+        var rows: [PathMachine.Row] = []
+        // The value of a qualifier being typed, such as kind:pdf or modified:yesterday.
+        if let t = Omnibox.typingQualifier(typed) {
+            rows += Omnibox.valueCompletions(typed, home: home).map { PathMachine.Row(.value, $0.text, title: $0.title, detail: $0.detail) }
+            if t.key == .`in`, !t.value.isEmpty, let p = PathInput.completionParts(t.value.trimmingCharacters(in: CharacterSet(charactersIn: "\"")), home: home, current: here) {
+                rows += ((try? await source.list(p.folder)) ?? [])
+                    .filter { $0.isDirectory && (p.prefix.isEmpty || $0.name.lowercased().hasPrefix(p.prefix.lowercased())) }
+                    .sorted { $0.name.lowercased() < $1.name.lowercased() }.prefix(8)
+                    .map { PathMachine.Row(.value, Omnibox.replacingLast(typed, t, with: Omnibox.inValue($0.path, home: home)), title: $0.name, detail: PathInput.abbreviate($0.path, home: home), folder: true) }
+            }
+            return rows
+        }
+        guard !text.isEmpty, !Omnibox.hasQualifier(text) else { return rows }
+        // A name that is right here: Return still searches, but going there is one row away.
+        var shown: Set<String> = [here]
+        if let p = PathInput.resolve(text, home: home, current: here), p != here, let item = await source.item(p) {
+            rows.append(PathMachine.Row(.goTo, p, title: "Go to \(item.name)", detail: PathInput.abbreviate(item.parent, home: home), folder: item.isDirectory))
+            shown.insert(p)
+        }
+        // Places this person knows, matched loosely: dl finds Downloads, afs finds apple-finder-sucks.
+        let now = Date(), known = Set(app.frecency.places.keys).union(app.recentFolders).union(app.settings.favorites).union(app.locations.map(\.path))
+        let places = known.subtracting(shown).compactMap { p -> (String, Double)? in
+            guard let f = Omnibox.fuzzyScore(text, name: app.displayName(p)) ?? Omnibox.fuzzyScore(text, name: (p as NSString).lastPathComponent) else { return nil }
+            return (p, Double(f) + min(app.frecency.score(p, now: now), 400))
+        }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }.prefix(5)
+        rows += places.map { PathMachine.Row(.place, $0.0, title: app.displayName($0.0), detail: PathInput.abbreviate($0.0, home: home), folder: true) }
+        rows += app.searches.filter { Omnibox.fuzzyScore(text, name: $0.name) != nil }.prefix(3)
+            .map { PathMachine.Row(.saved, $0.id, title: $0.name, detail: $0.file.query) }
+        return rows
     }
 
     // MARK: Tabs

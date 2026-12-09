@@ -37,7 +37,7 @@ struct Toolbar: View {
             ToolButton(symbol: "chevron.right", title: "Forward", keys: "\u{2318}]", enabled: tab.canGoForward) { tab.goForward() }
             ToolButton(symbol: "arrow.up", title: "Enclosing folder", keys: "\u{2318}\u{2191}", enabled: tab.canGoUp) { tab.goUp() }
             PathBar(model: model).padding(.horizontal, 8)
-            ToolButton(symbol: "magnifyingglass", title: "Search", keys: "\u{2318}F", on: tab.search != nil) { if tab.search == nil { model.startSearch() } else { model.leaveSearch() } }
+            ToolButton(symbol: "magnifyingglass", title: "Search", keys: "\u{2318}F", on: tab.search != nil) { if tab.search == nil { model.findInBar() } else { model.leaveSearch() } }
             line
             ToolButton(symbol: "list.bullet", title: "Details", keys: "\u{2318}1", on: tab.viewMode == .details && tab.search == nil, enabled: tab.search == nil) { tab.viewMode = .details }
             ToolButton(symbol: "square.grid.2x2", title: "Icons", keys: "\u{2318}2 to \u{2318}4", on: tab.viewMode.isGrid && tab.search == nil, enabled: tab.search == nil) { if !tab.viewMode.isGrid { tab.viewMode = AppState.shared.lastGrid } }
@@ -62,7 +62,7 @@ struct PathBar: View {
     @Bindable var model: WindowModel
     var body: some View {
         Group {
-            if model.editingPath { PathEditor(model: model) } else { crumbs }
+            if model.editingPath { PathEditor(model: model) } else if let search = model.tab.search { searching(search) } else { crumbs }
         }
         .frame(maxWidth: .infinity).frame(height: 32)
     }
@@ -84,12 +84,29 @@ struct PathBar: View {
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.separator))
         .contentShape(Rectangle())
         .onTapGesture { model.editPath() }
-        .help("Click to type or paste a path (\u{2318}L)")
+        .help("Click to type a path or a search (\u{2318}L)")
         .contextMenu {
             Button("Copy Path") { FileActions(model: model).copyPath() }
             Button("Edit Path") { model.editPath() }
         }
         .accessibilityElement(children: .contain).accessibilityLabel("Path").accessibilityAction(named: "Edit path") { model.editPath() }
+    }
+    /// On a search page the bar shows the search, as a browser shows the address of the page.
+    private func searching(_ search: SearchModel) -> some View {
+        let home = AppState.shared.source.home
+        return HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.accentColor).accessibilityHidden(true)
+            Text(search.query.formatted(home: home, currentFolder: search.query.folder)).lineLimit(1).truncationMode(.tail)
+            if search.running { ProgressView().controlSize(.small).accessibilityLabel("Searching") }
+            Spacer(minLength: 12)
+        }
+        .font(.system(size: 13)).padding(.horizontal, 11).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.separator))
+        .contentShape(Rectangle())
+        .onTapGesture { model.findInBar() }
+        .help("Click to change the search (\u{2318}F)")
+        .accessibilityElement(children: .combine).accessibilityLabel("Search").accessibilityAddTraits(.isButton).accessibilityAction { model.findInBar() }
     }
     private func row(_ list: [PathInput.Crumb], hidden: Int) -> some View {
         HStack(spacing: 1) {
@@ -118,7 +135,7 @@ private struct CrumbButton: View {
     }
 }
 
-/// The path as text, with suggestions below it. See PathMachine for what each key does.
+/// The path or search as text, with suggestions below it. See PathMachine for what each key does.
 struct PathEditor: View {
     let model: WindowModel
     private var editor: PathMachine.Runner { model.pathEditor }
@@ -126,7 +143,8 @@ struct PathEditor: View {
     var body: some View {
         let c = editor.context
         HStack(spacing: 0) {
-            CommandField(text: Binding(get: { editor.context.text }, set: { editor.send(.typed($0)) }), onCommand: command, onEnd: { editor.send(.lostFocus) }).padding(.horizontal, 11)
+            CommandField(text: Binding(get: { editor.context.text }, set: { editor.send(.typed($0)) }), onCommand: command, onEnd: { editor.send(.lostFocus) },
+                         label: "Path or search", placeholder: "Search, or type a path").padding(.horizontal, 11)
             GitControl(model: model)
         }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -141,41 +159,81 @@ struct PathEditor: View {
         let c = editor.context
         return VStack(alignment: .leading, spacing: 0) {
             if let error = c.error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).padding(.horizontal, 10).frame(height: 30) }
-            if editor.state == .recents, !c.rows.isEmpty { Text("Recent folders").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.vertical, 5) }
             ForEach(Array(c.rows.enumerated()), id: \.element.id) { n, r in
-                let on = c.picked == n
-                HStack(spacing: 9) {
-                    Image(nsImage: Artwork.icon(FileItem(path: r.path, isDirectory: r.folder, size: nil, modified: .now))).resizable().frame(width: 18, height: 18)
-                    Text(r.title).lineLimit(1)
-                    Spacer(minLength: 12)
-                    Text(r.detail).lineLimit(1).truncationMode(.head).foregroundStyle(on ? .white : .secondary).font(.system(size: 12))
-                }
-                .foregroundStyle(on ? .white : .primary)
-                .padding(.horizontal, 10).frame(height: 28)
-                .background(on ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: .rect(cornerRadius: 7))
-                .contentShape(Rectangle())
-                .onHover { if $0 { editor.send(.hover(n)) } }
-                .onTapGesture { editor.send(.pick(n)) }
-                .accessibilityElement(children: .ignore).accessibilityLabel("\(r.title), \(r.detail)").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-                .accessibilityAction { editor.send(.pick(n)) }
+                if let h = heading(n) { Text(h).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.top, n == 0 ? 0 : 6).padding(.bottom, 4) }
+                row(r, on: c.picked == n)
+                    .onHover { if $0 { editor.send(.hover(n)) } }
+                    .onTapGesture { editor.send(.pick(n)) }
+                    .accessibilityAction { editor.send(.pick(n)) }
             }
             if !c.rows.isEmpty {
                 Divider().padding(.vertical, 5).padding(.horizontal, 10)
-                Text("\u{21E5} completes   \u{21A9} goes there   esc cancels").font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.bottom, 5)
+                Text(hint).font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.bottom, 5)
             }
         }
-        .font(.system(size: 13)).padding(6).frame(width: 480, alignment: .leading)
+        .font(.system(size: 13)).padding(6).frame(width: 520, alignment: .leading)
         .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
         .shadow(color: .black.opacity(0.22), radius: 20, y: 10)
     }
 
+    /// Before the first row of each kind, while nothing is typed yet.
+    private func heading(_ n: Int) -> String? {
+        let rows = editor.context.rows
+        guard editor.state == .recents, n == 0 || rows[n - 1].kind != rows[n].kind else { return nil }
+        switch rows[n].kind { case .place: return "Frequent places"; case .saved: return "Saved searches"; default: return nil }
+    }
+
+    private func row(_ r: PathMachine.Row, on: Bool) -> some View {
+        HStack(spacing: 9) {
+            switch r.kind {
+            case .search, .saved: Image(systemName: "magnifyingglass").frame(width: 18, height: 18).foregroundStyle(on ? .white : Color.accentColor)
+            case .value: Image(systemName: r.folder ? "folder" : "line.3.horizontal.decrease").frame(width: 18, height: 18).foregroundStyle(on ? .white : .secondary)
+            case .goTo, .place: Image(nsImage: Artwork.icon(FileItem(path: r.value, isDirectory: r.folder, size: nil, modified: .now))).resizable().frame(width: 18, height: 18)
+            }
+            Text(r.title).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 12)
+            Text(r.detail).lineLimit(1).truncationMode(.head).foregroundStyle(on ? .white : .secondary).font(.system(size: 12))
+        }
+        .foregroundStyle(on ? .white : .primary)
+        .padding(.horizontal, 10).frame(height: 28)
+        .background(on ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: .rect(cornerRadius: 7))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(r.title), \(r.detail)").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var hint: String {
+        editor.context.intent == .search && !editor.context.text.isEmpty
+            ? "\u{21A9} searches   \u{2318}\u{21A9} new tab   \u{2325}\u{21A9} everywhere   \u{21E7}\u{2318}\u{21A9} this repository   \u{21E5} completes"
+            : "\u{21E5} completes   \u{21A9} goes there   \u{2318}\u{21A9} new tab   esc cancels"
+    }
+
+    /// Return with ⌘, ⌥ or ⇧⌘, from the key that was pressed.
+    private static func how() -> PathMachine.Open {
+        let m = NSApp.currentEvent?.modifierFlags.intersection(.deviceIndependentFlagsMask) ?? []
+        if m.contains(.command) { return m.contains(.shift) ? .repo : .newTab }
+        return m.contains(.option) ? .everywhere : .here
+    }
+    private static var returnPressed: Bool { [36, 76].contains(NSApp.currentEvent?.keyCode ?? 0) && NSApp.currentEvent?.type == .keyDown }
+    private static var shiftDown: Bool { NSApp.currentEvent?.modifierFlags.contains(.shift) == true }
+    /// The caret is at the end of the text with nothing selected, so Right-arrow has nothing left to do.
+    private static var atEnd: Bool {
+        guard let t = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
+        return t.selectedRange().length == 0 && t.selectedRange().location == (t.string as NSString).length
+    }
+
     private func command(_ sel: Selector) -> Bool {
         switch sel {
         case #selector(NSResponder.insertTab(_:)): editor.send(.complete)
+        case #selector(NSResponder.moveRight(_:)) where Self.atEnd && editor.context.pickedRow?.completes == true: editor.send(.complete)
         case #selector(NSResponder.moveDown(_:)): editor.send(.down)
         case #selector(NSResponder.moveUp(_:)): editor.send(.up)
-        case #selector(NSResponder.insertNewline(_:)): editor.send(.enter)
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)): editor.send(.enter(Self.how()))
+        // ⌘Return and ⇧⌘Return have no key binding, so they arrive as noop.
+        case Selector(("noop:")) where Self.returnPressed: editor.send(.enter(Self.how()))
+        // ⇧Delete forgets a recent place, as in a browser.
+        case #selector(NSResponder.deleteBackward(_:)) where Self.shiftDown && editor.state == .recents && editor.context.pickedRow?.kind == .place,
+             #selector(NSResponder.deleteForward(_:)) where Self.shiftDown && editor.state == .recents && editor.context.pickedRow?.kind == .place: editor.send(.forget)
         case #selector(NSResponder.cancelOperation(_:)): editor.send(.cancel)
         default: return false
         }
