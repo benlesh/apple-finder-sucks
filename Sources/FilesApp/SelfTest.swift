@@ -269,7 +269,8 @@ import FilesLogic
         await key("\r", 36); await wait(700); check("Return searches", m.tab.search != nil && !m.editingPath)
         let hits = m.tab.search?.hits ?? []
         check("finds names, contents and dot files", hits.contains { $0.place == .name } && hits.contains { $0.item.name == ".billing.json" }, "\(hits.map(\.item.name))")
-        await click(500, 248); check("clicking a result selects it", names.count == 1, "\(names)")
+        // The search is typed in the bar, so the results start right under the chips.
+        await click(500, 196); check("clicking a result selects it", names.count == 1, "\(names)")
         await click(985, 68); check("the search button closes the tab", m.tab.search == nil && m.tabs.count == 1)
 
         print("-- panels")

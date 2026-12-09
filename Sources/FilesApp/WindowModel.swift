@@ -222,7 +222,7 @@ import StateMachine
         // The value of a qualifier being typed, such as kind:pdf or modified:yesterday.
         if let t = Omnibox.typingQualifier(typed) {
             rows += Omnibox.valueCompletions(typed, home: home).map { PathMachine.Row(.value, $0.text, title: $0.title, detail: $0.detail) }
-            if t.key == "in", !t.value.isEmpty, let p = PathInput.completionParts(t.value.trimmingCharacters(in: CharacterSet(charactersIn: "\"")), home: home, current: here) {
+            if t.key == .`in`, !t.value.isEmpty, let p = PathInput.completionParts(t.value.trimmingCharacters(in: CharacterSet(charactersIn: "\"")), home: home, current: here) {
                 rows += ((try? await source.list(p.folder)) ?? [])
                     .filter { $0.isDirectory && (p.prefix.isEmpty || $0.name.lowercased().hasPrefix(p.prefix.lowercased())) }
                     .sorted { $0.name.lowercased() < $1.name.lowercased() }.prefix(8)

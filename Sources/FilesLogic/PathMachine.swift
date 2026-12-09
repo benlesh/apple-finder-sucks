@@ -77,7 +77,7 @@ public enum PathMachine {
     /// The row Return takes when the text is a search. Always first, so Return never waits for the disk.
     static func searchRow(_ c: Context) -> Row {
         let q = Omnibox.searchText(c.text)
-        let scoped = Omnibox.tokens(q).contains { $0.key == "in" }
+        let scoped = Omnibox.tokens(q).contains { $0.key == .`in` }
         return Row(.search, q, title: "Search for \u{201C}\(q)\u{201D}", detail: scoped ? "" : "in " + PathInput.abbreviate(c.current, home: c.home))
     }
     private static func searchable(_ c: Context) -> Bool { !Omnibox.searchText(c.text).isEmpty }
