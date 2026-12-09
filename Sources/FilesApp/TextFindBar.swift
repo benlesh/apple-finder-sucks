@@ -54,9 +54,13 @@ import SwiftUI
 /// Which views show a file's text, so ⌘F there finds in the file rather than searching for files.
 @MainActor enum FindViews {
     static let views = NSMapTable<NSView, FindState>.weakToWeakObjects()
+    /// The find bar whose field is being typed in. Its field sits over the text, not in it, so the walk below misses it.
+    static weak var typing: FindState?
     static func state(for responder: NSResponder?) -> FindState? {
         var v = responder as? NSView
         while let x = v { if let f = views.object(forKey: x) { return f }; v = x.superview }
+        // A text field being typed in has the window's field editor as its first responder.
+        if let typing, typing.open, (responder as? NSTextView)?.isFieldEditor == true { return typing }
         return nil
     }
 }
@@ -102,6 +106,10 @@ private struct FindBar: View {
         .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
         .onAppear { focused = true }
         .onChange(of: state.focus) { focused = true }
+        .onChange(of: focused) {
+            if focused { FindViews.typing = state } else if FindViews.typing === state { FindViews.typing = nil }
+        }
+        .onDisappear { if FindViews.typing === state { FindViews.typing = nil } }
     }
 }
 

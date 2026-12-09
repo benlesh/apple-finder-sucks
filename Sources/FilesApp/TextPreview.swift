@@ -6,8 +6,8 @@ import SwiftUI
 
 /// A text file, ready to show. Everything slow (reading, colouring, laying out Markdown) is done on a worker thread first.
 enum TextLoad: @unchecked Sendable {
-    /// Small enough to hold: coloured source, and the formatted page for Markdown.
-    case text(source: NSAttributedString, formatted: NSAttributedString?)
+    /// Small enough to hold: coloured source, the formatted page for Markdown, and the variables in a .env or shell startup file.
+    case text(source: NSAttributedString, formatted: NSAttributedString?, variables: [EnvVariable]?)
     /// Too big to hold, or with lines too long to lay out: read as it scrolls.
     case rows(TextRows, Language?)
     case notText
@@ -46,7 +46,8 @@ enum TextLoader {
         guard !flag.isCancelled else { return .notText }
         let formatted = language?.mode == .markdown
             ? MarkdownRender.render(text, base: URL(fileURLWithPath: path).deletingLastPathComponent(), size: fontSize + 1) : nil
-        return .text(source: source, formatted: formatted)
+        let variables = EnvFile.style(forFile: name).map { EnvFile.parse(text, style: $0) }
+        return .text(source: source, formatted: formatted, variables: variables?.isEmpty == false ? variables : nil)
     }
 }
 
@@ -110,15 +111,18 @@ enum CodeStyle {
     }
 }
 
-/// The text of a file in the preview. Markdown can be shown formatted or as written.
+/// The text of a file in the preview. Markdown can be shown formatted or as written, and a .env file as a list of variables.
 struct TextPreview: View {
     let source: NSAttributedString, formatted: NSAttributedString?
+    let variables: [EnvVariable]?
     let height: CGFloat
-    @State private var asWritten = false
+    @State private var asWritten: Bool
     @State private var find: FindState
-    init(source: NSAttributedString, formatted: NSAttributedString?, height: CGFloat, seed: TextQuery? = nil) {
-        self.source = source; self.formatted = formatted; self.height = height
+    init(source: NSAttributedString, formatted: NSAttributedString?, variables: [EnvVariable]? = nil, height: CGFloat, seed: TextQuery? = nil) {
+        self.source = source; self.formatted = formatted; self.variables = variables; self.height = height
         _find = State(initialValue: FindState(seed: seed))
+        // A file search that found a .env file by what is in it opens on its text, where the match can be shown.
+        _asWritten = State(initialValue: variables != nil && seed != nil)
     }
     var body: some View {
         let showFormatted = formatted != nil && !asWritten
@@ -126,17 +130,31 @@ struct TextPreview: View {
             if formatted != nil {
                 Picker("Show", selection: $asWritten) { Text("Formatted").tag(false); Text("Markdown").tag(true) }
                     .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+            } else if variables != nil {
+                HStack(spacing: 6) {
+                    if !asWritten {
+                        // Finding works on the text, so this switches to it.
+                        Button { asWritten = true; find.show() } label: { Image(systemName: "magnifyingglass") }
+                            .buttonStyle(.borderless).controlSize(.small)
+                            .help("Find in this file (\u{2318}F)").accessibilityLabel("Find in this file")
+                    }
+                    Picker("Show", selection: $asWritten) { Text("Variables").tag(false); Text("Text").tag(true) }
+                        .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+                }
             }
-            TextBox(text: showFormatted ? formatted ?? source : source, wraps: showFormatted, find: find).id(showFormatted)
-                .frame(maxWidth: .infinity).frame(height: height)
-                .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8))
-                .clipShape(.rect(cornerRadius: 8))
-                .overlay(alignment: .topTrailing) { FindOverlay(state: find) }
+            if let variables, !asWritten {
+                EnvVariablesView(variables: variables, height: height)
+            } else {
+                TextBox(text: showFormatted ? formatted ?? source : source, wraps: showFormatted, find: find).id(showFormatted)
+                    .frame(maxWidth: .infinity).frame(height: height)
+                    .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8))
+                    .clipShape(.rect(cornerRadius: 8))
+                    .overlay(alignment: .topTrailing) { FindOverlay(state: find) }
+            }
         }
     }
 }
 
-/// A text file too big to hold, read as it scrolls.
 struct RowsPreview: View {
     let rows: TextRows, language: Language?
     let height: CGFloat
