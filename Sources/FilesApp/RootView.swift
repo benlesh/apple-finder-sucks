@@ -46,7 +46,7 @@ struct RootView: View {
 
     @ViewBuilder private var content: some View {
         let tab = model.tab
-        if let search = tab.search { SearchView(model: model, tab: tab, search: search).id(tab.id) }
+        if let search = tab.search { SearchView(model: model, tab: tab, search: search).id(ObjectIdentifier(search)) }
         else {
             ZStack {
                 if tab.viewMode.isGrid { FileGrid(model: model, tab: tab) } else { FileTable(model: model, tab: tab) }
