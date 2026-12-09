@@ -122,6 +122,18 @@ public final class TextRows: @unchecked Sendable {
     /// Reads the disk, so call it on a worker thread.
     public func numbered(_ n: Int) -> (rows: [String], numbers: [Int])? {
         if let k = lock.withLock({ cache[n] }) { return k }
+        guard let out = read(n) else { return nil }
+        lock.withLock {
+            cache[n] = out
+            recent.removeAll { $0 == n }
+            recent.append(n)
+            if recent.count > keep { cache[recent.removeFirst()] = nil }
+        }
+        return out
+    }
+
+    /// The rows of a block and their line numbers, read from the disk and not kept. Call it on a worker thread.
+    func read(_ n: Int) -> (rows: [String], numbers: [Int])? {
         guard let bytes = raw(n), let head = lock.withLock({ () -> (line: Int, continued: Bool)? in n < heads.count ? heads[n] : nil }) else { return nil }
         var out: (rows: [String], numbers: [Int]) = ([], [])
         out.rows.reserveCapacity(Self.rowsPerBlock)
@@ -135,12 +147,6 @@ public final class TextRows: @unchecked Sendable {
                 if !continued { line += 1 }
                 from = end
             }
-        }
-        lock.withLock {
-            cache[n] = out
-            recent.removeAll { $0 == n }
-            recent.append(n)
-            if recent.count > keep { cache[recent.removeFirst()] = nil }
         }
         return out
     }

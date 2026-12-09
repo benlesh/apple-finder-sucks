@@ -15,13 +15,17 @@ struct SourceText: @unchecked Sendable {
 /// Source text with line numbers, whose blocks fold away under their first line. All of them start unfolded.
 struct SourceBox: NSViewRepresentable {
     let source: SourceText
+    let find: FindState
     func makeCoordinator() -> FoldingText { FoldingText() }
     func makeNSView(context: Context) -> NSScrollView { context.coordinator.makeView() }
-    func updateNSView(_ s: NSScrollView, context: Context) { context.coordinator.show(source) }
+    func updateNSView(_ s: NSScrollView, context: Context) {
+        if context.coordinator.show(source) { find.attach(context.coordinator, view: s) }
+    }
+    static func dismantleNSView(_ s: NSScrollView, coordinator: FoldingText) { coordinator.job?.cancel() }
 }
 
 /// Keeps what a `SourceBox` shows: the file's text, less the blocks that are folded, each of them shown as " ⋯ ".
-/// Folding takes the lines out of the text view, so Find doesn't find them, but Copy copies them.
+/// Folding takes the lines out of the text view, but Copy copies them, and Find finds in them and unfolds the block a match is in.
 @MainActor final class FoldingText: NSObject, NSTextViewDelegate, LineSource {
     private var source = SourceText(text: NSAttributedString(), lineStarts: [0], folds: [])
     private var folded = Set<Int>()
@@ -33,6 +37,10 @@ struct SourceBox: NSViewRepresentable {
     private var pieces: [(shown: NSRange, file: NSRange, fold: Bool)] = []
     private weak var view: SourceTextView?
     private weak var gutter: LineGutter?
+    /// What Find found, in the file's own text, folded lines included, and which one is current.
+    private var found: [NSRange] = []
+    private var current: Int?
+    var job: Task<Void, Never>?
 
     func makeView() -> NSScrollView {
         let s = NSScrollView()
@@ -49,8 +57,8 @@ struct SourceBox: NSViewRepresentable {
         t.isRichText = true
         t.allowsUndo = false
         t.drawsBackground = false
-        t.usesFindBar = true
-        t.isIncrementalSearchingEnabled = true
+        // The find bar over the corner finds instead, in folded lines too.
+        t.usesFindBar = false
         t.usesRuler = false
         t.textContainerInset = NSSize(width: 6, height: 12)
         t.linkTextAttributes = [.foregroundColor: NSColor.secondaryLabelColor, .cursor: NSCursor.pointingHand]
@@ -74,8 +82,9 @@ struct SourceBox: NSViewRepresentable {
         return s
     }
 
-    func show(_ s: SourceText) {
-        guard s.text !== source.text else { return }
+    /// Shows `s`. False when it is already showing.
+    @discardableResult func show(_ s: SourceText) -> Bool {
+        guard s.text !== source.text else { return false }
         source = s
         folded = []
         foldOn = [:]
@@ -83,8 +92,11 @@ struct SourceBox: NSViewRepresentable {
         if s.text.length > 0, let font = s.text.attribute(.font, at: 0, effectiveRange: nil) as? NSFont { gutter?.style(font) }
         gutter?.folds = !s.folds.isEmpty
         gutter?.fit(lines: s.lineStarts.count)
+        found = []
+        current = nil
         rebuild()
         view?.scroll(.zero)
+        return true
     }
 
     func toggle(_ fold: Int) {
@@ -101,10 +113,8 @@ struct SourceBox: NSViewRepresentable {
     /// Puts the file's text in the view, less what is folded.
     private func rebuild() {
         guard let t = view, let storage = t.textStorage else { return }
-        let all = source.text, ns = all.string as NSString, length = ns.length, fileStarts = source.lineStarts
-        func end(_ line: Int) -> Int {
-            line + 1 < fileStarts.count ? fileStarts[line + 1] - 1 : length > 0 && ns.character(at: length - 1) == 10 ? length - 1 : length
-        }
+        let all = source.text, length = all.length, fileStarts = source.lineStarts
+        let end = lineEnd
         let out = NSMutableAttributedString()
         var pieces: [(shown: NSRange, file: NSRange, fold: Bool)] = [], lines: [Int] = [], at = 0, line = 0
         func take(_ to: Int) {
@@ -140,6 +150,19 @@ struct SourceBox: NSViewRepresentable {
         storage.setAttributedString(out)
         t.scroll(keep)
         gutter?.needsDisplay = true
+        mark()
+    }
+
+    /// Where a line of the file ends, before its line break.
+    private func lineEnd(_ line: Int) -> Int {
+        let ns = source.text.string as NSString, length = ns.length, starts = source.lineStarts
+        return line + 1 < starts.count ? starts[line + 1] - 1 : length > 0 && ns.character(at: length - 1) == 10 ? length - 1 : length
+    }
+
+    /// The part of the file a fold hides when folded: from the line break after its first line to the end of its last.
+    private func hidden(_ fold: Int) -> NSRange {
+        let f = source.folds[fold], from = lineEnd(f.line)
+        return NSRange(location: from, length: lineEnd(f.end) - from)
     }
 
     private func placeholder(_ fold: Int, hiding count: Int, font: NSFont?) -> NSAttributedString {
@@ -202,5 +225,73 @@ final class SourceTextView: NSTextView {
         guard let text = folding?.fileText(selectedRanges.map(\.rangeValue)) else { return super.copy(sender) }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+// MARK: Finding
+
+extension FoldingText: FindTarget {
+    /// Finds in the file's own text, so folded lines are found too.
+    func findChanged(_ f: FindState) {
+        job?.cancel()
+        let from = current.map { found[$0].location } ?? fileLocation(view?.selectedRange().location ?? 0)
+        found = []
+        current = nil
+        mark()
+        guard f.open, !f.query.isEmpty else { f.status = ""; f.invalid = false; return }
+        let re: Handed<NSRegularExpression>
+        do { re = try Handed(f.query.expression()) } catch { f.status = "Not a valid pattern"; f.invalid = true; return }
+        let text = source.text.string, limit = FindState.limit
+        job = Task { [weak self, weak f] in
+            let got = await WorkPool.run { flag in TextFind.ranges(re.value, in: text, limit: limit, flag: flag) }
+            guard !Task.isCancelled, let self, let f else { return }
+            self.found = got
+            if let i = got.firstIndex(where: { $0.location >= from }) ?? (got.isEmpty ? nil : 0) { self.go(i, f) }
+            else { self.mark(); f.report(current: nil, count: 0, more: false) }
+        }
+    }
+
+    func findStep(_ f: FindState, forward: Bool) {
+        guard !found.isEmpty else { return }
+        let n = found.count
+        go(current.map { (forward ? $0 + 1 : $0 - 1 + n) % n } ?? (forward ? 0 : n - 1), f)
+    }
+
+    /// Makes match `i` current, unfolding whatever hides it.
+    private func go(_ i: Int, _ f: FindState) {
+        current = i
+        let r = found[i]
+        let hiding = source.folds.indices.filter { folded.contains($0) && NSIntersectionRange(hidden($0), r).length > 0 }
+        if hiding.isEmpty { mark() } else { folded.subtract(hiding); rebuild() }
+        if let t = view, let shown = shownRange(r) {
+            t.scrollRangeToVisible(shown)
+            if t.window != nil { t.showFindIndicator(for: shown) }
+        }
+        f.report(current: i, count: found.count, more: false)
+    }
+
+    /// Marks the matches that are in view, that is not folded away. Both lists are in order, so one pass does it.
+    private func mark() {
+        guard let t = view, let lm = t.layoutManager else { return }
+        lm.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: t.textStorage?.length ?? 0))
+        var k = 0
+        for (n, r) in found.enumerated() {
+            while k < pieces.count, NSMaxRange(pieces[k].file) <= r.location { k += 1 }
+            guard k < pieces.count, !pieces[k].fold, NSMaxRange(r) <= NSMaxRange(pieces[k].file) else { continue }
+            let shown = NSRange(location: pieces[k].shown.location + r.location - pieces[k].file.location, length: r.length)
+            lm.addTemporaryAttribute(.backgroundColor, value: n == current ? FindColors.current : FindColors.match, forCharacterRange: shown)
+        }
+    }
+
+    /// Where a part of the file is in the view, or nil when it is folded away.
+    private func shownRange(_ r: NSRange) -> NSRange? {
+        guard let p = pieces.first(where: { !$0.fold && r.location >= $0.file.location && NSMaxRange(r) <= NSMaxRange($0.file) }) else { return nil }
+        return NSRange(location: p.shown.location + r.location - p.file.location, length: r.length)
+    }
+
+    /// Where a place in the view is in the file. A fold's " ⋯ " stands for where its hidden lines start.
+    private func fileLocation(_ shown: Int) -> Int {
+        guard let p = pieces.first(where: { shown >= $0.shown.location && shown < NSMaxRange($0.shown) }) else { return 0 }
+        return p.fold ? p.file.location : p.file.location + shown - p.shown.location
     }
 }
