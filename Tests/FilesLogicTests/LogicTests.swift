@@ -79,7 +79,7 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
     }
 
     @Test func page() {
-        let q = SearchQuery(scope: "/")
+        let q = SearchQuery(folder: "/")
         prove(PageMachine.machine, from: .init(), also: [(.search, .init())], events: { _, _ in [.find(nil), .find(q), .leave(otherTabs: true), .leave(otherTabs: false), .openFolder] }, promise: { s, _, out in
             if s == .closed, out.contains(.endSearch) { return "a closed tab dropped its search" }
             if s == .folder, out.contains(.closeTab) { return "closed the only tab" }
@@ -88,8 +88,8 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
     }
 
     @Test func search() {
-        var q = SearchQuery(scope: "/"); q.text = "x"; var r = q; r.text = "xy"
-        let blank = SearchQuery(scope: "/"), hits = [SearchHit(item: file("/x"), place: .name, pieces: [])]
+        var q = SearchQuery(folder: "/"); q.terms = [.init("x")]; var r = q; r.terms = [.init("xy")]
+        let blank = SearchQuery(folder: "/"), hits = [SearchHit(item: file("/x"), place: .name, pieces: [])]
         prove(SearchMachine.machine, from: .init(query: blank), also: [(.waiting, .init(query: q))], events: { _, _ in
             [.ask(q), .ask(r), .ask(blank), .again, .pause, .partial(hits), .results(hits, seconds: 1), .results([], seconds: 1), .failed("bad"), .select(["/x"]), .select([])]
         }, promise: { s, c, _ in
@@ -367,12 +367,12 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
 
 /// The part that runs machines: timers, work and late answers.
 @MainActor @Suite struct Running {
-    private func query(_ s: String) -> SearchQuery { var q = SearchQuery(scope: "/"); q.text = s; return q }
+    private func query(_ s: String) -> SearchQuery { var q = SearchQuery(folder: "/"); q.terms = s.isEmpty ? [] : [.init(s)]; return q }
 
     @Test func lateAnswersAreDropped() async throws {
         let a = SearchMachine.Runner(SearchMachine.machine, context: .init(query: query("")))
         var answers: [String: SearchMachine.Runner.Send] = [:], stopped: [String] = []
-        a.start { e, send in guard case .search(let q) = e else { return nil }; answers[q.text] = send; return { stopped.append(q.text) } }
+        a.start { e, send in guard case .search(let q) = e else { return nil }; let t = q.terms.first?.text ?? ""; answers[t] = send; return { stopped.append(t) } }
         a.send(.ask(query("old"))); try await Task.sleep(for: .milliseconds(250)); #expect(a.state == .searching)
         a.send(.ask(query("new"))); #expect(stopped == ["old"]); try await Task.sleep(for: .milliseconds(250))
         answers["old"]!(.results([SearchHit(item: file("/old"), place: .name, pieces: [])], seconds: 1))

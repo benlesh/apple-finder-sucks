@@ -140,7 +140,7 @@ public actor SampleFileSource: FileSource {
     }
 
     private func find(_ query: SearchQuery, _ matcher: SearchMatcher) -> [[SearchHit]] {
-        let prefix = query.scope == "/" ? "/" : query.scope + "/"
+        let prefix = matcher.root == "/" ? "/" : matcher.root + "/"
         var names: [SearchHit] = [], contents: [SearchHit] = []
         let inTrash = trashPath + "/"
         for (path, item) in items where path.hasPrefix(prefix) && path != "/" && !path.hasPrefix(inTrash) {

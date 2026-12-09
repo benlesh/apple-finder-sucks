@@ -36,7 +36,7 @@ struct Settings: Codable {
         func fix(_ p: String) -> String { p == old || p.hasPrefix(old + "/") ? home + p.dropFirst(old.count) : p }
         guard home != old else { return }
         favorites = favorites.compactMap { let p = fix($0); return p == $0 || FileManager.default.fileExists(atPath: p) ? p : nil }
-        for i in savedSearches.indices { savedSearches[i].query.scope = fix(savedSearches[i].query.scope) }
+        for i in savedSearches.indices { savedSearches[i].query.folder = fix(savedSearches[i].query.folder) }
         folderSorts = Dictionary(folderSorts.map { (fix($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
     }
 }
@@ -99,7 +99,7 @@ struct Settings: Codable {
         guard !s.searchesInFiles else { return }
         var old = s.savedSearches.map { (name: $0.name, query: $0.query) }
         if old.isEmpty {
-            var q = SearchQuery(scope: home); q.minimumSize = 100_000_000; q.age = .month
+            var q = SearchQuery(folder: home); q.size = .compare(.greaterOrEqual, 100_000_000); q.modified = .keyword(.thismonth)
             old = [("Big files this month", q)]
         }
         do {

@@ -141,10 +141,10 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
     }
 
     private func walk(_ query: SearchQuery, _ matcher: SearchMatcher, found: ([SearchHit]) -> Void) throws {
-        let scope = query.scope, root = Self.real(scope)
+        let scope = matcher.root, root = Self.real(scope)
         // Skipped unless the search starts inside them: other apps' data, which macOS asks about, and second views of the same disk.
         let skipped = Set([trashPath, home + "/Library", "/System/Volumes", "/Volumes", "/dev"].filter { scope != $0 && !scope.hasPrefix($0 + "/") })
-        let wantsText = query.target != .names && !query.text.trimmingCharacters(in: .whitespaces).isEmpty
+        let wantsText = query.needsContents
         guard let walker = fm.enumerator(at: URL(fileURLWithPath: root, isDirectory: true), includingPropertiesForKeys: wantsText || query.hasFilters ? Array(Self.keys) : [.isPackageKey],
                                          options: .skipsPackageDescendants, errorHandler: { _, _ in true }) else { return }
         var batch: [SearchHit] = [], names = 0, contents = 0, sent = Date()
@@ -159,12 +159,14 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
                 // Reading a file's details is the slow part, so skip it when nothing could match.
                 let byName = names < Self.searchLimit && matcher.couldMatch(name: url.lastPathComponent)
                 guard byName || (wantsText && contents < Self.searchLimit), let item = Self.read(url, as: path) else { return true }
-                var hit = byName ? matcher.match(item, text: nil) : nil
-                if hit == nil, wantsText, contents < Self.searchLimit, !item.isDirectory, [.code, .document, .spreadsheet, .other].contains(item.kind),
-                   (item.size ?? .max) <= 2_000_000, let text = Self.text(path, limit: 2_000_000) {
+                let readable = wantsText && !item.isDirectory && [.code, .document, .spreadsheet, .other].contains(item.kind) && (item.size ?? .max) <= 2_000_000
+                // A name match stands on its own unless something inside the file could still rule it out.
+                let mustRead = readable && matcher.needsTextForNames
+                var hit = byName && !mustRead ? matcher.match(item, text: nil) : nil
+                if hit == nil, readable, contents < Self.searchLimit || (byName && mustRead), let text = Self.text(path, limit: 2_000_000) {
                     hit = matcher.match(item, text: text)
-                    if hit?.place == .name { hit = nil } // past the limit for names
                 }
+                if let h = hit, (h.place == .name ? names : contents) >= Self.searchLimit { hit = nil }
                 if let hit { batch.append(hit); if hit.place == .name { names += 1 } else { contents += 1 } }
                 return names < Self.searchLimit || (wantsText && contents < Self.searchLimit)
             }

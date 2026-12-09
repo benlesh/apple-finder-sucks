@@ -63,10 +63,10 @@ extension UTType {
     }
 
     /// Asks for a name, then saves the search into the Searches folder, where the sidebar shows it.
-    func save(_ q: SearchQuery) {
+    func save(_ q: SearchQuery, name suggested: String) {
         guard let w = model.window else { return }
         ask(in: w, title: "Save this search", info: "It appears in the sidebar and always shows current results.",
-            name: q.text.trimmingCharacters(in: .whitespaces).isEmpty ? "New search" : q.text, button: "Save") { name in
+            name: suggested.isEmpty ? "New search" : suggested, button: "Save") { name in
             do { try AppState.shared.saveSearch(q, name: name); model.say("Saved \u{201C}\(name)\u{201D}") }
             catch { FileActions(model: model).showError(error.localizedDescription) {} }
         }

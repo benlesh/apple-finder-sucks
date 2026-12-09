@@ -90,46 +90,54 @@ import Testing
     }
 }
 
-/// Terminal commands and the query line. These build SearchQuery field by field, so they follow its shape.
+/// Copy as fd / find Command.
 @Suite struct SearchCommands {
     let home = "/Users/me"
+    let utc: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
 
     @Test func namesOnly() {
-        var q = SearchQuery(scope: home); q.text = "readme"; q.target = .names; q.includeHidden = false
+        var q = SearchQuery(folder: home); q.terms = [.init("readme", field: .name)]; q.includeHidden = false
         #expect(SearchCommand.fd(q, home: home) == "fd --no-ignore --ignore-case --fixed-strings readme ~")
         #expect(SearchCommand.find(q, home: home) == "find ~ -mindepth 1 -name '.*' -prune -o -iname '*readme*' -print")
     }
 
-    @Test func contentsWithFilters() {
-        var q = SearchQuery(scope: "/tmp/x"); q.text = "TODO"; q.target = .contents; q.matchCase = true; q.minimumSize = 1000
-        #expect(SearchCommand.fd(q, home: home) == "fd --type f --hidden --no-ignore --size +1000b . /tmp/x -X rg -l -s -F -e TODO")
+    @Test func contentsWithASize() {
+        var q = SearchQuery(folder: "/tmp/x"); q.terms = [.init("TODO", field: .content)]; q.matchCase = true; q.size = .compare(.greaterOrEqual, 1000)
+        #expect(SearchCommand.fd(q, home: home) == #"fd --hidden --no-ignore --size +1000b --type f . /tmp/x | tr '\n' '\0' | xargs -0 rg -l -s -F -e TODO"#)
         #expect(SearchCommand.find(q, home: home) == #"find /tmp/x -size +999c -type f -exec grep -q -F -e TODO {} \; -print"#)
     }
 
-    @Test func bothWithSeveralWords() {
-        var q = SearchQuery(scope: home + "/Client Work"); q.text = "invoice acme"; q.kind = .pdf; q.age = .month
-        #expect(SearchCommand.fd(q, home: home) == #"{ fd --hidden --no-ignore -e pdf --changed-within 30d --ignore-case --fixed-strings invoice ~/'Client Work' | rg -i '[^/]*acme[^/]*$'; fd --type f --hidden --no-ignore -e pdf --changed-within 30d . ~/'Client Work' -X rg -l -i -F -e invoice | tr '\n' '\0' | xargs -0 rg -l -i -F -e acme; } | sort -u"#)
-        #expect(SearchCommand.find(q, home: home) == #"find ~/'Client Work' -type f \( -iname '*.pdf' \) -mtime -30 \( -iname '*invoice*' -iname '*acme*' -o -type f -exec grep -q -i -F -e invoice {} \; -exec grep -q -i -F -e acme {} \; \) -print"#)
+    @Test func wordsInNameOrContents() {
+        var q = SearchQuery(folder: home + "/Client Work"); q.terms = [.init("invoice"), .init("acme")]; q.kinds = [.pdf]
+        q.modified = .day(.greaterOrEqual, Day(year: 2026, month: 12, day: 1))
+        let fd = SearchCommand.fd(q, home: home, calendar: utc)
+        #expect(fd == #"{ fd --hidden --no-ignore -e pdf --changed-after '2026-12-01 00:00:00' --ignore-case --fixed-strings invoice ~/'Client Work' | rg -i '[^/]*acme[^/]*$'; "#
+            + #"fd --hidden --no-ignore -e pdf --changed-after '2026-12-01 00:00:00' --type f . ~/'Client Work' | tr '\n' '\0' | xargs -0 rg -l -i -F -e invoice | tr '\n' '\0' | xargs -0 rg -l -i -F -e acme; } | sort -u"#)
+        #expect(SearchCommand.find(q, home: home, calendar: utc) == #"find ~/'Client Work' \( -iname '*.pdf' \) -newermt '2026-12-01 00:00:00' \( -iname '*invoice*' -iname '*acme*' -o -type f -exec grep -q -i -F -e invoice {} \; -exec grep -q -i -F -e acme {} \; \) -print"#)
     }
 
     @Test func regexAndQuoting() {
-        var q = SearchQuery(scope: "/"); q.text = #"^App.*\.swift$"#; q.regex = true; q.target = .names
-        #expect(SearchCommand.find(q, home: home) == #"find -E / -iregex '.*/(App.*\.swift)' -print"#)
+        var q = SearchQuery(folder: "/"); q.terms = [.init(#"^App.*\.swift$"#, isRegex: true)]
+        #expect(SearchCommand.find(q, home: home) == #"find -E / \( -iregex '.*/(App.*\.swift)' -o -type f -exec grep -q -i -E -e '^App.*\.swift$' {} \; \) -print"#)
         #expect(SearchCommand.quote("it's") == #"'it'\''s'"#)
         #expect(SearchCommand.glob("a*b?[c]") == #"a\*b\?\[c\]"#)
     }
 
     @Test func foldersHaveNoContents() {
-        var q = SearchQuery(scope: home); q.text = "src"; q.kind = .folder
-        #expect(SearchCommand.fd(q, home: home) == "fd --type d --hidden --no-ignore --ignore-case --fixed-strings src ~")
+        var q = SearchQuery(folder: home); q.terms = [.init("src")]; q.kinds = [.folder]
+        #expect(SearchCommand.fd(q, home: home) == "fd --hidden --no-ignore --type d --ignore-case --fixed-strings src ~")
     }
 
-    @Test func savedLineRoundTrips() {
-        var q = SearchQuery(scope: home + "/Client Work"); q.text = "tax return"; q.kind = .pdf; q.age = .week; q.minimumSize = 10_000_000
-        q.includeHidden = false; q.matchCase = true
-        let line = q.formatted(home: home, currentFolder: nil)
-        #expect(line.contains(#"in:"~/Client Work""#))
-        #expect(SearchQuery.parse(line, currentFolder: "/elsewhere", home: home) == q)
-        #expect(!q.formatted(home: home, currentFolder: home + "/Client Work").contains("in:"))
+    @Test func exclusions() {
+        var q = SearchQuery(folder: home); q.terms = [.init("notes", field: .name), .init("draft", excluded: true)]; q.excludedExtensions = ["log"]
+        #expect(SearchCommand.fd(q, home: home) == #"fd --hidden --no-ignore -E '*.log' --ignore-case --fixed-strings notes ~ | rg -v -i '[^/]*draft[^/]*$' | tr '\n' '\0' | xargs -0 rg --files-without-match -i -F -e draft"#)
+        #expect(SearchCommand.find(q, home: home) == #"find ~ ! -iname '*.log' -iname '*notes*' ! -iname '*draft*' ! -exec grep -q -i -F -e draft {} \; -print"#)
+    }
+
+    @Test func sizesBecomeInclusiveBytes() {
+        let over = SearchCommand.bytes(.compare(.greater, 10)), under = SearchCommand.bytes(.compare(.less, 10)), from = SearchCommand.bytes(.range(5, nil))
+        #expect(over.atLeast == 11 && over.atMost == nil)
+        #expect(under.atLeast == nil && under.atMost == 9)
+        #expect(from.atLeast == 5 && from.atMost == nil)
     }
 }

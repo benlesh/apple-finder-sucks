@@ -22,75 +22,140 @@ public enum ResultsExport {
 }
 
 /// The same search as a Terminal command, for people who live there. Close to what the app finds, not always the same:
-/// the app also skips some system folders and reads text from at most 2 MB of each file.
+/// the app also skips some system folders and reads text from at most 2 MB of each file. Dates are written out as they
+/// stand now, so `modified:today` becomes a fixed day.
 public enum SearchCommand {
     /// `fd`, with `rg` for text inside files.
-    public static func fd(_ q: SearchQuery, home: String) -> String {
-        var common = q.includeHidden ? ["--hidden", "--no-ignore"] : ["--no-ignore"], folders = false
-        if let kind = q.kind {
-            if kind == .folder { folders = true } else { common += FileKind.extensions(of: kind).flatMap { ["-e", $0] } }
+    public static func fd(_ q: SearchQuery, home: String, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let f = Filters(q)
+        var common = q.includeHidden ? ["--hidden", "--no-ignore"] : ["--no-ignore"]
+        if f.onlyFolders { common += ["--type", "d"] } else if f.noFolders { common += ["--type", "f"] }
+        common += f.extensions.flatMap { ["-e", quote($0)] }
+        common += f.excludedExtensions.flatMap { ["-E", quote("*." + $0)] }
+        if let m = q.modified {
+            let b = m.bounds(now: now, calendar: calendar)
+            if let from = b.from { common += ["--changed-after", quote(stamp(from, calendar))] }
+            if let to = b.to { common += ["--changed-before", quote(stamp(to, calendar))] }
         }
-        if let days = q.age.days { common += ["--changed-within", "\(days)d"] }
-        if let min = q.minimumSize { common += ["--size", "+\(min)b"] }
-        let scope = path(q.scope, home: home)
-        let words = Self.words(q)
-        let caseFlag = q.matchCase ? "--case-sensitive" : "--ignore-case"
-        let type = folders ? ["--type", "d"] : []
-        guard let first = words.first else { return join(["fd"] + type + common + [".", scope]) }
-
-        // Names: fd matches one pattern, so each further word filters the last part of the path.
-        var namesLine = join(["fd"] + type + common + [caseFlag] + (q.regex ? [] : ["--fixed-strings"]) + [quote(first), scope])
-        for w in words.dropFirst() { namesLine += " | rg \(q.matchCase ? "-s" : "-i") " + quote("[^/]*" + NSRegularExpression.escapedPattern(for: w) + "[^/]*$") }
-
-        // Contents: each word narrows the list of files that held the ones before.
-        let rg = "rg -l \(q.matchCase ? "-s" : "-i")" + (q.regex ? "" : " -F")
-        var contentsLine = join(["fd", "--type", "f"] + common + [".", scope, "-X"]) + " \(rg) -e " + quote(first)
-        for w in words.dropFirst() { contentsLine += " | tr '\\n' '\\0' | xargs -0 \(rg) -e " + quote(w) }
-
-        // Folders have no text inside.
-        switch folders ? .names : q.target {
-        case .names: return namesLine
-        case .contents: return contentsLine
-        case .both: return "{ \(namesLine); \(contentsLine); } | sort -u"
+        if let s = q.size {
+            let b = bytes(s)
+            if let lo = b.atLeast { common += ["--size", "+\(lo)b"] }
+            if let hi = b.atMost { common += ["--size", "-\(hi)b"] }
         }
+        let t = Terms(q), root = path(q.root, home: home), caseFlag = q.matchCase ? "-s" : "-i"
+
+        func pipeline(names: [SearchQuery.Term], contents: [SearchQuery.Term]) -> String {
+            var line = ["fd"] + common
+            if !contents.isEmpty, !f.noFolders { line += ["--type", "f"] }
+            if let first = names.first {
+                line += [q.matchCase ? "--case-sensitive" : "--ignore-case"] + (first.isRegex ? [] : ["--fixed-strings"]) + [quote(first.text)]
+            } else { line.append(".") }
+            var out = join(line + [root])
+            for n in names.dropFirst() { out += " | rg \(caseFlag) " + quote(lastPart(n)) }
+            for n in t.notInName { out += " | rg -v \(caseFlag) " + quote(lastPart(n)) }
+            for c in contents { out += " | tr '\\n' '\\0' | xargs -0 rg -l \(caseFlag)\(c.isRegex ? "" : " -F") -e " + quote(c.text) }
+            for c in t.notInContents { out += " | tr '\\n' '\\0' | xargs -0 rg --files-without-match \(caseFlag)\(c.isRegex ? "" : " -F") -e " + quote(c.text) }
+            return out
+        }
+        // A word can be in the name or in the contents, so those are two searches put together.
+        if t.anywhere.isEmpty || f.onlyFolders { return pipeline(names: t.name + (f.onlyFolders ? t.anywhere : []), contents: f.onlyFolders ? [] : t.content) }
+        return "{ \(pipeline(names: t.name + t.anywhere, contents: t.content)); \(pipeline(names: t.name, contents: t.content + t.anywhere)); } | sort -u"
     }
 
     /// Plain `find` and `grep`, which every Mac has.
-    public static func find(_ q: SearchQuery, home: String) -> String {
-        var out = ["find"], match: [String] = []
-        let words = Self.words(q)
-        if q.regex, !words.isEmpty, q.target != .contents { out.append("-E") }
-        out.append(path(q.scope, home: home))
+    public static func find(_ q: SearchQuery, home: String, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let f = Filters(q), t = Terms(q)
+        let usesRegex = q.terms.contains { $0.isRegex && $0.field != .content }
+        var out = ["find"] + (usesRegex ? ["-E"] : []) + [path(q.root, home: home)]
         if !q.includeHidden { out += ["-mindepth", "1", "-name", quote(".*"), "-prune", "-o"] }
-        if let kind = q.kind {
-            if kind == .folder { out += ["-type", "d"] }
-            else {
-                var any: [String] = []
-                for e in FileKind.extensions(of: kind) { any += (any.isEmpty ? [] : ["-o"]) + ["-iname", quote("*." + e)] }
-                out += ["-type", "f", "\\("] + any + ["\\)"]
-            }
+        if f.onlyFolders { out += ["-type", "d"] } else if f.noFolders { out += ["!", "-type", "d"] }
+        if !f.extensions.isEmpty {
+            var any: [String] = []
+            for e in f.extensions { any += (any.isEmpty ? [] : ["-o"]) + ["-iname", quote("*." + e)] }
+            out += ["\\("] + any + ["\\)"]
         }
-        if let days = q.age.days { out += ["-mtime", "-\(days)"] }
-        if let min = q.minimumSize { out += ["-size", "+\(max(0, min - 1))c"] }
-        if !words.isEmpty {
-            let names: [String] = q.regex
-                ? [q.matchCase ? "-regex" : "-iregex", quote(nameRegex(words[0]))]
-                : words.flatMap { [q.matchCase ? "-name" : "-iname", quote("*" + glob($0) + "*")] }
-            let grep = "grep -q" + (q.matchCase ? "" : " -i") + (q.regex ? " -E" : " -F")
-            let contents = ["-type", "f"] + words.flatMap { ["-exec"] + grep.split(separator: " ").map(String.init) + ["-e", quote($0), "{}", "\\;"] }
-            switch q.target {
-            case .names: match = names
-            case .contents: match = contents
-            case .both: match = ["\\("] + names + ["-o"] + contents + ["\\)"]
-            }
+        for e in f.excludedExtensions { out += ["!", "-iname", quote("*." + e)] }
+        if let m = q.modified {
+            let b = m.bounds(now: now, calendar: calendar)
+            if let from = b.from { out += ["-newermt", quote(stamp(from, calendar))] }
+            if let to = b.to { out += ["!", "-newermt", quote(stamp(to, calendar))] }
         }
-        return join(out + match + ["-print"])
+        if let s = q.size {
+            let b = bytes(s)
+            if let lo = b.atLeast, lo > 0 { out += ["-size", "+\(lo - 1)c"] }
+            if let hi = b.atMost { out += ["-size", "-\(hi + 1)c"] }
+        }
+        func name(_ term: SearchQuery.Term) -> [String] {
+            term.isRegex ? [q.matchCase ? "-regex" : "-iregex", quote(nameRegex(term.text))]
+                : [q.matchCase ? "-name" : "-iname", quote("*" + glob(term.text) + "*")]
+        }
+        func inside(_ term: SearchQuery.Term) -> [String] {
+            ["-exec", "grep", "-q"] + (q.matchCase ? [] : ["-i"]) + [term.isRegex ? "-E" : "-F", "-e", quote(term.text), "{}", "\;"]
+        }
+        out += t.name.flatMap(name)
+        if !t.content.isEmpty { out += ["-type", "f"] + t.content.flatMap(inside) }
+        if !t.anywhere.isEmpty {
+            let names = t.anywhere.flatMap(name)
+            out += f.onlyFolders ? names : ["\\("] + names + ["-o", "-type", "f"] + t.anywhere.flatMap(inside) + ["\\)"]
+        }
+        for n in t.notInName { out += ["!"] + name(n) }
+        for c in t.notInContents { out += ["!"] + inside(c) }
+        return join(out + ["-print"])
     }
 
-    static func words(_ q: SearchQuery) -> [String] {
-        let t = q.text.trimmingCharacters(in: .whitespaces)
-        if t.isEmpty { return [] }
-        return q.regex ? [t] : t.split(separator: " ").map(String.init)
+    /// The words of a query, sorted by where they have to match.
+    struct Terms {
+        var name: [SearchQuery.Term] = [], content: [SearchQuery.Term] = [], anywhere: [SearchQuery.Term] = []
+        var notInName: [SearchQuery.Term] = [], notInContents: [SearchQuery.Term] = []
+        init(_ q: SearchQuery) {
+            for t in q.terms {
+                switch (t.excluded, t.field) {
+                case (false, .name): name.append(t)
+                case (false, .content): content.append(t)
+                case (false, .anywhere): anywhere.append(t)
+                case (true, .name): notInName.append(t)
+                case (true, .content): notInContents.append(t)
+                case (true, .anywhere): notInName.append(t); notInContents.append(t)
+                }
+            }
+        }
+    }
+
+    /// Kinds and name endings as extensions to keep or skip.
+    struct Filters {
+        var extensions: [String] = [], excludedExtensions: [String] = [], onlyFolders = false, noFolders = false
+        init(_ q: SearchQuery) {
+            let kinds = q.kinds.sorted { $0.rawValue < $1.rawValue }
+            onlyFolders = q.kinds == [.folder] && q.extensions.isEmpty
+            noFolders = q.excludedKinds.contains(.folder)
+            extensions = Self.unique(kinds.flatMap(FileKind.extensions(of:)) + q.extensions.sorted())
+            excludedExtensions = Self.unique(q.excludedKinds.sorted { $0.rawValue < $1.rawValue }.flatMap(FileKind.extensions(of:)) + q.excludedExtensions.sorted())
+        }
+        private static func unique(_ a: [String]) -> [String] { var seen = Set<String>(); return a.filter { seen.insert($0).inserted } }
+    }
+
+    /// The smallest and largest size that match, in bytes, both inclusive.
+    static func bytes(_ s: SizeFilter) -> (atLeast: Int64?, atMost: Int64?) {
+        switch s {
+        case .exactly(let v): return (v, v)
+        case .range(let a, let b): return (a, b)
+        case .compare(.greater, let v): return (v + 1, nil)
+        case .compare(.greaterOrEqual, let v): return (v, nil)
+        case .compare(.less, let v): return (nil, max(0, v - 1))
+        case .compare(.lessOrEqual, let v): return (nil, v)
+        }
+    }
+
+    /// Local time, as both `fd` and `find -newermt` read it.
+    static func stamp(_ d: Date, _ calendar: Calendar) -> String {
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.timeZone = calendar.timeZone
+        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f.string(from: d)
+    }
+
+    /// A pattern for `rg` that only looks at the last part of a path.
+    static func lastPart(_ t: SearchQuery.Term) -> String {
+        "[^/]*" + (t.isRegex ? "(?:" + t.text + ")" : NSRegularExpression.escapedPattern(for: t.text)) + "[^/]*$"
     }
 
     /// `find -regex` matches the whole path, so the pattern is fitted to the last part of it.
