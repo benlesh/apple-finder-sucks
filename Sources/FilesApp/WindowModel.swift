@@ -61,8 +61,8 @@ import StateMachine
 
     // MARK: Side panel
     private var previewable: Bool {
-        let s = tab.selectedItems
-        return s.count == 1 && AppState.shared.settings.previewKinds.contains(s[0].kind)
+        let s = tab.selectedItems, settings = AppState.shared.settings
+        return s.count == 1 && settings.previewOnSelect && settings.previewKinds.contains(s[0].kind)
     }
     var previewOpen: Bool { PanelMachine.showsPreview(sidePanel.state, previewable: sidePanel.state == .automatic && previewable) }
     func togglePreview() { sidePanel.send(.togglePreview(previewable: previewable)) }

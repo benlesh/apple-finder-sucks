@@ -134,7 +134,10 @@ import FilesCore
     @objc func cut(_ s: Any?) { files?.copy(cut: true) }
     @objc func paste(_ s: Any?) { files?.paste() }
     @objc func copyPath() { files?.copyPath() }
-    @objc func find() { model?.findInBar() }
+    /// Finds in the previewed file when its text has the focus. Otherwise ⌘F opens the bar at the top, ready for a search.
+    @objc func find() {
+        if let f = FindViews.state(for: NSApp.keyWindow?.firstResponder) { f.show() } else { model?.findInBar() }
+    }
     @objc func viewAs(_ i: NSMenuItem) { if let m = Self.modes[i.title] { model?.tab.viewMode = m } }
     @objc func sortAndGroup() { model?.toggleSortOptions() }
     @objc func hidden() { toggleHidden() }
