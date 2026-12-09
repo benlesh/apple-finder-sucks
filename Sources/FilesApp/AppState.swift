@@ -10,6 +10,7 @@ enum ViewMode: String, Codable, CaseIterable { case details, small, medium, larg
 
 enum ReturnKeyAction: String, Codable, CaseIterable { case open, rename }
 
+/// How saved searches were kept before they became .afsearch files. Read once, to move them.
 struct SavedSearch: Codable, Identifiable, Hashable { var id = UUID(); var name: String; var query: SearchQuery }
 
 struct Settings: Codable {
@@ -20,7 +21,10 @@ struct Settings: Codable {
     var previewKinds: Set<FileKind> = [.image, .movie, .audio, .pdf, .document, .spreadsheet, .model]
     var terminal = "Terminal"
     var favorites: [String] = []
+    /// Only read to move them into .afsearch files (AppState.moveSearches), then emptied.
     var savedSearches: [SavedSearch] = []
+    /// True once the saved searches live in files, so a deleted last search doesn't come back.
+    var searchesInFiles = false
     var defaultSort = SortSpec()
     var folderSorts: [String: SortSpec] = [:]
     var viewMode = ViewMode.details
@@ -45,6 +49,10 @@ struct Settings: Codable {
     var settings: Settings { didSet { save() } }
     var locations: [Location] = []
     var recentFolders: [String] = []
+    /// The .afsearch files in the Searches folder, by name. Shown in the sidebar.
+    private(set) var searches: [SavedSearchEntry] = []
+    /// ~/Library/Application Support/<app>/Searches. A folder of its own for test runs.
+    let searchStore: SearchStore
     /// The command line assistants on this Mac, by where they are.
     private(set) var tools: [CommandLineTool: String] = [:]
     var installedTools: [CommandLineTool] { CommandLineTool.allCases.filter { tools[$0] != nil } }
@@ -72,17 +80,63 @@ struct Settings: Codable {
         if s.favorites.isEmpty {
             s.favorites = [h] + ["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Projects"].map { h + "/" + $0 }.filter { !real || FileManager.default.fileExists(atPath: $0) }
         }
-        if s.savedSearches.isEmpty {
-            var q = SearchQuery(scope: h); q.minimumSize = 100_000_000; q.age = .month
-            s.savedSearches = [SavedSearch(name: "Big files this month", query: q)]
-        }
+        searchStore = SearchStore(folder: persists ? SearchStore.standardFolder(appName: AppInfo.name)
+                                  : FileManager.default.temporaryDirectory.appendingPathComponent("afs-searches-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
+        if !persists { try? FileManager.default.removeItem(at: searchStore.folder); s.searchesInFiles = false; s.savedSearches = [] }
+        Self.moveSearches(&s, to: searchStore, home: h)
         settings = s
+        searches = searchStore.load()
         if s.viewMode.isGrid { lastGrid = s.viewMode }
         findTools()
         Task { await reloadLocations() }
         for n in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { _ in Task { @MainActor in await AppState.shared.reloadLocations() } }
         }
+    }
+
+    /// Writes the searches from the settings into files, once. A first run gets one to start from.
+    private static func moveSearches(_ s: inout Settings, to store: SearchStore, home: String) {
+        guard !s.searchesInFiles else { return }
+        var old = s.savedSearches.map { (name: $0.name, query: $0.query) }
+        if old.isEmpty {
+            var q = SearchQuery(scope: home); q.minimumSize = 100_000_000; q.age = .month
+            old = [("Big files this month", q)]
+        }
+        do {
+            for o in old { try store.add(SearchFile(name: o.name, query: o.query.formatted(home: home, currentFolder: nil))) }
+            s.savedSearches = []; s.searchesInFiles = true
+        } catch {
+            // Kept in the settings, to try again next time.
+            NSLog("Could not move saved searches to %@: %@", store.folder.path, "\(error)")
+        }
+    }
+
+    /// Reads the Searches folder again, for files added or removed outside the app.
+    func reloadSearches() {
+        let found = searchStore.load()
+        if found != searches { searches = found }
+    }
+
+    /// The search a saved file asks for. A file without `in:` searches the home folder.
+    func query(of file: SearchFile) -> SearchQuery { SearchQuery.parse(file.query, currentFolder: source.home, home: source.home) }
+
+    /// Saves a search as a new .afsearch file and shows it in the sidebar.
+    @discardableResult func saveSearch(_ q: SearchQuery, name: String) throws -> URL {
+        let url = try searchStore.add(SearchFile(name: name, query: q.formatted(home: source.home, currentFolder: nil)))
+        reloadSearches()
+        return url
+    }
+
+    func renameSearch(_ e: SavedSearchEntry, to name: String) throws {
+        var f = e.file; f.name = name
+        try searchStore.update(e, to: f)
+        reloadSearches()
+    }
+
+    /// To the Trash, so a removed search can be put back.
+    func removeSearch(_ e: SavedSearchEntry) {
+        if persists { NSWorkspace.shared.recycle([e.url]) { _, _ in Task { @MainActor in AppState.shared.reloadSearches() } } }
+        else { try? FileManager.default.removeItem(at: e.url); reloadSearches() }
     }
 
     private func save() {

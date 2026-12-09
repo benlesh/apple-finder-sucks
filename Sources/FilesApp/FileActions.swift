@@ -39,7 +39,13 @@ import SwiftUI
         if folders.count == 1, files.isEmpty { tab.go(folders[0].path) }
         else if folders.count > 1 { for f in folders { model.newTab(f.path) } }
         if !app.source.isSample {
-            for f in files where !NSWorkspace.shared.open(URL(fileURLWithPath: f.path)) { model.say("\(f.name) couldn\u{2019}t be opened.") }
+            // A saved search opens here, in this window, without going through Launch Services.
+            let searches = files.filter { $0.path.lowercased().hasSuffix("." + SearchFile.fileExtension) }
+            for f in searches {
+                if let file = try? SearchFile.read(URL(fileURLWithPath: f.path)) { model.startSearch(app.query(of: file)) }
+                else { model.say("\(f.name) isn\u{2019}t a saved search this app can read.") }
+            }
+            for f in files where !searches.contains(f) && !NSWorkspace.shared.open(URL(fileURLWithPath: f.path)) { model.say("\(f.name) couldn\u{2019}t be opened.") }
         } else if let f = files.first { model.say(files.count == 1 ? "\(f.name) is a sample file, so there is nothing to open." : "These are sample files, so there is nothing to open.") }
     }
 

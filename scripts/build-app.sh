@@ -53,10 +53,15 @@ cat > "$app/Contents/Info.plist" <<P
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>CFBundleDocumentTypes</key><array>
 <dict><key>CFBundleTypeName</key><string>Folder</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.folder</string><string>public.volume</string></array></dict>
+<dict><key>CFBundleTypeName</key><string>Saved Search</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Owner</string><key>CFBundleTypeIconSystemGenerated</key><true/><key>LSItemContentTypes</key><array><string>com.benlesh.apple-finder-sucks.search</string></array></dict>
+</array>
+<key>CFBundleURLTypes</key><array>
+<dict><key>CFBundleURLName</key><string>com.benlesh.apple-finder-sucks.search-link</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleURLSchemes</key><array><string>afs</string></array></dict>
 </array>
 <key>UTExportedTypeDeclarations</key><array>
 <dict><key>UTTypeIdentifier</key><string>com.benlesh.apple-finder-sucks.path</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
 <dict><key>UTTypeIdentifier</key><string>com.benlesh.apple-finder-sucks.favorite</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>
+<dict><key>UTTypeIdentifier</key><string>com.benlesh.apple-finder-sucks.search</string><key>UTTypeDescription</key><string>Saved Search</string><key>UTTypeConformsTo</key><array><string>public.json</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>afsearch</string></array></dict></dict>
 </array>
 </dict></plist>
 P

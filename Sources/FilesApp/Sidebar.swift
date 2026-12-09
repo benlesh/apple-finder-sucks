@@ -43,12 +43,9 @@ struct Sidebar: View {
                 }
                 Color.clear.frame(height: 10)
 
-                if !app.settings.savedSearches.isEmpty {
+                if !app.searches.isEmpty {
                     header("Saved searches") { EmptyView() }
-                    ForEach(app.settings.savedSearches) { s in
-                        SideRow(icon: "magnifyingglass", title: s.name, selected: model.tab.search?.query == s.query) { model.startSearch(s.query) } trailing: { EmptyView() }
-                            .contextMenu { Button("Remove") { app.settings.savedSearches.removeAll { $0.id == s.id } } }
-                    }
+                    ForEach(app.searches) { s in savedSearch(s) }
                     Color.clear.frame(height: 10)
                 }
                 SideRow(icon: "trash", title: "Trash", selected: selected(app.source.trashPath)) { open(app.source.trashPath) } trailing: { EmptyView() }
@@ -59,6 +56,25 @@ struct Sidebar: View {
         }
         .scrollIndicators(.never)
         .background(SidebarMaterial())
+    }
+
+    /// A saved .afsearch file. Drags out as the file itself, so it can go to AirDrop, Mail or a project folder.
+    private func savedSearch(_ s: SavedSearchEntry) -> some View {
+        let q = app.query(of: s.file), share = SearchSharing(model: model)
+        return SideRow(icon: "magnifyingglass", title: s.name, tip: s.file.query, selected: model.tab.search?.query == q) { model.startSearch(q) } trailing: { EmptyView() }
+            .onDrag { NSItemProvider(contentsOf: s.url) ?? NSItemProvider() }
+            .contextMenu {
+                Button("Open in New Tab") { model.openSearchTab(q) }
+                Button("Rename\u{2026}") { share.rename(s) }
+                Button("Show in Folder") { model.tab.go(s.url.deletingLastPathComponent().path, select: s.url.path) }
+                Divider()
+                Button("Copy Link") { share.copyLink(q) }
+                Button("Copy as fd Command") { share.copyFd(q) }
+                Button("Copy as find Command") { share.copyFind(q) }
+                Button("Export\u{2026}") { share.export(q, name: s.name) }
+                Divider()
+                Button("Move to Trash") { app.removeSearch(s) }
+            }
     }
 
     private func favorite(_ path: String, _ n: Int) -> some View {
