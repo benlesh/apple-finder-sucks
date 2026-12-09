@@ -114,20 +114,78 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
     }
 
     @Test func path() {
-        let rows = ["/h/a", "/h/b"].map { PathMachine.Row(path: $0, title: $0, detail: "", folder: true) }, one = [PathMachine.Row(path: "/h/f.txt", title: "f.txt", detail: "", folder: false)]
-        prove(PathMachine.machine, from: .init(), events: { _, _ in
-            [.open(current: "/h", home: "/h", recents: rows), .open(current: "/h", home: "/h", recents: []), .typed("~/x"), .typed("/nowhere"), .typed(""), .typed("~"),
-             .found(rows), .found(one), .found([]), .up, .down, .hover(0), .hover(1), .hover(5), .complete, .enter, .pick(0), .pick(5), .opened, .missing("no"), .cancel, .lostFocus, .tabChanged]
+        typealias P = PathMachine
+        let rows = ["/h/a", "/h/b"].map { P.Row(.place, $0, title: $0, detail: "", folder: true) }, one = [P.Row(.place, "/h/f.txt", title: "f.txt", detail: "")]
+        let recents = rows + [P.Row(.saved, "id", title: "Big files", detail: "size:>100MB")]
+        let found = [P.Row(.goTo, "/h/docs", title: "Go to docs", detail: "~", folder: true)] + rows, kinds = [P.Row(.value, "kind:pdf ", title: "kind:pdf", detail: "PDFs")]
+        prove(P.machine, from: .init(), events: { _, _ in
+            [.open(current: "/h", home: "/h", recents: recents, text: nil), .typed("~/x"), .typed(""), .typed("docs"), .typed("kind:p"),
+             .found(found), .found(kinds), .found([]), .up, .down, .hover(0), .hover(5), .complete,
+             .enter(.here), .enter(.newTab), .enter(.everywhere), .pick(0), .pick(1), .forget, .opened, .missing("no"), .cancel, .lostFocus, .tabChanged]
         }, promise: { s, c, out in
             if let p = c.picked, !c.rows.indices.contains(p) { return "highlights a row that isn't there" }
             if s == .notFound, c.error == nil { return "not found without saying so" }
             if s == .checking, c.target.isEmpty, c.fallback == nil, !c.text.isEmpty { return "nothing to open" }
+            if out.contains(where: { if case .search(let t, _) = $0 { t.isEmpty } else { false } }) { return "searches for nothing" }
+            if s == .looking || s == .suggestions, c.intent == .search, !Omnibox.searchText(c.text).isEmpty, c.rows.first?.kind != .search { return "a search that isn't the first row" }
             return nil
         })
         // Return while suggestions are being looked up waits for them, so a fast typist still gets there.
-        var c = PathMachine.Context(); c.current = "/h"; c.home = "/h"; c.text = "~/a"
-        let wait = PathMachine.machine.next(.looking, c, .enter)!, go = PathMachine.machine.next(wait.state, wait.context, .found(rows))!
-        #expect(go.state == .checking && go.context.target == "~/a" && go.context.fallback == "/h/a")
+        var c = P.Context(); c.current = "/h"; c.home = "/h"; c.text = "~/a"
+        let wait = P.machine.next(.looking, c, .enter(.newTab))!, go = P.machine.next(wait.state, wait.context, .found(rows))!
+        #expect(go.state == .checking && go.context.target == "~/a" && go.context.fallback == "/h/a" && go.context.newTab)
+        // A typed folder opens itself, not the first thing in it.
+        c.text = "~/a/"; c.rows = one; c.picked = 0
+        let open = P.machine.next(.suggestions, c, .enter(.here))!
+        #expect(open.state == .checking && open.context.target == "~/a/" && open.context.fallback == "/h/f.txt")
+    }
+
+    /// A word searches at once, before the disk answers. A folder with that name is a row away.
+    @Test func searchFromTheBar() {
+        typealias P = PathMachine
+        let m = P.machine
+        var c = P.machine.next(.closed, .init(), .open(current: "/h/p", home: "/h", recents: [], text: nil))!.context
+        let typed = m.next(.recents, c, .typed("docs"))!
+        #expect(typed.state == .looking && typed.context.rows.map(\.kind) == [.search] && typed.context.picked == 0)
+        #expect(typed.context.rows[0].detail == "in ~/p")
+        c = typed.context
+        #expect(m.next(.looking, c, .enter(.here))?.effects == [.search("docs", newTab: false), .focusFiles])
+        #expect(m.next(.looking, c, .enter(.newTab))?.effects == [.search("docs", newTab: true), .focusFiles])
+        #expect(m.next(.looking, c, .enter(.everywhere))?.effects == [.search("docs in:everywhere", newTab: false), .focusFiles])
+        #expect(m.next(.looking, c, .enter(.repo))?.effects == [.search("docs in:repo", newTab: false), .focusFiles])
+
+        let docs = P.Row(.goTo, "/h/p/docs", title: "Go to docs", detail: "~/p", folder: true)
+        let listed = m.next(.looking, c, .found([docs]))!
+        #expect(listed.context.rows.map(\.kind) == [.search, .goTo] && listed.context.picked == 0, "Return still searches")
+        let down = m.next(listed.state, listed.context, .down)!, go = m.next(down.state, down.context, .enter(.here))!
+        #expect(go.state == .checking && go.context.target == "\"/h/p/docs\"")
+        let tab = m.next(down.state, down.context, .complete)!
+        #expect(tab.state == .looking && tab.context.text == "~/p/docs/", "Tab puts the folder in the text")
+
+        // ? forces a search, even for something that looks like a path.
+        let forced = m.next(.recents, c, .typed("?~/x"))!
+        #expect(m.next(forced.state, forced.context, .enter(.here))?.effects == [.search("~/x", newTab: false), .focusFiles])
+
+        // Values for a qualifier complete with Tab, and Return still searches what is typed.
+        let kind = m.next(.recents, c, .typed("x kind:p"))!, values = m.next(kind.state, kind.context, .found([P.Row(.value, "x kind:pdf ", title: "kind:pdf", detail: "")]))!
+        #expect(m.next(values.state, values.context, .complete)?.context.text == "x kind:pdf ")
+        #expect(m.next(values.state, values.context, .enter(.here))?.effects.first == .search("x kind:p", newTab: false))
+    }
+
+    /// The list on focus: places and saved searches. ⇧Delete forgets a place.
+    @Test func recentPlaces() {
+        typealias P = PathMachine
+        let m = P.machine
+        let rows = [P.Row(.place, "/a", title: "a", detail: ""), P.Row(.saved, "s1", title: "Big", detail: "")]
+        let open = m.next(.closed, .init(), .open(current: "/h", home: "/h", recents: rows, text: "invoice"))!
+        #expect(open.context.text == "invoice" && open.context.picked == nil)
+        #expect(m.next(.recents, open.context, .enter(.here))?.state == .closed, "Return on the search as it was just closes the bar")
+        var c = m.next(.recents, open.context, .down)!.context
+        let forgot = m.next(.recents, c, .forget)!
+        #expect(forgot.effects == [.forget("/a")] && forgot.context.rows == [rows[1]] && forgot.context.picked == 0)
+        c = m.next(.recents, c, .down)!.context
+        #expect(m.next(.recents, c, .forget) == nil, "a saved search isn't forgotten this way")
+        #expect(m.next(.recents, c, .enter(.newTab))?.effects == [.openSaved("s1", newTab: true), .focusFiles])
     }
 
     @Test func fileJob() {

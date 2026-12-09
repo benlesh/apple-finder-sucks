@@ -45,6 +45,9 @@ struct Settings: Codable {
     var settings: Settings { didSet { save() } }
     var locations: [Location] = []
     var recentFolders: [String] = []
+    /// Where this person goes most, for the path bar. Kept apart from the settings and never synced, because it says where they have been.
+    private(set) var frecency = Frecency() { didSet { saveFrecency() } }
+    @ObservationIgnored private let frecencyKey = "frecency.v1"
     /// The command line assistants on this Mac, by where they are.
     private(set) var tools: [CommandLineTool: String] = [:]
     var installedTools: [CommandLineTool] { CommandLineTool.allCases.filter { tools[$0] != nil } }
@@ -77,6 +80,7 @@ struct Settings: Codable {
             s.savedSearches = [SavedSearch(name: "Big files this month", query: q)]
         }
         settings = s
+        if persists, let d = UserDefaults.standard.data(forKey: frecencyKey), let saved = try? JSONDecoder().decode(Frecency.self, from: d) { frecency = saved }
         if s.viewMode.isGrid { lastGrid = s.viewMode }
         findTools()
         Task { await reloadLocations() }
@@ -88,6 +92,11 @@ struct Settings: Codable {
     private func save() {
         guard persists, let d = try? JSONEncoder().encode(settings) else { return }
         UserDefaults.standard.set(d, forKey: key)
+    }
+
+    private func saveFrecency() {
+        guard persists, let d = try? JSONEncoder().encode(frecency) else { return }
+        UserDefaults.standard.set(d, forKey: frecencyKey)
     }
 
     /// Runs each time the app comes to the front, so a tool installed meanwhile shows up.
@@ -105,6 +114,13 @@ struct Settings: Codable {
         recentFolders.removeAll { $0 == path }
         recentFolders.insert(path, at: 0)
         if recentFolders.count > 12 { recentFolders.removeLast() }
+        frecency.visit(path)
+    }
+
+    /// ⇧Delete on a place in the path bar's list, as in a browser.
+    func forget(_ path: String) {
+        recentFolders.removeAll { $0 == path }
+        frecency.forget(path)
     }
 
     func addFavorite(_ path: String, at index: Int? = nil) {
@@ -120,6 +136,7 @@ struct Settings: Codable {
     /// Keeps favorites pointing at folders that were renamed or moved inside the app.
     func pathsMoved(_ moves: [Transfer]) {
         for m in moves {
+            frecency.moved(from: m.from, to: m.to)
             settings.favorites = settings.favorites.map { $0 == m.from ? m.to : ($0.hasPrefix(m.from + "/") ? m.to + $0.dropFirst(m.from.count) : $0) }
         }
     }

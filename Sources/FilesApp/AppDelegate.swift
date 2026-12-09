@@ -134,7 +134,7 @@ import FilesCore
     @objc func cut(_ s: Any?) { files?.copy(cut: true) }
     @objc func paste(_ s: Any?) { files?.paste() }
     @objc func copyPath() { files?.copyPath() }
-    @objc func find() { model?.startSearch() }
+    @objc func find() { model?.findInBar() }
     @objc func viewAs(_ i: NSMenuItem) { if let m = Self.modes[i.title] { model?.tab.viewMode = m } }
     @objc func sortAndGroup() { model?.toggleSortOptions() }
     @objc func hidden() { toggleHidden() }
