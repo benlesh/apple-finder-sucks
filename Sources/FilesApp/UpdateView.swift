@@ -67,8 +67,8 @@ struct UpdateView: View {
 
     @ViewBuilder private var middle: some View {
         switch runner.state {
-        case .checkingQuietly, .checking, .installing, .restarting: ProgressView().progressViewStyle(.linear).padding(.top, 12)
-        case .downloading: ProgressView(value: Double(c.percent), total: 100).padding(.top, 12)
+        case .checkingQuietly, .checking, .installing, .restarting: ProgressView().progressViewStyle(.linear).accessibilityLabel(title).padding(.top, 12)
+        case .downloading: ProgressView(value: Double(c.percent), total: 100).accessibilityLabel(title).padding(.top, 12)
         case .available:
             if let notes = c.release?.notes, !notes.isEmpty {
                 ScrollView {
@@ -84,7 +84,8 @@ struct UpdateView: View {
     @ViewBuilder private var buttons: some View {
         switch runner.state {
         case .idle, .checkingQuietly, .checking, .downloading: Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-        case .upToDate: Button("OK", action: close).keyboardShortcut(.defaultAction)
+        // As wide as the buttons in macOS alerts, and too wide to be taken for an icon without words.
+        case .upToDate: Button(action: close) { Text("OK").frame(minWidth: 44) }.keyboardShortcut(.defaultAction)
         case .available:
             Button("Skip This Version") { runner.send(.skip); close() }
             Button("Not Now", action: close).keyboardShortcut(.cancelAction)
