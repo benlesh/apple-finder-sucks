@@ -160,8 +160,18 @@ private struct BlameText: NSViewRepresentable {
         // MARK: Keyboard and VoiceOver
         override func keyDown(with e: NSEvent) {
             byKeyboard = true
-            if [36, 76].contains(e.keyCode), e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty, let g = current { openGroup(g); return }
+            let plain = e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
+            if [36, 76].contains(e.keyCode), plain, let g = current { openGroup(g); return }
+            // Text that can't be edited has no cursor to move, so the arrows move it here, a line at a time.
+            if [125, 126].contains(e.keyCode), plain { moveLine(e.keyCode == 125 ? 1 : -1); return }
             super.keyDown(with: e)
+        }
+        private func moveLine(_ by: Int) {
+            let text = string as NSString, at = min(selectedRange().location, text.length), line = text.lineRange(for: NSRange(location: at, length: 0))
+            var to = line.location
+            if by > 0, NSMaxRange(line) < text.length || (NSMaxRange(line) == text.length && text.length > 0 && text.character(at: text.length - 1) == 10) { to = min(NSMaxRange(line), text.length) }
+            if by < 0, line.location > 0 { to = text.lineRange(for: NSRange(location: line.location - 1, length: 0)).location }
+            setSelectedRange(NSRange(location: to, length: 0)); scrollRangeToVisible(NSRange(location: to, length: 0))
         }
         override func becomeFirstResponder() -> Bool {
             if NSApp.currentEvent?.type == .keyDown { byKeyboard = true }

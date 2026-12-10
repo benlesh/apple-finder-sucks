@@ -405,10 +405,10 @@ import FilesLogic
         check("clicking who changed a line shows that commit", m.gitPanel.context.side == .history && chosen == "Explain how to deploy", chosen)
         await choose("Blame")
         if let t = find(CodeView.self) {
-            // The cursor at the start of line 14, as the arrow keys would leave it.
-            w.makeFirstResponder(t); t.setSelectedRange(NSRange(location: t.string.components(separatedBy: "\n").prefix(13).reduce(0) { $0 + $1.utf16.count + 1 }, length: 0))
+            // The cursor at the start of line 13, then down a line with the arrow key.
+            w.makeFirstResponder(t); t.setSelectedRange(NSRange(location: t.string.components(separatedBy: "\n").prefix(12).reduce(0) { $0 + $1.utf16.count + 1 }, length: 0))
         }
-        await key("\r", 36); check("Return in Blame shows the commit of the line the cursor is on", m.gitPanel.context.side == .history && chosen == "Explain how to deploy", chosen)
+        await key("\u{F701}", 125); await key("\r", 36); check("Return in Blame shows the commit of the line the cursor is on", m.gitPanel.context.side == .history && chosen == "Explain how to deploy", chosen)
         await choose("File History"); await choose("Blame")
         let pressed = await AccessibilityCheck.press("Explain how to deploy", in: w); await wait()
         check("VoiceOver can read who changed lines, and open the commit", pressed && m.gitPanel.context.side == .history && chosen == "Explain how to deploy", "pressed: \(pressed), \(chosen)")
