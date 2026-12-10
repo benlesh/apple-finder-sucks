@@ -113,7 +113,7 @@ class CodeView: NSTextView {
     static let digit = ("0" as NSString).size(withAttributes: [.font: mono]).width
     static let line: NSMutableParagraphStyle = { let p = NSMutableParagraphStyle(); p.minimumLineHeight = DiffRows.rowHeight; p.maximumLineHeight = DiffRows.rowHeight; p.lineBreakMode = .byClipping; return p }()
 
-    func inScrollView(label: String) -> NSScrollView {
+    func inScrollView(label: String, _ s: NSScrollView = NSScrollView()) -> NSScrollView {
         let t = self
         t.isEditable = false; t.isSelectable = true; t.isRichText = true; t.drawsBackground = true; t.backgroundColor = .textBackgroundColor
         t.isHorizontallyResizable = true; t.isVerticallyResizable = true; t.autoresizingMask = [.width]
@@ -122,7 +122,6 @@ class CodeView: NSTextView {
         t.textContainer?.size = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         t.layoutManager?.allowsNonContiguousLayout = true
         t.setAccessibilityLabel(label)
-        let s = NSScrollView()
         s.documentView = t; s.hasVerticalScroller = true; s.hasHorizontalScroller = true; s.autohidesScrollers = true; s.scrollerStyle = .overlay
         return s
     }
