@@ -52,7 +52,7 @@ struct SearchView: View {
                 Menu("Size") { sizes }
             }
             Spacer(minLength: 0)
-            Button("Save search") { SearchSharing(model: model).save(search.query, name: shown(search.query)) }.buttonStyle(.plain).foregroundStyle(Color.accentColor).disabled(search.query.isEmpty).opacity(search.query.isEmpty ? 0.4 : 1).fixedSize()
+            Button("Save search") { SearchSharing(model: model).save(search.query, name: shown(search.query)) }.buttonStyle(.plain).foregroundStyle(Color.accentText).disabled(search.query.isEmpty).opacity(search.query.isEmpty ? 0.4 : 1).fixedSize()
             if !search.query.isEmpty { MenuChip("Share", help: "Copy or export this search", symbol: "square.and.arrow.up", on: false) { shareMenu } }
         }
         .font(.system(size: 12))
@@ -216,7 +216,7 @@ struct MenuChip<M: View>: View {
 private struct ChipStyle: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
-        content.font(.system(size: 12, weight: on ? .medium : .regular)).foregroundStyle(on ? Color.accentColor : .primary).lineLimit(1).fixedSize()
+        content.font(.system(size: 12, weight: on ? .medium : .regular)).foregroundStyle(on ? Color.accentText : .primary).lineLimit(1).fixedSize()
             .padding(.horizontal, 10).frame(height: 26).background(on ? Color.accentColor.opacity(0.13) : Color.primary.opacity(0.06), in: .capsule).contentShape(Capsule())
     }
 }

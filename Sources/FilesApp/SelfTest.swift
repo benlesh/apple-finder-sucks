@@ -155,6 +155,48 @@ import FilesLogic
         w.makeKeyAndOrderFront(nil); await wait()
     }
 
+    /// Colors the app chooses must be readable: 4.5:1 for words, 3:1 for icons (WCAG AA), in light and dark.
+    /// Increase Contrast is whatever the Mac is set to. SELFTEST_CONTRAST=1 prints every ratio as a table, and does nothing else.
+    private static func contrast() {
+        let text = NSColor.textBackgroundColor, window = NSColor.windowBackgroundColor, table = ProcessInfo.processInfo.environment["SELFTEST_CONTRAST"] != nil
+        func tint(_ c: NSColor, _ light: CGFloat, _ dark: CGFloat) -> () -> NSColor { { Contrast.tint(c, NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light, on: text) } }
+        // Name, needed ratio (0: only printed), color, background.
+        var pairs: [(String, Double, () -> NSColor, () -> NSColor)] = [
+            ("Secondary text on lists (system color)", 0, { .secondaryLabelColor }, { text }),
+            ("Secondary text on the window (system color)", 0, { .secondaryLabelColor }, { window }),
+            ("Disabled toolbar button, 30% (exempt)", 0, { NSColor.labelColor.withAlphaComponent(0.3) }, { window }),
+            ("Disabled Git menu row, 40% (exempt)", 0, { NSColor.labelColor.withAlphaComponent(0.4) }, { window }),
+            ("Accent words on the window", 4.5, { Contrast.accentText }, { window }),
+            ("Accent words on a tinted chip", 4.5, { Contrast.accentText }, { Contrast.tint(.controlAccentColor, 0.13, on: window) }),
+            ("Accent icon on a tinted toolbar button", 3, { Contrast.accentText }, { Contrast.tint(.controlAccentColor, 0.14, on: window) }),
+            ("Search icon and bar outline (accent)", 3, { .controlAccentColor }, { window }),
+            ("Error words", 4.5, { Contrast.errorText }, { window }),
+            ("Path bar outline after an error (red)", 3, { .systemRed }, { text }),
+            ("Text on a selected row", 4.5, { .alternateSelectedControlTextColor }, { .selectedContentBackgroundColor }),
+            ("Text on a selected row, window behind", 4.5, { .labelColor }, { .unemphasizedSelectedContentBackgroundColor }),
+            ("+ in a diff, on an added line", 4.5, { GitMark.staged.color }, tint(GitMark.staged.color, 0.12, 0.18)),
+            ("- in a diff, on a removed line", 4.5, { GitMark.conflict.color }, tint(GitMark.conflict.color, 0.12, 0.18)),
+            ("Text on an added line", 4.5, { .labelColor }, tint(GitMark.staged.color, 0.12, 0.18)),
+            ("Line numbers on an added line (system secondary)", 0, { .secondaryLabelColor }, tint(GitMark.staged.color, 0.12, 0.18)),
+            ("Line numbers and fold marks (system secondary)", 0, { .secondaryLabelColor }, { Contrast.tint(.labelColor, 0.05, on: text) }),
+            ("Text on a find match", 4.5, { .labelColor }, { Contrast.over(FindColors.match, text) }),
+            ("Text on the current find match", 4.5, { .labelColor }, { Contrast.over(FindColors.current, text) }),
+            ("Text on a search-results match", 4.5, { .black }, { NSColor(srgbRed: 1, green: 0.88, blue: 0.54, alpha: 1) }),
+        ]
+        for m in [GitMark.changed, .untracked, .staged, .conflict] { pairs.append(("Git mark, \(m)", 3, { m.color }, { text })) }
+        pairs.append(("Not committed, in Blame", 4.5, { GitMark.changed.color }, { text }))
+        for k in TokenKind.allCases { pairs.append(("Code: \(k.rawValue)", 4.5, { CodeStyle.color(k) }, { Contrast.tint(.labelColor, 0.05, on: text) })) }
+        if table { print("| What | Needs | Light | Dark |\n|---|---|---|---|") }
+        for (name, need, color, back) in pairs {
+            let ratios = [NSAppearance.Name.aqua, .darkAqua].map { n in
+                var r = 0.0; NSAppearance(named: n)!.performAsCurrentDrawingAppearance { r = Contrast.ratio(color(), back()) }; return r
+            }
+            let shown = ratios.map { String(format: "%.2f", $0) }
+            if table { print("| \(name) | \(need == 0 ? "-" : String(format: "%g", need)) | \(shown.joined(separator: " | ")) |") }
+            if need > 0 { check("contrast of \(name): \(shown.joined(separator: " light, ")) dark", ratios.allSatisfy { $0 >= need }) }
+        }
+    }
+
     /// Software Update in each state, made up as in the snapshots. Nothing is asked of GitHub.
     private static func updates(_ look: (String, NSWindow?) async -> Void) async {
         var none = UpdateMachine.Context(current: AppVersion("0.1.0")!), found = none
@@ -208,6 +250,7 @@ import FilesLogic
         let c = BrowserWindowController.open(tabs: [BrowserTab(path: dl)], frame: NSRect(x: 60, y: 60, width: 1280, height: 800))
         w = c.window!; m = c.model; SelfTestApplication.window = w
         await wait(1200)
+        if ProcessInfo.processInfo.environment["SELFTEST_CONTRAST"] != nil { contrast(); return }
 
         if ProcessInfo.processInfo.environment["SELFTEST_HITS"] != nil {
             for q in [(600.0, 68.0), (85, 434), (75, 226), (1120, 106), (300, 106), (500, 248), (27, 68)] {
@@ -339,6 +382,7 @@ import FilesLogic
         await click(1067, 68); check("icon button", m.tab.viewMode.isGrid); await click(1033, 68); check("details button", m.tab.viewMode == .details)
 
         print("-- accessibility")
+        contrast()
         await accessibility()
 
         print("-- git")

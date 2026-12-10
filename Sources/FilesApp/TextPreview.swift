@@ -51,9 +51,15 @@ enum TextLoader {
     }
 }
 
-/// The colours for code. System colours, so they follow light and dark mode.
+/// The colours for code. System colours, so they follow light and dark mode, made just dark or light enough to read (Contrast.swift).
 enum CodeStyle {
-    static func color(_ k: TokenKind) -> NSColor {
+    static func color(_ k: TokenKind) -> NSColor { colors[k]! }
+    private static let colors = Dictionary(uniqueKeysWithValues: TokenKind.allCases.map { k in
+        (k, Contrast.readable(system(k), on: { [box] }))
+    })
+    /// The text box in the preview panel is a little darker than a list (Preview.swift).
+    private static var box: NSColor { Contrast.tint(.labelColor, 0.05, on: .textBackgroundColor) }
+    private static func system(_ k: TokenKind) -> NSColor {
         switch k {
         case .keyword, .literal: .systemPink
         case .type: .systemPurple

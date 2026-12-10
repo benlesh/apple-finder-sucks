@@ -13,7 +13,7 @@ struct SortPopover: View {
                 ForEach(tab.sort.levels.indices, id: \.self) { n in level(n) }
                 if tab.sort.levels.count < SortField.allCases.count {
                     Button { if let f = unused(nil).first { tab.sort.levels.append(SortLevel(f)) } } label: { Label("Add another level", systemImage: "plus") }
-                        .buttonStyle(.plain).foregroundStyle(Color.accentColor).padding(.leading, 20).padding(.top, 2)
+                        .buttonStyle(.plain).foregroundStyle(Color.accentText).padding(.leading, 20).padding(.top, 2)
                 }
             }
             Divider()

@@ -93,7 +93,7 @@ private struct FindBar: View {
                 .onKeyPress(.escape) { state.close(); return .handled }
                 .accessibilityLabel("Find in this file")
             Text(state.status).font(.system(size: 10)).monospacedDigit().lineLimit(1).fixedSize()
-                .foregroundStyle(state.invalid ? Color.red : Color.secondary)
+                .foregroundStyle(state.invalid ? Color.errorText : Color.secondary)
             Toggle(isOn: $state.query.matchCase) { Text("Aa") }.toggleStyle(.button).help("Match case").accessibilityLabel("Match case")
             Toggle(isOn: $state.query.regex) { Text(".*").monospaced() }.toggleStyle(.button).help("Regular expression").accessibilityLabel("Regular expression")
             Button { state.step(false) } label: { Image(systemName: "chevron.up") }.help("Previous match (\u{21E7}\u{21A9})").accessibilityLabel("Previous match")
@@ -117,5 +117,5 @@ private struct FindBar: View {
 /// How matches look, in light and dark mode.
 enum FindColors {
     static let match = NSColor.systemYellow.withAlphaComponent(0.35)
-    static let current = NSColor.systemOrange.withAlphaComponent(0.75)
+    static let current = Contrast.currentMatch
 }

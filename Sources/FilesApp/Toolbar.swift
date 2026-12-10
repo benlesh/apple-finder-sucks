@@ -18,7 +18,7 @@ struct ToolButton: View {
     var body: some View {
         Button(action: action) {
             Group { if let image { Image(nsImage: image).renderingMode(.template) } else { Image(systemName: symbol).font(.system(size: 14, weight: .regular)) } }
-                .foregroundStyle(on ? Color.accentColor : .primary).opacity(enabled ? 1 : 0.3)
+                .foregroundStyle(on ? Color.accentText : .primary).opacity(enabled ? 1 : 0.3)
                 .frame(width: 32, height: 30)
                 .background(on ? Color.accentColor.opacity(0.14) : (hover && enabled ? Color.primary.opacity(0.07) : .clear), in: .rect(cornerRadius: 8))
                 .contentShape(Rectangle())
@@ -158,7 +158,7 @@ struct PathEditor: View {
     private var suggestions: some View {
         let c = editor.context
         return VStack(alignment: .leading, spacing: 0) {
-            if let error = c.error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).padding(.horizontal, 10).frame(height: 30) }
+            if let error = c.error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText).padding(.horizontal, 10).frame(height: 30) }
             ForEach(Array(c.rows.enumerated()), id: \.element.id) { n, r in
                 if let h = heading(n) { Text(h).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.top, n == 0 ? 0 : 6).padding(.bottom, 4) }
                 row(r, on: c.picked == n)
