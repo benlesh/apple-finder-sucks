@@ -136,6 +136,11 @@ import FilesLogic
             TerminalIntegration.shared.ask(firstTime: first); await wait(1000)
             if let s = dw.attachedSheet { save(s, first ? "22-terminal-first" : "22-terminal-menu", out); dw.endSheet(s) }
         }
+        // The first-launch folder question, and the one after an update. Nothing on this Mac is read; no button is pressed.
+        for lost in [false, true] {
+            FolderAccess.shared.alert(lost: lost).beginSheetModal(for: dw) { _ in }; await wait(1000)
+            if let s = dw.attachedSheet { save(s, lost ? "23-folder-access-update" : "23-folder-access", out); dw.endSheet(s) }
+        }
         dw.close()
         for p in [SettingsView.Page.finder, .previews, .terminal] {
             SettingsWindow.show(p); await wait(); if let s = SettingsWindow.window { save(s, "15-settings-\(p)", out); s.close() }

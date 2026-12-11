@@ -171,11 +171,26 @@ enum AppReplacement {
             guard team.count == 10, team.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }),
                   SecRequirementCreateWithString("anchor apple generic and identifier \"\(id)\" and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"\(team)\"" as CFString, [], &rule) == errSecSuccess
             else { throw UpdateError("The signature of \(what) can\u{2019}t be checked.") }
+        } else if let own = try ownCertificateRequirement() {
+            // Signed with the project's own certificate: only an update signed with the same one, so nobody else's build can replace it.
+            rule = own
         }
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
         guard SecStaticCodeCreateWithPath(new as CFURL, [], &code) == errSecSuccess, let code, SecStaticCodeCheckValidity(code, flags, rule) == errSecSuccess else {
             throw UpdateError("The signature of \(what) isn\u{2019}t valid, so it wasn\u{2019}t installed.")
         }
+    }
+
+    /// The running app's designated requirement when it is signed with a certificate (the project's own, without a Developer ID):
+    /// this bundle ID and that certificate. nil when it is signed ad hoc, which pins one exact build and so can't describe an update.
+    private static func ownCertificateRequirement() throws -> SecRequirement? {
+        var me: SecCode?, file: SecStaticCode?, info: CFDictionary?, rule: SecRequirement?
+        guard SecCodeCopySelf([], &me) == errSecSuccess, let me, SecCodeCopyStaticCode(me, [], &file) == errSecSuccess, let file,
+              SecCodeCopySigningInformation(file, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess else { throw UpdateError("This copy\u{2019}s own signature can\u{2019}t be read.") }
+        let certificates = (info as? [String: Any])?[kSecCodeInfoCertificates as String] as? [Any] ?? []
+        guard !certificates.isEmpty else { return nil }
+        guard SecCodeCopyDesignatedRequirement(file, [], &rule) == errSecSuccess, let rule else { throw UpdateError("This copy\u{2019}s own signature can\u{2019}t be read.") }
+        return rule
     }
 
     /// Who signed the running app. nil for builds without a developer certificate.

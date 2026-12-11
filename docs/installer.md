@@ -81,7 +81,19 @@ The app lists the ones it needs in its `Info.plist`, under `InstallerSettings`. 
 
 **The list is empty today, on purpose.** The app now opens what it is handed, but there is no switch to turn these off again. Add that before adding one to the list.
 
-Not here: the default app for folders, because macOS 26 refuses it, and Full Disk Access, because only the app itself can tell if it has that. The app should ask when it starts using real files.
+Not here: the default app for folders, because macOS 26 refuses it, and Full Disk Access, because only the app itself can tell if it has that. The installed app asks about folder access the first time it opens (below).
+
+### Folder access
+
+Ben, December 11, 2026: macOS's question for each protected folder (Desktop, Documents, Downloads, iCloud Drive, other drives, network volumes) should be settled at install, not the first time each folder opens. No app can grant itself access, so **the first time the installed app opens, before the other questions,** a sheet asks *Let Apple Finder Sucks open all your folders?*:
+
+- **Open System Settings** opens Privacy & Security, Full Disk Access. The app watches for up to five minutes and comes back to the front with a note when the switch is on. One switch covers every folder and every drive connected later.
+- **Ask for Each Folder** reads Desktop, Documents, Downloads and iCloud Drive (when set up) once each, so macOS asks its questions now, one after the other. Drives and network volumes are still asked about when they first open.
+- **Not Now** changes nothing.
+
+Either answer is remembered. Settings, Replace Finder, shows whether Full Disk Access is on and has both buttons. Full Disk Access is detected by opening `/Library/Application Support/com.apple.TCC/TCC.db` read-only, which only works with it and never shows a question.
+
+The app is signed ad hoc, so macOS can tie the switch to one exact build. If a launch finds it off after it was seen on, the app asks once more, saying to turn the switch off and on again. Code: `FolderAccess.swift`.
 
 ### `open` in a terminal
 

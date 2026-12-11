@@ -59,11 +59,38 @@ Signing on your own Mac instead: `SIGN_ID="Developer ID Application: …" NOTARY
 | `NOTARY_KEY_ID` | That key's ID |
 | `NOTARY_ISSUER` | The Issuer ID shown above the list of keys |
 
+## The project's own certificate, without a Developer ID
+
+Ben, December 11, 2026: no paid Apple account, but privacy grants must survive updates. An ad-hoc signature pins macOS's privacy grants (Full Disk Access, Desktop, Documents, Downloads, Media Library) to one exact build, so after each update macOS stops applying them: the switch in System Settings still looks on, and the app is refused or asked again. Signed with one self-made certificate instead, the app's identity is "this bundle ID and this certificate", the same in every version, so grants carry over.
+
+When `DEVELOPER_ID_P12` isn't set and these two are, the release is signed with that certificate and not notarized. macOS still warns about the first download, as before. Installed copies signed this way only take updates signed with the same certificate (`Updater.swift`, `ownCertificateRequirement`). The first such release is taken by ad-hoc copies like any other update; grant Full Disk Access once more after it, and that is the last time.
+
+| Secret | What it is |
+|---|---|
+| `SELF_SIGN_P12` | The certificate and its private key as .p12, base64 |
+| `SELF_SIGN_P12_PASSWORD` | The .p12's password |
+
+Making it, once, on a Mac (no Apple account needed). The certificate needs the code-signing extended key usage:
+
+```sh
+cd "$(mktemp -d)"
+# macOS's own /usr/bin/openssl (LibreSSL): its .p12 files import with `security import`; OpenSSL 3's need -legacy.
+printf '%s\n' '[req]' 'distinguished_name=dn' 'x509_extensions=ext' 'prompt=no' '[dn]' 'CN=Apple Finder Sucks release signing' \
+  '[ext]' 'keyUsage=critical,digitalSignature' 'extendedKeyUsage=critical,codeSigning' 'basicConstraints=critical,CA:false' > cert.cnf
+/usr/bin/openssl req -x509 -newkey rsa:3072 -sha256 -days 7300 -nodes -config cert.cnf -keyout key.pem -out cert.pem
+pass=$(/usr/bin/openssl rand -base64 24)
+/usr/bin/openssl pkcs12 -export -inkey key.pem -in cert.pem -name "Apple Finder Sucks release signing" -passout "pass:$pass" -out cert.p12
+base64 -i cert.p12 | gh secret set SELF_SIGN_P12 -R benlesh/apple-finder-sucks
+printf %s "$pass" | gh secret set SELF_SIGN_P12_PASSWORD -R benlesh/apple-finder-sucks
+```
+
+Keep a copy of `cert.p12` and its password somewhere safe (a password manager), then delete the folder. If the certificate is ever lost, a new one works for new installs, but installed copies refuse updates signed with it: they would have to download the new version by hand once.
+
 ## Limits
 
 - The app must be in a folder the user may change, and not running from the place macOS puts a freshly downloaded app. It says so otherwise.
 - Until releases are notarized, the first download from a browser is stopped by macOS. Updates are not, because the app downloads them itself.
-- Without a developer signature, macOS may ask for permissions such as Accessibility again after each update.
+- Signed ad hoc (no certificate at all), macOS stops applying privacy grants such as Full Disk Access after each update. The project's own certificate fixes that.
 
 ## Code
 
