@@ -103,7 +103,7 @@ struct StatusBar: View {
             if tab.search == nil {
                 Button { toggleHidden() } label: {
                     Label(app.settings.showHidden ? "Hidden files shown" : "Hidden files not shown", systemImage: app.settings.showHidden ? "eye" : "eye.slash")
-                        .foregroundStyle(app.settings.showHidden ? Color.accentColor : .secondary)
+                        .foregroundStyle(app.settings.showHidden ? Color.accentText : .secondary)
                 }
                 .buttonStyle(.plain).help("Show or hide dot files (\u{21E7}\u{2318}.)")
             }

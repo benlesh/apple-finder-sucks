@@ -82,7 +82,7 @@ struct InstallerView: View {
                 Button("Open App") { runner.send(.open) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).padding(.top, 18)
             default:
                 title("Installing\u{2026}")
-                ProgressView().progressViewStyle(.linear).frame(width: 260).padding(.top, 22)
+                ProgressView().progressViewStyle(.linear).accessibilityLabel("Installing").frame(width: 260).padding(.top, 22)
                 if work.guardedFolder != nil {
                     (Text("If your Mac asks about a folder, click ") + Text("Allow").bold() + Text(".")).font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 14)
                 }
@@ -109,7 +109,7 @@ struct InstallerView: View {
             HStack {
                 Button("Skip") { runner.send(.skip) }
                 Spacer()
-                if busy { ProgressView().controlSize(.small).padding(.trailing, 8) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel("Changing the setting").padding(.trailing, 8) }
                 Button(c.error == nil ? "OK, Ask Me" : "Try Again") { runner.send(.change) }.keyboardShortcut(.defaultAction)
             }.controlSize(.large).disabled(busy).padding(20)
         }

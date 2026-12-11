@@ -5,7 +5,7 @@ import AppKit
 /// Reads a window the way VoiceOver does and lists what it could not explain. Used by the self test.
 /// An app may read its own windows like this without any permission.
 enum AccessibilityCheck {
-    private static let controls: Set<String> = ["AXButton", "AXMenuButton", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXSlider", "AXTextField", "AXTextArea", "AXSplitter", "AXIncrementor"]
+    private static let controls: Set<String> = ["AXButton", "AXMenuButton", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXSlider", "AXTextField", "AXTextArea", "AXSplitter", "AXIncrementor", "AXProgressIndicator", "AXBusyIndicator"]
 
     @MainActor static func run(_ w: NSWindow) async -> (seen: Int, problems: [String]) {
         let pid = getpid(), frame = w.frame, top = NSScreen.screens[0].frame.maxY
@@ -30,8 +30,23 @@ enum AccessibilityCheck {
         return CGRect(origin: p, size: s)
     }
 
-    private static func read(_ pid: pid_t, _ origin: CGPoint, _ size: CGSize) -> (Int, [String]) {
-        var seen = 0, problems: [String] = []
+    /// Presses the first control whose name has `name` in it, the way VoiceOver does. False if there is none.
+    @MainActor static func press(_ name: String, in w: NSWindow) async -> Bool {
+        let pid = getpid(), frame = w.frame, top = NSScreen.screens[0].frame.maxY
+        let origin = CGPoint(x: frame.minX, y: top - frame.maxY), size = frame.size
+        struct Found: @unchecked Sendable { let e: AXUIElement }
+        let found = await Task.detached { () -> Found? in
+            func first(_ e: AXUIElement, _ depth: Int) -> AXUIElement? {
+                if controls.contains(text(e, "AXRole")), [text(e, "AXDescription"), text(e, "AXTitle")].contains(where: { $0.contains(name) }) { return e }
+                return depth == 0 ? nil : children(e).lazy.compactMap { first($0, depth - 1) }.first
+            }
+            return window(pid, origin, size).flatMap { first($0, 18) }.map(Found.init)
+        }.value
+        // Pressing runs the button's action right here, in this app, so it has to be on the main thread.
+        return found.map { AXUIElementPerformAction($0.e, "AXPress" as CFString) == .success } ?? false
+    }
+
+    private static func window(_ pid: pid_t, _ origin: CGPoint, _ size: CGSize) -> AXUIElement? {
         func same(_ e: AXUIElement) -> Bool { let r = rect(e); return abs(r.minX - origin.x) < 2 && abs(r.minY - origin.y) < 2 && abs(r.width - size.width) < 2 && abs(r.height - size.height) < 2 }
         func find(_ e: AXUIElement, _ depth: Int) -> AXUIElement? {
             if same(e) { return e }
@@ -42,6 +57,12 @@ enum AccessibilityCheck {
             if ["AXPopover", "AXSheet"].contains(text(e, "AXRole")) { return e }
             return depth == 0 ? nil : children(e).lazy.compactMap { popover($0, depth - 1) }.first
         }
+        let app = AXUIElementCreateApplication(pid), windows = get(app, "AXWindows") as? [AXUIElement] ?? []
+        return windows.lazy.compactMap({ find($0, 1) }).first ?? windows.lazy.compactMap({ popover($0, 8) }).first
+    }
+
+    private static func read(_ pid: pid_t, _ origin: CGPoint, _ size: CGSize) -> (Int, [String]) {
+        var seen = 0, problems: [String] = []
         func walk(_ e: AXUIElement, _ path: String, _ depth: Int) {
             let role = text(e, "AXRole"), sub = text(e, "AXSubrole"), r = rect(e)
             if ["AXScrollBar", "AXMenu"].contains(role) || ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"].contains(sub) { return }
@@ -61,8 +82,10 @@ enum AccessibilityCheck {
             if role == "AXImage", !name.hasPrefix("Preview of") { problems.append("picture read aloud: \(at)") }
             if depth < 18 { for c in children(e) { walk(c, name.isEmpty ? path : name, depth + 1) } }
         }
-        let app = AXUIElementCreateApplication(pid), windows = get(app, "AXWindows") as? [AXUIElement] ?? []
-        guard let w = windows.lazy.compactMap({ find($0, 1) }).first ?? windows.lazy.compactMap({ popover($0, 8) }).first else { return (0, ["the window was not found"]) }
+        guard let w = window(pid, origin, size) else {
+            let all = (get(AXUIElementCreateApplication(pid), "AXWindows") as? [AXUIElement] ?? []).map { "\(rect($0))" }
+            return (0, ["the window \(CGRect(origin: origin, size: size)) was not found among \(all)"])
+        }
         walk(w, "the window", 0)
         if seen == 0 { problems.append("nothing in it: \(text(w, "AXRole")) \(text(w, "AXSubrole")) \(rect(w)), with \(children(w).map { text($0, "AXRole") })") }
         return (seen, problems)

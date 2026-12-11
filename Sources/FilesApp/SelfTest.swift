@@ -17,7 +17,7 @@ import FilesLogic
 
     private static func wait(_ ms: Int = 350) async { try? await Task.sleep(for: .milliseconds(ms)) }
     private static func check(_ what: String, _ ok: Bool, _ extra: @autoclosure () -> String = "") {
-        print(ok ? "ok    \(what)" : "FAIL  \(what)  \(extra())"); if !ok {
+        print(ok ? "ok    \(what)" : "FAIL  \(what)  \(extra())"); fflush(stdout); if !ok {
             failures += 1
             if let d = ProcessInfo.processInfo.environment["SELFTEST_PICTURES"] { Snapshots.save(w, "fail-\(failures) \(what.prefix(40))", URL(fileURLWithPath: d)) }
         }
@@ -126,7 +126,7 @@ import FilesLogic
     /// Every screen must say what its controls are, to VoiceOver and to a resting mouse.
     private static func accessibility() async {
         let h = AppState.shared.source.home
-        func look(_ screen: String, _ window: NSWindow? = nil) async {
+        @MainActor func look(_ screen: String, _ window: NSWindow? = nil) async {
             await wait(900)
             let (seen, problems) = await AccessibilityCheck.run(window ?? w)
             check("\(screen): \(seen) controls have names and hover text", seen > 0 && problems.isEmpty, "\n      " + problems.joined(separator: "\n      "))
@@ -150,6 +150,99 @@ import FilesLogic
         for s in [GitPanelMachine.Side.diff, .history, .blame] { m.show(s); await look("\(s)") }
         for p in SettingsView.Page.allCases { SettingsWindow.show(p); if let s = SettingsWindow.window { await look("settings, \(p.rawValue)", s); s.close() } }
         AboutWindow.show(); if let a = AboutWindow.window { await look("about", a); a.close() }
+        await updates(look)
+        await installer(look)
+        w.makeKeyAndOrderFront(nil); await wait()
+    }
+
+    /// Colors the app chooses must be readable: 4.5:1 for words, 3:1 for icons (WCAG AA), in light and dark.
+    /// Increase Contrast is whatever the Mac is set to. SELFTEST_CONTRAST=1 prints every ratio as a table, and does nothing else.
+    private static func contrast() {
+        let text = NSColor.textBackgroundColor, window = NSColor.windowBackgroundColor, table = ProcessInfo.processInfo.environment["SELFTEST_CONTRAST"] != nil
+        func tint(_ c: NSColor, _ light: CGFloat, _ dark: CGFloat) -> () -> NSColor { { Contrast.tint(c, NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light, on: text) } }
+        // Name, needed ratio (0: only printed), color, background.
+        var pairs: [(String, Double, () -> NSColor, () -> NSColor)] = [
+            ("Secondary text on lists (system color)", 0, { .secondaryLabelColor }, { text }),
+            ("Secondary text on the window (system color)", 0, { .secondaryLabelColor }, { window }),
+            ("Disabled toolbar button, 30% (exempt)", 0, { NSColor.labelColor.withAlphaComponent(0.3) }, { window }),
+            ("Disabled Git menu row, 40% (exempt)", 0, { NSColor.labelColor.withAlphaComponent(0.4) }, { window }),
+            ("Accent words on the window", 4.5, { Contrast.accentText }, { window }),
+            ("Accent words on a tinted chip", 4.5, { Contrast.accentText }, { Contrast.tint(.controlAccentColor, 0.13, on: window) }),
+            ("Accent icon on a tinted toolbar button", 3, { Contrast.accentText }, { Contrast.tint(.controlAccentColor, 0.14, on: window) }),
+            ("Search icon and bar outline (accent)", 3, { .controlAccentColor }, { window }),
+            ("Error words", 4.5, { Contrast.errorText }, { window }),
+            ("Path bar outline after an error (red)", 3, { .systemRed }, { text }),
+            ("Text on a selected row", 4.5, { .alternateSelectedControlTextColor }, { .selectedContentBackgroundColor }),
+            ("Text on a selected row, window behind", 4.5, { .labelColor }, { .unemphasizedSelectedContentBackgroundColor }),
+            ("+ in a diff, on an added line", 4.5, { GitMark.staged.color }, tint(GitMark.staged.color, 0.12, 0.18)),
+            ("- in a diff, on a removed line", 4.5, { GitMark.conflict.color }, tint(GitMark.conflict.color, 0.12, 0.18)),
+            ("Text on an added line", 4.5, { .labelColor }, tint(GitMark.staged.color, 0.12, 0.18)),
+            ("Line numbers on an added line (system secondary)", 0, { .secondaryLabelColor }, tint(GitMark.staged.color, 0.12, 0.18)),
+            ("Line numbers and fold marks (system secondary)", 0, { .secondaryLabelColor }, { Contrast.tint(.labelColor, 0.05, on: text) }),
+            ("Text on a find match", 4.5, { .labelColor }, { Contrast.over(FindColors.match, text) }),
+            ("Text on the current find match", 4.5, { .labelColor }, { Contrast.over(FindColors.current, text) }),
+            ("Text on a search-results match", 4.5, { .black }, { NSColor(srgbRed: 1, green: 0.88, blue: 0.54, alpha: 1) }),
+        ]
+        for m in [GitMark.changed, .untracked, .staged, .conflict] { pairs.append(("Git mark, \(m)", 3, { m.color }, { text })) }
+        pairs.append(("Not committed, in Blame", 4.5, { GitMark.changed.color }, { text }))
+        for k in TokenKind.allCases { pairs.append(("Code: \(k.rawValue)", 4.5, { CodeStyle.color(k) }, { Contrast.tint(.labelColor, 0.05, on: text) })) }
+        if table { print("| What | Needs | Light | Dark |\n|---|---|---|---|") }
+        for (name, need, color, back) in pairs {
+            let ratios = [NSAppearance.Name.aqua, .darkAqua].map { n in
+                var r = 0.0; NSAppearance(named: n)!.performAsCurrentDrawingAppearance { r = Contrast.ratio(color(), back()) }; return r
+            }
+            let shown = ratios.map { String(format: "%.2f", $0) }
+            if table { print("| \(name) | \(need == 0 ? "-" : String(format: "%g", need)) | \(shown.joined(separator: " | ")) |") }
+            if need > 0 { check("contrast of \(name): \(shown.joined(separator: " light, ")) dark", ratios.allSatisfy { $0 >= need }) }
+        }
+    }
+
+    /// Software Update in each state, made up as in the snapshots. Nothing is asked of GitHub.
+    private static func updates(_ look: (String, NSWindow?) async -> Void) async {
+        var none = UpdateMachine.Context(current: AppVersion("0.1.0")!), found = none
+        found.release = Release(version: AppVersion("0.2.0")!, notes: "## What\u{2019}s new\n- Opens **real** files\n- Faster search, see [the list](https://github.com/\(AppInfo.repository))", page: URL(string: "https://github.com")!, download: URL(string: "https://github.com")!, sha256: "")
+        found.percent = 40; none.error = "The internet connection appears to be offline."
+        var damaged = found; damaged.error = "The download is damaged. Try again."
+        for s in UpdateMachine.State.allCases {
+            let shows: [(String, UpdateMachine.Context)] = switch s {
+            case .idle, .checkingQuietly, .checking, .upToDate: [("", none)]
+            case .failed: [(" to check", none), (" to update", damaged)]
+            default: [("", found)]
+            }
+            for (name, c) in shows { let u = UpdateWindow.show(.init(UpdateMachine.machine, state: s, context: c)); await look("update window, \(s)\(name)", u) }
+        }
+        UpdateWindow.window?.close()
+    }
+
+    /// Every page of the installer, and its button as the way to install without dragging.
+    private static func installer(_ look: (String, NSWindow?) async -> Void) async {
+        typealias I = InstallerMachine
+        func c(_ s: [InstallerSetting] = [], error: String? = nil) -> I.Context { var c = I.Context(); c.settings = s; c.error = error; return c }
+        let failed = "That didn\u{2019}t work. Try again, or skip it."
+        for s in I.State.allCases where s != .finished {
+            let pages: [(String, I.Context)] = switch s {
+            case .explaining, .changing: InstallerSetting.allCases.flatMap { [(" \($0)", c([$0])), (" \($0), after an error", c([$0], error: failed))] }
+            case .notInstalled, .stuck: [("", c(error: failed))]
+            default: [("", c())]
+            }
+            for (name, context) in pages {
+                let r = I.Runner(I.machine, state: s, context: context), iw = InstallerDelegate.makeWindow(r, Rehearsal())
+                iw.setFrameOrigin(NSPoint(x: 80, y: 80)); iw.orderFront(nil)
+                await look("installer, \(s)\(name)", iw); iw.close()
+            }
+        }
+        // Not started, so nothing is installed: only the state changes.
+        func fresh() async -> (I.Runner, NSWindow) {
+            let r = I.Runner(I.machine, context: c()), iw = InstallerDelegate.makeWindow(r, Rehearsal())
+            iw.setFrameOrigin(NSPoint(x: 80, y: 80)); iw.orderFront(nil); await wait(900); return (r, iw)
+        }
+        var (r, iw) = await fresh()
+        let pressed = await AccessibilityCheck.press("Click To Install", in: iw)
+        check("VoiceOver can install with the button instead of dragging", pressed && r.state == .sulking, "pressed: \(pressed), \(r.state)"); iw.close()
+        (r, iw) = await fresh(); SelfTestApplication.window = iw; iw.makeKeyAndOrderFront(nil); await wait()
+        let enter = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: iw.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+        _ = iw.performKeyEquivalent(with: enter); await wait()
+        check("and so can Return", r.state == .sulking, "\(r.state)"); iw.close(); SelfTestApplication.window = w
     }
 
     private static func all() async {
@@ -157,6 +250,7 @@ import FilesLogic
         let c = BrowserWindowController.open(tabs: [BrowserTab(path: dl)], frame: NSRect(x: 60, y: 60, width: 1280, height: 800))
         w = c.window!; m = c.model; SelfTestApplication.window = w
         await wait(1200)
+        if ProcessInfo.processInfo.environment["SELFTEST_CONTRAST"] != nil { contrast(); return }
 
         if ProcessInfo.processInfo.environment["SELFTEST_HITS"] != nil {
             for q in [(600.0, 68.0), (85, 434), (75, 226), (1120, 106), (300, 106), (500, 248), (27, 68)] {
@@ -288,6 +382,7 @@ import FilesLogic
         await click(1067, 68); check("icon button", m.tab.viewMode.isGrid); await click(1033, 68); check("details button", m.tab.viewMode == .details)
 
         print("-- accessibility")
+        contrast()
         await accessibility()
 
         print("-- git")
@@ -308,6 +403,15 @@ import FilesLogic
         await choose("Blame"); check("Blame shows lines", m.gitPanel.context.side == .blame && m.gitPanel.state == .shown)
         if let t = find(CodeView.self) { p = middle(t, NSRect(x: 30, y: 13 * DiffRows.rowHeight, width: 40, height: DiffRows.rowHeight)); await click(p.0, p.1) }
         check("clicking who changed a line shows that commit", m.gitPanel.context.side == .history && chosen == "Explain how to deploy", chosen)
+        await choose("Blame")
+        if let t = find(CodeView.self) {
+            // The cursor at the start of line 13, then down a line with the arrow key.
+            w.makeFirstResponder(t); t.setSelectedRange(NSRange(location: t.string.components(separatedBy: "\n").prefix(12).reduce(0) { $0 + $1.utf16.count + 1 }, length: 0))
+        }
+        await key("\u{F701}", 125); await key("\r", 36); check("Return in Blame shows the commit of the line the cursor is on", m.gitPanel.context.side == .history && chosen == "Explain how to deploy", chosen)
+        await choose("File History"); await choose("Blame")
+        let pressed = await AccessibilityCheck.press("Explain how to deploy", in: w); await wait()
+        check("VoiceOver can read who changed lines, and open the commit", pressed && m.gitPanel.context.side == .history && chosen == "Explain how to deploy", "pressed: \(pressed), \(chosen)")
         m.togglePreview(); p = spot("src"); await click(p.0, p.1); await choose("Folder History"); check("Folder History opens too", m.previewOpen && m.gitPanel.context.side == .history && m.gitPanel.state == .shown)
     }
 }
@@ -318,4 +422,6 @@ final class SelfTestApplication: NSApplication {
     override var isActive: Bool { true }
     override var keyWindow: NSWindow? { Self.window }
     override var mainWindow: NSWindow? { Self.window }
+    /// macOS tells VoiceOver only about the windows of the app in front, and this one isn't. The accessibility check reads them all.
+    override func accessibilityWindows() -> [Any]? { windows.filter(\.isVisible) }
 }

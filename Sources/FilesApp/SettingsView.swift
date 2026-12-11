@@ -70,7 +70,7 @@ struct SettingsView: View {
             } header: { Text("\u{201C}open\u{201D} in Terminal") }
             footer: {
                 Text(terminalOpen.openError ?? TerminalIntegration.openExplanation)
-                    .font(.system(size: 12)).foregroundStyle(terminalOpen.openError == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.system(size: 12)).foregroundStyle(terminalOpen.openError == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.errorText)).frame(maxWidth: .infinity, alignment: .leading)
             }
             .task { await terminalOpen.refresh() }
             Section {
@@ -83,7 +83,7 @@ struct SettingsView: View {
             } header: { Text("Hide Finder") }
             footer: {
                 Text(hideFinder.error ?? "Turn either off to put Finder back exactly as it was. macOS doesn\u{2019}t let any app remove Finder\u{2019}s Dock icon without turning off System Integrity Protection, so this app won\u{2019}t.")
-                    .font(.system(size: 12)).foregroundStyle(hideFinder.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.system(size: 12)).foregroundStyle(hideFinder.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.errorText)).frame(maxWidth: .infinity, alignment: .leading)
             }
             .task { hideFinder.refresh() }
             Section {
@@ -139,7 +139,7 @@ struct SettingsView: View {
             } header: { Text("The \u{201C}\(TerminalCommand.name)\u{201D} command") }
             footer: {
                 Text(terminalOpen.commandError ?? terminalOpen.command.map { TerminalIntegration.commandExplanation($0) } ?? "")
-                    .font(.system(size: 12)).foregroundStyle(terminalOpen.commandError == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.system(size: 12)).foregroundStyle(terminalOpen.commandError == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.errorText)).frame(maxWidth: .infinity, alignment: .leading)
             }
             .task { await terminalOpen.refresh() }
         }
