@@ -112,6 +112,28 @@ import Testing
         try write(".Trash/old", "x"); try await disk.emptyTrash()
         #expect(try await names("/.Trash") == [] && read("a/note.txt") != nil)
     }
+    /// Finder empties locked items and read-only folders (Go's module cache is one), and so does this.
+    @Test func emptyingTheTrashDeletesLockedAndReadOnlyItems() async throws {
+        let fm = FileManager.default, t = root + "/.Trash"
+        try write(".Trash/locked.txt", "x"); try fm.setAttributes([.immutable: true], ofItemAtPath: t + "/locked.txt")
+        try fm.createDirectory(atPath: t + "/cache/pkg", withIntermediateDirectories: true)
+        try write(".Trash/cache/pkg/mod.go", "x")
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: t + "/cache/pkg/mod.go")
+        for d in ["/cache/pkg", "/cache"] { try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: t + d) }
+        // A link in the Trash is deleted, but what it points at is left exactly as it was.
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root + "/b")
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root + "/b") }
+        try fm.createSymbolicLink(atPath: t + "/link", withDestinationPath: root + "/b")
+        try await disk.emptyTrash()
+        #expect(try await names("/.Trash") == [])
+        #expect((try fm.attributesOfItem(atPath: root + "/b")[.posixPermissions] as? Int) == 0o555)
+    }
+    /// An item only root could delete can't be made here, so this checks the message that names what was left.
+    @Test func notAllDeletedNamesWhatWasLeft() {
+        #expect(FileSourceError.notAllDeleted(["one"], reason: "Why.").errorDescription == "\u{201C}one\u{201D} couldn\u{2019}t be deleted, so it is still in the Trash. Everything else was deleted. Why.")
+        let many = FileSourceError.notAllDeleted((1...7).map { "f\($0)" }, reason: "Why.").errorDescription ?? ""
+        #expect(many.hasPrefix("7 items couldn\u{2019}t be deleted") && many.contains("\u{201C}f5\u{201D}, and more.") && !many.contains("f6"))
+    }
     @Test func searching() async throws {
         var q = SearchQuery(folder: root); q.terms = [.init("needle")]
         func find(_ q: SearchQuery) async throws -> [SearchHit] { var out: [SearchHit] = []; for try await b in disk.search(q) { out += b }; return out }

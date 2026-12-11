@@ -16,6 +16,8 @@ public enum FileSourceError: LocalizedError, Equatable {
     case notFound(String), notAFolder(String), nameTaken(String), badName(String), intoItself(String), noPermission(String), notText(String), tooBigToCopy(String)
     /// Moved to another drive: the copy there is whole, but some of the original couldn't be removed.
     case copiedNotRemoved(String, folder: String)
+    /// Emptying the Trash deleted the rest, but not these names.
+    case notAllDeleted([String], reason: String)
     public var errorDescription: String? {
         switch self {
         case .notFound(let p): "\u{201C}\(p)\u{201D} can\u{2019}t be found."
@@ -26,8 +28,15 @@ public enum FileSourceError: LocalizedError, Equatable {
         case .notText(let n): "\u{201C}\(n)\u{201D} isn\u{2019}t plain text, so its content can\u{2019}t be copied."
         case .tooBigToCopy(let n): "\u{201C}\(n)\u{201D} is too big to copy its content. The limit is 50 MB."
         case .copiedNotRemoved(let n, let f): "\u{201C}\(n)\u{201D} was copied to \u{201C}\(f)\u{201D}, but some of the original couldn\u{2019}t be removed. Both are still there."
+        case .notAllDeleted(let names, let why): Self.leftInTrash(names) + " Everything else was deleted. " + why
         case .noPermission(let p): "macOS didn\u{2019}t allow access to \u{201C}\((p as NSString).lastPathComponent)\u{201D}. You can allow it in System Settings, under Privacy & Security, in Files & Folders or Full Disk Access."
         }
+    }
+    private static func leftInTrash(_ names: [String]) -> String {
+        let quoted: [String] = names.prefix(5).map { "\u{201C}\($0)\u{201D}" }
+        if names.count == 1 { return quoted[0] + " couldn\u{2019}t be deleted, so it is still in the Trash." }
+        let more = names.count > 5 ? ", and more" : ""
+        return "\(names.count.formatted()) items couldn\u{2019}t be deleted, so they are still in the Trash: " + quoted.joined(separator: ", ") + more + "."
     }
 }
 

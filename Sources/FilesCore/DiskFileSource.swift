@@ -309,7 +309,34 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
         let inside: [String]
         do { inside = try fm.contentsOfDirectory(atPath: trashPath) }
         catch let e as CocoaError where e.code == .fileReadNoPermission { throw FileSourceError.noPermission(trashPath) }
-        for n in inside { try fm.removeItem(atPath: join(trashPath, n)) }
+        // One item that won't go doesn't keep the rest. Finder also goes on and says what was left.
+        var left: [String] = [], why = ""
+        for n in inside {
+            do { try removeForGood(join(trashPath, n)) }
+            catch { left.append(n); if why.isEmpty { why = error.localizedDescription } }
+        }
+        if !left.isEmpty { throw FileSourceError.notAllDeleted(left.sorted(), reason: why) }
+    }
+
+    /// Locked items, and folders without write permission (Go's module cache, some installers and archives), stop a
+    /// plain remove. Finder deletes those when it empties the Trash, so this does too, but only after a plain remove failed.
+    private func removeForGood(_ p: String) throws {
+        do { try fm.removeItem(atPath: p) } catch let first {
+            unlock(p)
+            do { try fm.removeItem(atPath: p) } catch { throw first }
+        }
+    }
+
+    /// Clears the person's own lock flags, and gives the owner back read, write and search on folders, all the way down.
+    /// Never follows a link, so nothing outside the item changes.
+    private func unlock(_ p: String) {
+        var s = stat()
+        guard lstat(p, &s) == 0 else { return }
+        let locks = UInt32(UF_IMMUTABLE) | UInt32(UF_APPEND)
+        if s.st_flags & locks != 0 { _ = lchflags(p, s.st_flags & ~locks) }
+        guard s.st_mode & S_IFMT == S_IFDIR else { return }
+        if s.st_mode & S_IRWXU != S_IRWXU { _ = chmod(p, (s.st_mode & 0o7777) | S_IRWXU) }
+        for n in (try? fm.contentsOfDirectory(atPath: p)) ?? [] { unlock(join(p, n)) }
     }
 
     // MARK: Never replacing anything
