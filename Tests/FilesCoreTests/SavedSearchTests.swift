@@ -47,6 +47,31 @@ import Testing
         #expect(SearchLink.query(from: URL(string: "https://search?q=x")!) == nil)
     }
 
+    /// Each copy of the app seeded "Big files this month" into the shared folder, so it showed twice.
+    @Test func storeDoesNotWriteTheSameSearchTwice() throws {
+        let store = SearchStore(folder: folder)
+        #expect(store.isEmpty)
+        let seed = SearchFile(name: "Big files this month", query: "modified:thismonth size:>=100MB")
+        #expect(try store.addIfMissing(seed))
+        #expect(!store.isEmpty)
+        #expect(try !store.addIfMissing(seed))
+        #expect(try !store.addIfMissing(SearchFile(name: "Big files this month ", query: " modified:thismonth size:>=100MB")))
+        #expect(try store.addIfMissing(SearchFile(name: "Big files this month", query: "size:>=1GB")))
+        #expect(store.load().count == 2)
+    }
+
+    @Test func duplicatesKeepTheFirstFileName() throws {
+        let store = SearchStore(folder: folder)
+        let seed = SearchFile(name: "Big files this month", query: "modified:thismonth size:>=100MB")
+        let a = try store.add(seed), b = try store.add(seed), c = try store.add(SearchFile(name: "Big files this month", query: "size:>=1GB"))
+        try store.add(SearchFile(name: "Other", query: "x"))
+        #expect(b.lastPathComponent == "Big files this month 2.afsearch")
+        let extra = SearchStore.duplicates(in: store.load())
+        #expect(extra.map(\.url.lastPathComponent) == [b.lastPathComponent])
+        #expect(!extra.contains { $0.url.lastPathComponent == a.lastPathComponent || $0.url.lastPathComponent == c.lastPathComponent })
+        #expect(SearchStore.duplicates(in: []).isEmpty)
+    }
+
     @Test func storeNamesFilesLikeFinder() throws {
         let store = SearchStore(folder: folder)
         #expect(store.load().isEmpty) // no folder yet

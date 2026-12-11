@@ -95,6 +95,38 @@ public struct SearchStore: Sendable {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    /// True when no saved search file is in the folder yet (or the folder doesn't exist).
+    public var isEmpty: Bool { load().isEmpty }
+
+    /// Writes the file unless one with the same name and query is already there. Each copy of the app (an installed
+    /// one, a build being tried out) keeps its own settings, but they all share this folder, so moving searches out of
+    /// the settings can meet ones another copy already wrote. Returns whether it wrote anything.
+    @discardableResult public func addIfMissing(_ file: SearchFile) throws -> Bool {
+        guard !load().contains(where: { Self.same($0.file, file) }) else { return false }
+        try add(file)
+        return true
+    }
+
+    /// The extra copies among these: files with the same name and query as one before them.
+    /// The one kept is the one with the shortest file name (`Name.afsearch` over `Name 2.afsearch`).
+    public static func duplicates(in entries: [SavedSearchEntry]) -> [SavedSearchEntry] {
+        let ordered = entries.sorted {
+            let a = $0.url.lastPathComponent, b = $1.url.lastPathComponent
+            return a.count != b.count ? a.count < b.count : a.localizedStandardCompare(b) == .orderedAscending
+        }
+        var kept: [SavedSearchEntry] = []
+        return ordered.filter { e in
+            if kept.contains(where: { same($0.file, e.file) && $0.name == e.name }) { return true }
+            kept.append(e); return false
+        }
+    }
+
+    /// Two files that save the same search under the same name.
+    static func same(_ a: SearchFile, _ b: SearchFile) -> Bool {
+        a.query.trimmingCharacters(in: .whitespaces) == b.query.trimmingCharacters(in: .whitespaces)
+            && (a.name ?? "").trimmingCharacters(in: .whitespaces) == (b.name ?? "").trimmingCharacters(in: .whitespaces)
+    }
+
     /// Writes a new file named after the search. A name already taken gets a number, as Finder does: `Name 2.afsearch`.
     @discardableResult public func add(_ file: SearchFile) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

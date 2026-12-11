@@ -23,39 +23,55 @@ struct SearchView: View {
         .onChange(of: model.searchFocus) { _, _ in listFocus = true }
     }
 
+    /// The chips wrap onto more lines when the column is narrow, so none are cut off and the row never pushes the
+    /// column wider than its place in the window (which used to cover the sidebar and its divider).
     private var filters: some View {
-        HStack(spacing: 6) {
-            MenuChip(scopeLabel, help: "Where to search", on: true) {
-                let spots = [tab.path, home, "/"]
-                ForEach(Array(Set(spots + [search.query.folder])).sorted(), id: \.self) { p in Button("\(AppState.shared.displayName(p))  (\(PathInput.abbreviate(p, home: home)))") { searchIn(p) } }
-                Button("This Git repository") { var q = search.query; q.folder = tab.path; q.scope = .repo; search.query = q }
-                Button("Everywhere") { var q = search.query; q.folder = tab.path; q.scope = .everywhere; search.query = q }
-                Divider()
-                ForEach(AppState.shared.locations.filter { $0.path != "/" }) { l in Button(l.name) { searchIn(l.path) } }
+        HStack(alignment: .top, spacing: 12) {
+            ChipFlow(spacing: 6, lineSpacing: 6) { chips }.frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                // A search that's already saved says so, and offers to rename or remove it, instead of saving a copy.
+                if let saved = AppState.shared.savedSearch(for: search.query) {
+                    MenuChip("Saved", help: "Saved as \u{201C}\(saved.name)\u{201D}", symbol: "bookmark.fill", on: true) {
+                        Text("Saved as \u{201C}\(saved.name)\u{201D}")
+                        Button("Rename\u{2026}") { SearchSharing(model: model).rename(saved) }
+                        Button("Remove Saved Search") { SearchSharing(model: model).remove(saved) }
+                    }
+                } else {
+                    Button("Save search") { SearchSharing(model: model).save(search.query, name: shown(search.query)) }.buttonStyle(.plain).foregroundStyle(Color.accentText).disabled(search.query.isEmpty).opacity(search.query.isEmpty ? 0.4 : 1).fixedSize()
+                }
+                if !search.query.isEmpty { MenuChip("Share", help: "Copy or export this search", symbol: "square.and.arrow.up", on: false) { shareMenu } }
             }
-            MenuChip(search.query.target.label, help: "What to search", on: true) { ForEach(SearchQuery.Target.allCases, id: \.self) { t in Button(t.label) { search.query.target = t } } }
-            if let m = search.query.modified {
-                MenuChip(m.label(), help: "Date modified", on: true, remove: { search.query.modified = nil }) { ages }
-            }
-            if !search.query.kinds.isEmpty {
-                let label = FileKind.allCases.filter(search.query.kinds.contains).map(Self.kindLabel).joined(separator: ", ")
-                MenuChip(label, help: "Kind", on: true, remove: { search.query.kinds = [] }) { kinds }
-            }
-            if let m = search.query.size { MenuChip(m.label, help: "Size", on: true, remove: { search.query.size = nil }) { sizes } }
-            Chip("Aa", on: search.query.matchCase, help: "Match case") { search.query.matchCase.toggle() }
-            Chip(".* Regex", on: search.query.regex, help: regexHelp) { search.query.regex.toggle() }
-                .disabled(!regexAllowed).opacity(regexAllowed ? 1 : 0.4)
-            Chip(search.query.includeHidden ? "Dot files included" : "Dot files skipped", on: search.query.includeHidden, help: "Include or skip dot files and folders") { search.query.includeHidden.toggle() }
-            MenuChip("Filter", help: "Add a filter", symbol: "plus", on: false) {
-                Menu("Date modified") { ages }
-                Menu("Kind") { kinds }
-                Menu("Size") { sizes }
-            }
-            Spacer(minLength: 0)
-            Button("Save search") { SearchSharing(model: model).save(search.query, name: shown(search.query)) }.buttonStyle(.plain).foregroundStyle(Color.accentText).disabled(search.query.isEmpty).opacity(search.query.isEmpty ? 0.4 : 1).fixedSize()
-            if !search.query.isEmpty { MenuChip("Share", help: "Copy or export this search", symbol: "square.and.arrow.up", on: false) { shareMenu } }
+            .frame(height: 26)
         }
         .font(.system(size: 12))
+    }
+    @ViewBuilder private var chips: some View {
+        MenuChip(scopeLabel, help: "Where to search", on: true) {
+            let spots = [tab.path, home, "/"]
+            ForEach(Array(Set(spots + [search.query.folder])).sorted(), id: \.self) { p in Button("\(AppState.shared.displayName(p))  (\(PathInput.abbreviate(p, home: home)))") { searchIn(p) } }
+            Button("This Git repository") { var q = search.query; q.folder = tab.path; q.scope = .repo; search.query = q }
+            Button("Everywhere") { var q = search.query; q.folder = tab.path; q.scope = .everywhere; search.query = q }
+            Divider()
+            ForEach(AppState.shared.locations.filter { $0.path != "/" }) { l in Button(l.name) { searchIn(l.path) } }
+        }
+        MenuChip(search.query.target.label, help: "What to search", on: true) { ForEach(SearchQuery.Target.allCases, id: \.self) { t in Button(t.label) { search.query.target = t } } }
+        if let m = search.query.modified {
+            MenuChip(m.label(), help: "Date modified", on: true, remove: { search.query.modified = nil }) { ages }
+        }
+        if !search.query.kinds.isEmpty {
+            let label = FileKind.allCases.filter(search.query.kinds.contains).map(Self.kindLabel).joined(separator: ", ")
+            MenuChip(label, help: "Kind", on: true, remove: { search.query.kinds = [] }) { kinds }
+        }
+        if let m = search.query.size { MenuChip(m.label, help: "Size", on: true, remove: { search.query.size = nil }) { sizes } }
+        Chip("Aa", on: search.query.matchCase, help: "Match case") { search.query.matchCase.toggle() }
+        Chip(".* Regex", on: search.query.regex, help: regexHelp) { search.query.regex.toggle() }
+            .disabled(!regexAllowed).opacity(regexAllowed ? 1 : 0.4)
+        Chip(search.query.includeHidden ? "Dot files included" : "Dot files skipped", on: search.query.includeHidden, help: "Include or skip dot files and folders") { search.query.includeHidden.toggle() }
+        MenuChip("Filter", help: "Add a filter", symbol: "plus", on: false) {
+            Menu("Date modified") { ages }
+            Menu("Kind") { kinds }
+            Menu("Size") { sizes }
+        }
     }
     private static let datePresets: [DateFilter] = DateKeyword.allCases.map { .keyword($0) } + [.age(.less, 7, .day), .age(.less, 30, .day), .age(.less, 1, .year)]
     private var ages: some View { ForEach(Self.datePresets, id: \.self) { d in Button(d.label()) { search.query.modified = d } } }
@@ -218,5 +234,35 @@ private struct ChipStyle: ViewModifier {
     func body(content: Content) -> some View {
         content.font(.system(size: 12, weight: on ? .medium : .regular)).foregroundStyle(on ? Color.accentText : .primary).lineLimit(1).fixedSize()
             .padding(.horizontal, 10).frame(height: 26).background(on ? Color.accentColor.opacity(0.13) : Color.primary.opacity(0.06), in: .capsule).contentShape(Capsule())
+    }
+}
+
+/// Lays chips out left to right and starts a new line when the next one doesn't fit, like words in a paragraph.
+struct ChipFlow: Layout {
+    var spacing: CGFloat = 6, lineSpacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (frames, size) = arrange(subviews, width: proposal.width)
+        return frames.isEmpty ? .zero : CGSize(width: proposal.width.map { min($0, size.width) } ?? size.width, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (frames, _) = arrange(subviews, width: bounds.width)
+        for (v, f) in zip(subviews, frames) {
+            v.place(at: CGPoint(x: bounds.minX + f.minX, y: bounds.minY + f.minY), proposal: ProposedViewSize(f.size))
+        }
+    }
+
+    /// Each chip's frame, and the size of them all. No width (or infinity) means one line.
+    private func arrange(_ subviews: Subviews, width: CGFloat?) -> ([CGRect], CGSize) {
+        let limit = width ?? .infinity
+        var frames: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0, x + s.width > limit { x = 0; y += line + lineSpacing; line = 0 }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: s))
+            x += s.width + spacing; line = max(line, s.height); widest = max(widest, x - spacing)
+        }
+        return (frames, CGSize(width: widest, height: y + line))
     }
 }
