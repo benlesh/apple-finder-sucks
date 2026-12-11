@@ -12,8 +12,8 @@ import FilesCore
         if SelfTest.isOn { SelfTest.run(); return }
         if BrowserWindowController.all.isEmpty { newWindow() }
         NSApp.activate()
-        // In this order, so the first-launch questions come one after the other.
-        Task { await TerminalIntegration.shared.start(); await HideFinder.shared.start() }
+        // In this order, so the first-launch questions come one after the other. Folder access goes first, before anything opens a protected folder.
+        Task { await FolderAccess.shared.start(); await TerminalIntegration.shared.start(); await HideFinder.shared.start() }
         Updater.startChecking()
     }
     /// Folders and files from Finder and `open`, plus saved searches (.afsearch) and `afs:search?q=` links.

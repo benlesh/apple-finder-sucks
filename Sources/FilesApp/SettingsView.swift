@@ -27,6 +27,7 @@ struct SettingsView: View {
     @Bindable private var app = AppState.shared
     private let terminalOpen = TerminalIntegration.shared
     private let hideFinder = HideFinder.shared
+    private let folderAccess = FolderAccess.shared
     @State private var checksForUpdates = Updater.checksAutomatically
 
     var body: some View {
@@ -47,6 +48,20 @@ struct SettingsView: View {
     @ViewBuilder private var content: some View {
         switch page {
         case .finder:
+            Section {
+                LabeledContent {
+                    Text(folderAccess.fullDisk ? "On" : folderAccess.waiting ? "Waiting for System Settings\u{2026}" : "Off").foregroundStyle(.secondary)
+                } label: { detail("Full Disk Access", FolderAccess.explanation) }
+                HStack {
+                    Button("Open System Settings\u{2026}") { folderAccess.openSystemSettings() }
+                    Button("Ask for Each Folder Now") { Task { await folderAccess.askEachFolder() } }.disabled(folderAccess.fullDisk || folderAccess.asking)
+                }
+            } header: { Text("Folder access") }
+            footer: {
+                Text("Turn on \u{201C}\(AppInfo.name)\u{201D} in Privacy & Security, Full Disk Access. If it isn\u{2019}t listed, click + and pick it from Applications. After an update, turn it off and on again.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .task { folderAccess.refresh() }
             Section {
                 if terminalOpen.files.isEmpty { Text("Only the app in an Applications folder can do this.").foregroundStyle(.secondary) }
                 ForEach(terminalOpen.files, id: \.file) { f in
