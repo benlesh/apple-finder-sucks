@@ -1,0 +1,17 @@
+What VoiceOver is given for Blame's names column (README.md in the sample repository),
+read from the app's accessibility tree in sample mode. Not a recording of VoiceOver itself.
+
+Group: "Who last changed each line"
+  Button: "Ben Lesh, Oct 8, First commit, lines 1 to 2"           help: "Opens the commit in History"
+  Button: "Not committed, lines 3 to 4"                           help: "Opens the commit in History"
+  Button: "Ben Lesh, Oct 8, First commit, line 5"                 help: "Opens the commit in History"
+  Button: "Sam Okoro, Nov 5, Add requirements, lines 6 to 7"      help: "Opens the commit in History"
+  Button: "Not committed, lines 8 to 9"                           help: "Opens the commit in History"
+  Button: "Sam Okoro, Nov 5, Add requirements, line 10"           help: "Opens the commit in History"
+  Button: "Ben Lesh, Dec 4, Explain how to deploy, lines 11 to 15" help: "Opens the commit in History"
+  Button: "Ana Ruiz, 3 hours ago, Fix footer links, lines 16 to 17" help: "Opens the commit in History"
+
+Text area custom action, with the cursor on line 14:
+  "Open in History: Ben Lesh, Dec 4, Explain how to deploy"
+
+Before this change: no group and no custom actions (the names were only drawn).
