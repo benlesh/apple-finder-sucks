@@ -1,0 +1,41 @@
+Signing check for PR 35: self-signed certificate "Apple Finder Sucks release signing", tested 2026-12-11 on macOS 26.6.2
+Throwaway keychain, commands copied from release.yml. find-identity -p codesigning:
+  1) 304EC2C7C929537D4CBC30E4FC3B609F7E0898FA "Apple Finder Sucks release signing" (CSSMERR_TP_NOT_TRUSTED)
+sed picked: 304EC2C7C929537D4CBC30E4FC3B609F7E0898FA
+Two copies of the built app (B with a changed resource), each signed: codesign --force --timestamp=none --sign <id>
+
+== sign A
+/tmp/A/Apple Finder Sucks.app: replacing existing signature
+rc=0
+== sign B
+/tmp/B/Apple Finder Sucks.app: replacing existing signature
+rc=0
+== codesign -dr - A
+Executable=/private/tmp/A/Apple Finder Sucks.app/Contents/MacOS/Apple Finder Sucks
+designated => identifier "com.benlesh.apple-finder-sucks" and certificate leaf = H"304ec2c7c929537d4cbc30e4fc3b609f7e0898fa"
+== verify --deep --strict A
+rc=0
+== codesign -dvv A (selected lines)
+Identifier=com.benlesh.apple-finder-sucks
+Authority=Apple Finder Sucks release signing
+TeamIdentifier=not set
+== release.sh grep A
+PASS
+== codesign -dr - B
+Executable=/private/tmp/B/Apple Finder Sucks.app/Contents/MacOS/Apple Finder Sucks
+designated => identifier "com.benlesh.apple-finder-sucks" and certificate leaf = H"304ec2c7c929537d4cbc30e4fc3b609f7e0898fa"
+== verify --deep --strict B
+rc=0
+== codesign -dvv B (selected lines)
+Identifier=com.benlesh.apple-finder-sucks
+Authority=Apple Finder Sucks release signing
+TeamIdentifier=not set
+== release.sh grep B
+PASS
+== B satisfies A's designated requirement
+rc=0
+== sanity: ad-hoc build does NOT satisfy A's requirement
+test-requirement: code failed to satisfy specified code requirement(s)
+rc=3
+A CDHash=6c91c66ad21e7cd10cc5980359a6d30d2f19d31e
+B CDHash=7d39ff213007c43383c5a0e1b803979eb0f3d404
