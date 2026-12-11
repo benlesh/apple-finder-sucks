@@ -20,6 +20,7 @@ struct RootView: View {
                 Sidebar(model: model).frame(width: model.sidebarWidth)
                 Splitter(title: "Sidebar width", width: $model.sidebarWidth, range: 160...340, direction: 1)
                 content.frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .controlBackgroundColor))
+                    .clipped() // nothing in the middle may spill over the sidebar or its divider
                 if model.previewOpen {
                     Splitter(title: "Preview panel width", width: $model.panelWidth, range: 260...560, direction: -1)
                     PreviewPanel(model: model).frame(width: model.panelWidth).background(Color(nsColor: .controlBackgroundColor))

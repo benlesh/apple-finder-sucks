@@ -73,7 +73,7 @@ struct Sidebar: View {
                 Button("Copy as find Command") { share.copyFind(q) }
                 Button("Export\u{2026}") { share.export(q, name: s.name) }
                 Divider()
-                Button("Move to Trash") { app.removeSearch(s) }
+                Button("Remove Saved Search") { share.remove(s) }
             }
     }
 

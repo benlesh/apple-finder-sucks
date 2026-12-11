@@ -119,6 +119,7 @@ struct Settings: Codable {
         if persists, let d = UserDefaults.standard.data(forKey: frecencyKey), let saved = try? JSONDecoder().decode(Frecency.self, from: d) { frecency = saved }
         if moved { save() }
         searches = searchStore.load()
+        removeDuplicateSearches()
         if s.viewMode.isGrid { lastGrid = s.viewMode }
         findTools()
         Task { await reloadLocations() }
@@ -127,17 +128,18 @@ struct Settings: Codable {
         }
     }
 
-    /// Writes the searches from the settings into files, once. A first run gets one to start from.
+    /// Writes the searches from the settings into files, once.
     /// Returns whether the settings changed and need saving.
     private static func moveSearches(_ s: inout Settings, to store: SearchStore, home: String) -> Bool {
         guard !s.searchesInFiles else { return false }
-        if s.savedSearches.isEmpty {
+        // A first run gets one to start from, unless another copy of the app already filled the shared folder.
+        if s.savedSearches.isEmpty, store.isEmpty {
             var q = SearchQuery(folder: home); q.size = .compare(.greaterOrEqual, 100_000_000); q.modified = .keyword(.thismonth)
             s.savedSearches = [SavedSearch(name: "Big files this month", query: q)]
         }
         // One at a time, dropping each once written, so a failure partway doesn't write duplicates next time.
         while let o = s.savedSearches.first {
-            do { try store.add(SearchFile(name: o.name, query: line(o.query, home: home))) }
+            do { try store.addIfMissing(SearchFile(name: o.name, query: line(o.query, home: home))) }
             catch {
                 NSLog("Could not move saved searches to %@: %@", store.folder.path, "\(error)")
                 return true
@@ -161,23 +163,57 @@ struct Settings: Codable {
         if found != searches { searches = found }
     }
 
+    /// Earlier versions could write the same saved search twice (each copy of the app seeded its own).
+    /// The extra files go to the Trash, so nothing is lost if one was wanted.
+    private func removeDuplicateSearches() {
+        let extra = SearchStore.duplicates(in: searches)
+        guard !extra.isEmpty else { return }
+        searches.removeAll { e in extra.contains { $0.id == e.id } }
+        if persists { NSWorkspace.shared.recycle(extra.map(\.url)) { _, _ in Task { @MainActor in AppState.shared.reloadSearches() } } }
+        else { extra.forEach { try? FileManager.default.removeItem(at: $0.url) } }
+    }
+
+    /// The saved search that runs this query, if there is one.
+    func savedSearch(for q: SearchQuery) -> SavedSearchEntry? { searches.first { query(of: $0.file) == q } }
+
+    /// A saved search already using this name, other than `except`. Names are compared ignoring capitals.
+    func savedSearch(named name: String, except: SavedSearchEntry? = nil) -> SavedSearchEntry? {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        return searches.first { $0.id != except?.id && $0.name.compare(n, options: .caseInsensitive) == .orderedSame }
+    }
+
+    enum SavedSearchError: LocalizedError {
+        case alreadySaved(String), nameTaken(String)
+        var errorDescription: String? {
+            switch self {
+            case .alreadySaved(let n): "This search is already saved as \u{201C}\(n)\u{201D}."
+            case .nameTaken(let n): "There\u{2019}s already a saved search named \u{201C}\(n)\u{201D}. Choose another name."
+            }
+        }
+    }
+
     /// The search a saved file asks for. A file without `in:` searches the home folder.
     func query(of file: SearchFile) -> SearchQuery { SearchQuery.parse(file.query, currentFolder: source.home, home: source.home) }
 
     /// Saves a search as a new .afsearch file and shows it in the sidebar.
+    /// The same search, or another search with the same name, isn't saved twice.
     @discardableResult func saveSearch(_ q: SearchQuery, name: String) throws -> URL {
+        if let e = savedSearch(for: q) { throw SavedSearchError.alreadySaved(e.name) }
+        if let e = savedSearch(named: name) { throw SavedSearchError.nameTaken(e.name) }
         let url = try searchStore.add(SearchFile(name: name, query: Self.line(q, home: source.home)))
         reloadSearches()
         return url
     }
 
     func renameSearch(_ e: SavedSearchEntry, to name: String) throws {
+        if let other = savedSearch(named: name, except: e) { throw SavedSearchError.nameTaken(other.name) }
         var f = e.file; f.name = name
         try searchStore.update(e, to: f)
         reloadSearches()
     }
 
-    /// To the Trash, so a removed search can be put back.
+    /// Removes the saved search only: its .afsearch file goes to the Trash, so it can be put back.
+    /// The files the search finds are never touched.
     func removeSearch(_ e: SavedSearchEntry) {
         if persists { NSWorkspace.shared.recycle([e.url]) { _, _ in Task { @MainActor in AppState.shared.reloadSearches() } } }
         else { try? FileManager.default.removeItem(at: e.url); reloadSearches() }
