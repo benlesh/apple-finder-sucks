@@ -6,12 +6,17 @@
 # GitHub Actions runs it with --publish when a merge to main changes the version (.github/workflows/release.yml).
 # To get rid of the macOS warnings, sign and notarize: SIGN_ID="Developer ID Application: ..." and either NOTARY_PROFILE=<keychain profile>,
 # or an App Store Connect API key as NOTARY_KEY=<path to .p8> NOTARY_KEY_ID=<id> NOTARY_ISSUER=<issuer id>.
+# Without a Developer ID, SELF_SIGN_ID=<SHA-1 of the project's own certificate> signs with it and doesn't notarize. macOS still warns
+# about the first download, but the app keeps the same identity from one version to the next, so its privacy grants (Full Disk Access,
+# folders) carry over updates, and installed copies only take updates signed with that certificate.
 set -euo pipefail
 cd "${0:A:h}/.."
 sign_id="${SIGN_ID:-}"; notary=()
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then notary=(--keychain-profile "$NOTARY_PROFILE")
 elif [[ -n "${NOTARY_KEY:-}" ]]; then notary=(--key "$NOTARY_KEY" --key-id "${NOTARY_KEY_ID:?}" --issuer "${NOTARY_ISSUER:?}"); fi
 [[ -z "$sign_id" && -z "$notary" ]] || [[ -n "$sign_id" && -n "$notary" ]] || { echo "Set SIGN_ID and a way to notarize, or neither."; exit 1; }
+self_id="${SELF_SIGN_ID:-}"
+[[ -z "$self_id" || -z "$sign_id" ]] || { echo "Set SIGN_ID or SELF_SIGN_ID, not both."; exit 1; }
 publish=0; [[ "${1:-}" == "--publish" ]] && publish=1
 # Once AppInfo.swift names the developer team, installed copies only take updates signed by it.
 team=$(sed -n 's/.*static let developerTeam: String? = "\([A-Z0-9]*\)".*/\1/p' Sources/FilesApp/AppInfo.swift)
@@ -37,6 +42,10 @@ if [[ -n "$sign_id" ]]; then
   codesign --force --options runtime --timestamp --sign "$sign_id" "$app"
   signed_team=$(codesign -dv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')
   [[ -z "$team" || "$signed_team" == "$team" ]] || { echo "Signed by team $signed_team, but AppInfo.developerTeam is $team. Installed copies would refuse this."; exit 1; }
+elif [[ -n "$self_id" ]]; then
+  # No timestamp: that service is only for Apple certificates. The designated requirement becomes this bundle ID and this certificate.
+  codesign --force --timestamp=none --sign "$self_id" "$app"
+  codesign -dr - "$app" 2>&1 | grep -q 'certificate [a-z]* = H"' || { echo "The app isn't signed with the certificate."; exit 1; }
 fi
 codesign --verify --deep --strict "$app"
 # The app looks for exactly this name. See Release.fileName.
