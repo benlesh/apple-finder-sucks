@@ -58,7 +58,7 @@ struct SettingsView: View {
                 }
             } header: { Text("Folder access") }
             footer: {
-                Text("Turn on \u{201C}\(AppInfo.name)\u{201D} in Privacy & Security, Full Disk Access. If it isn\u{2019}t listed, click + and pick it from Applications. After an update, turn it off and on again.")
+                Text("Turn on \u{201C}\(AppInfo.name)\u{201D} in Privacy & Security, Full Disk Access. If it isn\u{2019}t listed, click + and pick it from Applications. If an update ever turns it off, turn it off and on again.")
                     .font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             .task { folderAccess.refresh() }
