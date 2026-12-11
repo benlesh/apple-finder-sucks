@@ -97,6 +97,12 @@ extension UTType {
         }
     }
 
+    /// Takes the search out of the sidebar. Only the saved search goes; the files it finds stay where they are.
+    func remove(_ e: SavedSearchEntry) {
+        AppState.shared.removeSearch(e)
+        model.say("Removed \u{201C}\(e.name)\u{201D} from saved searches. No files were moved.")
+    }
+
     /// Writes an .afsearch file anywhere, to send to someone or keep in a project.
     func export(_ q: SearchQuery, name: String) {
         guard let w = model.window else { return }
