@@ -147,7 +147,7 @@ struct SearchView: View {
             Divider()
             Button("Quick Look") { act { a.quickLook() } }
             Button("Get Info") { act { a.getInfo() } }
-            Button("Copy Path") { act { a.copyPath() } }
+            Button(FileActions.copyPathTitle(ids.count)) { act { a.copyPath() } }
             Divider()
             Button("Copy") { act { a.copy() } }
             if ids.count == 1, let i = search.hits.first(where: { ids.contains($0.id) })?.item, AppState.shared.source.isText(i) { Button("Copy Content") { act { a.copyContent(i) } } }

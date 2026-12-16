@@ -101,10 +101,14 @@ import SwiftUI
         move(c.paths, to: tab.path, copy: !c.cut)
     }
     func copyPath() { copyPaths(tab.selectedItems.isEmpty ? [tab.path] : tab.selectedItems.map(\.path)) }
+    /// One path as it is. Several as one line a terminal takes as separate arguments, quoted where a shell would split or expand them.
     func copyPaths(_ paths: [String]) {
-        let pb = NSPasteboard.general; pb.clearContents(); pb.setString(paths.joined(separator: "\n"), forType: .string)
-        model.say(paths.count == 1 ? "Path copied" : "\(paths.count) paths copied")
+        let text = paths.count == 1 ? paths[0] : ShellQuote.line(paths)
+        let pb = NSPasteboard.general; pb.clearContents(); pb.setString(text, forType: .string)
+        model.say(paths.count == 1 ? "Path copied" : "\(paths.count) paths copied, ready to paste in a terminal")
     }
+    /// What the menu item says for the selection.
+    static func copyPathTitle(_ count: Int) -> String { count > 1 ? "Copy Paths" : "Copy Path" }
 
     /// The text inside a file, to paste anywhere.
     func copyContent(_ item: FileItem, to pb: NSPasteboard = .general) {
@@ -238,7 +242,7 @@ import SwiftUI
             m.addItem(.separator())
             add("Quick Look", " ", []) { a.quickLook() }
             add("Get Info", "i") { a.getInfo() }
-            add("Copy Path", "c", [.option, .command]) { a.copyPath() }
+            add(FileActions.copyPathTitle(items.count), "c", [.option, .command]) { a.copyPath() }
             m.addItem(.separator())
             add("Cut", "x") { a.copy(cut: true) }
             add("Copy", "c") { a.copy() }
