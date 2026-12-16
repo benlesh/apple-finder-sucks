@@ -50,7 +50,7 @@ struct ModelPreview: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { if case .shown = phase { Studio.backdrop } else { Color.primary.opacity(0.05) } }
+        .background { if case .shown = phase { ViewerScene.backdrop } else { Color.primary.opacity(0.05) } }
         .clipShape(.rect(cornerRadius: 9))
         .task(id: item.path) { await start() }
     }
@@ -129,7 +129,7 @@ enum ModelLoader {
 
         let scene = SCNScene()
         scene.rootNode.addChildNode(content)
-        Studio.light(scene)
+        ViewerScene.light(scene)
         return Loaded(scene: scene, model: content, triangles: triangles, animated: animated)
     }
 
@@ -249,7 +249,7 @@ enum ModelLoader {
 
 /// The look of a product photo: a gray backdrop with a pool of light, softboxes around the model, and filmic tone mapping.
 /// Everything is made in code, once, and nothing is drawn while the camera is still.
-enum Studio {
+enum ViewerScene {
     /// The same in light and dark mode, so a model always looks the same, and both white and black ones stand out.
     static var backdrop: some View {
         GeometryReader { g in
@@ -339,7 +339,7 @@ final class OrbitView: SCNView {
         rendersContinuously = false
         eye.camera = SCNCamera()
         eye.camera!.fieldOfView = 35
-        Studio.expose(eye.camera!)
+        ViewerScene.expose(eye.camera!)
         // The key light stays up and to the left of the camera, as if the model sat on a turntable. Its shadow map, like
         // everything else, is drawn only when the camera moves.
         let lamp = SCNNode(); lamp.light = SCNLight(); lamp.light!.type = .directional; lamp.light!.intensity = 600
