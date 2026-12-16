@@ -47,7 +47,10 @@ private func names(_ items: [FileItem], _ change: (inout SortSpec) -> Void = { _
         let src = SampleFileSource()
         let items = try await src.list(home + "/" + SampleFileSource.bigFolderName)
         #expect(items.count == 100_000)
-        let t = ContinuousClock().measure { #expect(Sorter.arrange(items, spec: SortSpec())[0].items[1].name.hasPrefix("item 2.")) }
+        // This thread's processor time, not the time on the clock: the other tests run alongside and can hold this one up for seconds.
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        #expect(Sorter.arrange(items, spec: SortSpec())[0].items[1].name.hasPrefix("item 2."))
+        let t = Duration.nanoseconds(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start)
         print("sorted 100,000 items in \(t)")
         #expect(t < .seconds(6)) // generous: tests are unoptimized builds
     }
