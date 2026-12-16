@@ -105,6 +105,7 @@ import FilesCore
         case #selector(viewAs(_:)): i.state = folder && Self.modes[i.title] == tab.viewMode ? .on : .off; return folder
         case #selector(hidden): i.state = AppState.shared.settings.showHidden ? .on : .off
         case #selector(preview): i.state = model.previewOpen ? .on : .off
+        case #selector(copyPath): i.title = FileActions.copyPathTitle(tab.selection.count)
         default: break
         }
         return true

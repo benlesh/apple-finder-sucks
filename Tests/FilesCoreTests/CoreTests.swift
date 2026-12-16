@@ -214,3 +214,20 @@ private func names(_ items: [FileItem], _ change: (inout SortSpec) -> Void = { _
         for bad in [r("http://github.com/a.zip"), r("https://github.com.evil.example/a.zip"), r("file:///tmp/a.zip"), r("https://github.com/a.zip", "javascript:alert(1)")] { #expect(!bad.isOnGitHub, "\(bad.download)") }
     }
 }
+
+@Suite struct ShellQuoting {
+    @Test func leavesPlainPathsBare() {
+        #expect(ShellQuote.word("/Users/sample/Documents/report-2026_v2.pdf") == "/Users/sample/Documents/report-2026_v2.pdf")
+    }
+    @Test func quotesWhatAShellWouldRead() {
+        #expect(ShellQuote.word("/Users/sample/My Files/a.txt") == "'/Users/sample/My Files/a.txt'")
+        #expect(ShellQuote.word("/tmp/it's") == "'/tmp/it'\\''s'")
+        #expect(ShellQuote.word("/tmp/$HOME*?[x]&;|<>()!#~=`\"") == "'/tmp/$HOME*?[x]&;|<>()!#~=`\"'")
+        #expect(ShellQuote.word("/tmp/caf\u{E9}") == "'/tmp/caf\u{E9}'")
+        #expect(ShellQuote.word("/tmp/a\nb") == "'/tmp/a\nb'")
+        #expect(ShellQuote.word("") == "''")
+    }
+    @Test func joinsWithSpaces() {
+        #expect(ShellQuote.line(["/a/b", "/a/c d", "/a/e"]) == "/a/b '/a/c d' /a/e")
+    }
+}

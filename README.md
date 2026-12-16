@@ -124,7 +124,7 @@ Open a folder that's in a Git repository and the window knows:
 - Both are set up from **Apple Finder Sucks → Install Terminal Integration…**, which shows what's installed now, explains each change, and changes nothing until you click Apply. Untick something there to remove it. The app also asks about `open` once, the first time it opens from Applications.
 - **Open Claude Here** and **Open Codex Here** start those command line tools in the current folder. Each button only appears if you have the tool installed.
 - **Copy Content** in the right-click menu copies all the text in a file, `Makefile` and `.env` included.
-- **Copy Path** with <kbd>⌥⌘C</kbd>.
+- **Copy Path** with <kbd>⌥⌘C</kbd>. With several files selected it becomes **Copy Paths**: one line, quoted where needed, ready to paste into a terminal command.
 
 ### The rest of what you'd expect
 
