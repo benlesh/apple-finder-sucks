@@ -10,9 +10,8 @@ import SwiftUI
     private static let closing = Closing()
     private final class Closing: NSObject, NSWindowDelegate { func windowWillClose(_ n: Notification) { Updater.runner.send(.cancel) } }
 
+    /// From the menu and the toolbar button. On an offer the machine ignores `check` and the window shows the offer.
     static func check() { Updater.runner.send(.check); show(Updater.runner).delegate = closing }
-    /// From the toolbar button, after a quiet check found a version.
-    static func offer() { show(Updater.runner).delegate = closing }
 
     @discardableResult static func show(_ runner: UpdateMachine.Runner) -> NSWindow {
         let w = window ?? NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)

@@ -47,10 +47,13 @@ struct Toolbar: View {
             ToolButton(symbol: "terminal", title: "Open Terminal here", keys: "\u{2303}\u{2318}T") { files.terminal() }
             ForEach(AppState.shared.installedTools, id: \.self) { t in ToolButton(image: t.icon, title: "Open \(t.title) here") { files.open(t) } }
             ToolButton(symbol: "sidebar.right", title: "Preview", keys: "\u{2325}\u{2318}P", on: model.previewOpen) { model.togglePreview() }
-            // Only while a newer version is on offer. Not Now and closing the window keep it; Update or Skip This Version take it away.
+            line
+            // Always there, quiet: a click checks, as Check for Updates does. Highlighted while a newer version is on offer;
+            // Not Now and closing the window keep that, Update or Skip This Version end it. On an offer, checking shows it.
             if Updater.runner.state == .available, let v = Updater.runner.context.release?.version {
-                line
-                ToolButton(symbol: "arrow.down.circle.fill", title: "Version \(v) is available", on: true) { UpdateWindow.offer() }
+                ToolButton(symbol: "arrow.down.circle.fill", title: "Version \(v) is available", on: true) { UpdateWindow.check() }
+            } else {
+                ToolButton(symbol: "arrow.down.circle", title: "Check for Updates") { UpdateWindow.check() }
             }
         }
         .padding(.horizontal, 12)
