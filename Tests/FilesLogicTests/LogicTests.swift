@@ -442,6 +442,13 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
         var offered = UpdateMachine.Context(current: current); offered.release = release("1.3")
         #expect(m.next(.available, offered, .skip)?.effects == [.skip(AppVersion("1.3")!)])
         #expect(m.next(.idle, skipped, .checkQuietly)?.context.skipped == AppVersion("1.2"))
+        // Not Now (closing the window) keeps the offer, and the toolbar button with it. The daily look keeps it too unless GitHub says otherwise.
+        #expect(m.next(.available, offered, .cancel) == nil)
+        let looking = m.next(.available, offered, .checkQuietly)
+        #expect(looking?.state == .checkingQuietly && looking?.context.release == offered.release)
+        #expect(m.next(.checkingQuietly, offered, .failed("offline"))?.state == .available)
+        #expect(m.next(.checkingQuietly, offered, .latest(release("1.4")))?.context.release?.version == AppVersion("1.4"))
+        #expect(m.next(.checkingQuietly, offered, .latest(release("1.1")))?.state == .idle)
     }
 
     @Test func player() {

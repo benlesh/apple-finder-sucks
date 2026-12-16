@@ -4,7 +4,7 @@ import AppKit
 import FilesLogic
 import SwiftUI
 
-/// The window behind "Check for Updates…". Closing it cancels, unless the new version is already being put in place.
+/// The window behind "Check for Updates…". Closing it cancels, unless a version is on offer (the toolbar button keeps it) or already being put in place.
 @MainActor enum UpdateWindow {
     static private(set) var window: NSWindow?
     private static let closing = Closing()

@@ -229,7 +229,7 @@ shasum -a 256 ~/Downloads/Apple-Finder-Sucks-*.zip
 
 ### Updates
 
-The app checks GitHub for a new release quietly, about once a day. When there is one, a download button appears at the end of the toolbar. Nothing is downloaded or installed until you click **Update**. You can also choose **Check for Updates…** in the app menu, and turn the automatic check off in **Settings → General**. Before swapping itself, the app checks the download's SHA-256 against GitHub's and verifies its code signature ([details](docs/updates.md)).
+The app checks GitHub for a new release quietly, about once a day. When there is one, a small download button appears at the end of the toolbar and stays there until you update or skip that version. Nothing is downloaded or installed until you click **Update**. You can also choose **Check for Updates…** in the app menu, and turn the automatic check off in **Settings → General**. Before swapping itself, the app checks the download's SHA-256 against GitHub's and verifies its code signature ([details](docs/updates.md)).
 
 <p align="center">
   <img src="docs/images/screenshots/update.png" alt="The Software Update window saying version 0.2.0 is available, with release notes and Skip, Not Now and Update buttons" width="55%">
