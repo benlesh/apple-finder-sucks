@@ -46,10 +46,11 @@ struct ModelPreview: View {
                         }
                         .font(.system(size: 10)).foregroundStyle(.secondary).padding(.horizontal, 8).padding(.vertical, 5)
                     }
+                    .environment(\.colorScheme, .dark) // the backdrop is dark in light mode too
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 9))
+        .background { if case .shown = phase { Studio.backdrop } else { Color.primary.opacity(0.05) } }
         .clipShape(.rect(cornerRadius: 9))
         .task(id: item.path) { await start() }
     }
@@ -117,8 +118,9 @@ enum ModelLoader {
         let plain = ext == "stl" || ext == "ply"
         content.enumerateHierarchy { n, _ in
             if !n.animationKeys.isEmpty || n.morpher != nil { animated = true }
+            if let g = n.geometry, lacksNormals(g) { n.geometry = withNormals(g) }
             guard let g = n.geometry else { return }
-            triangles += g.elements.reduce(0) { $0 + ($1.primitiveType == .triangles || $1.primitiveType == .triangleStrip ? $1.primitiveCount : 0) }
+            triangles += g.elements.reduce(0) { $0 + Self.triangles($1) }
             // Models with no colors of their own get clay, so their shape is easy to read.
             let colored = !g.sources(for: .color).isEmpty
             if g.materials.isEmpty || (plain && !colored) { g.materials = [clay()] }
@@ -127,10 +129,7 @@ enum ModelLoader {
 
         let scene = SCNScene()
         scene.rootNode.addChildNode(content)
-        scene.lightingEnvironment.contents = environment()
-        scene.lightingEnvironment.intensity = 1.2
-        let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light!.type = .ambient; ambient.light!.intensity = 250
-        scene.rootNode.addChildNode(ambient)
+        Studio.light(scene)
         return Loaded(scene: scene, model: content, triangles: triangles, animated: animated)
     }
 
@@ -141,30 +140,62 @@ enum ModelLoader {
         return n
     }
 
+    private static func triangles(_ e: SCNGeometryElement) -> Int {
+        switch e.primitiveType {
+        case .triangles, .triangleStrip: return e.primitiveCount
+        case .polygon: // OBJ files are mostly four-sided faces. The data starts with each face's number of corners.
+            let n = e.primitiveCount, b = e.bytesPerIndex
+            guard n > 0, [1, 2, 4].contains(b), e.data.count >= n * b else { return 0 }
+            return e.data.withUnsafeBytes { raw in
+                (0..<n).reduce(0) { sum, i in
+                    let corners = b == 1 ? Int(raw[i]) : b == 2 ? Int(raw.loadUnaligned(fromByteOffset: i * 2, as: UInt16.self)) : Int(raw.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self))
+                    return sum + max(corners - 2, 0)
+                }
+            }
+        default: return 0
+        }
+    }
+
+    /// Many STL files leave every normal at zero, and some OBJ and PLY files have none. Either way nothing would catch the light, and the model would be solid black.
+    private static func lacksNormals(_ g: SCNGeometry) -> Bool {
+        guard g.elements.contains(where: { triangles($0) > 0 }) else { return false }
+        guard let s = g.sources(for: .normal).first else { return true }
+        guard s.usesFloatComponents, s.bytesPerComponent == 4, s.componentsPerVector == 3 else { return false }
+        return s.data.withUnsafeBytes { raw in
+            for i in 0..<s.vectorCount {
+                let at = s.dataOffset + i * s.dataStride
+                guard at + 12 <= raw.count else { break }
+                for c in 0..<3 where raw.loadUnaligned(fromByteOffset: at + c * 4, as: Float.self) != 0 { return false }
+            }
+            return true
+        }
+    }
+
+    private static func withNormals(_ g: SCNGeometry) -> SCNGeometry {
+        let bare = SCNGeometry(sources: g.sources.filter { $0.semantic != .normal }, elements: g.elements)
+        let mesh = MDLMesh(scnGeometry: bare)
+        mesh.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0.5)
+        let out = SCNGeometry(mdlMesh: mesh)
+        out.materials = g.materials
+        return out
+    }
+
     private static func clay() -> SCNMaterial {
         let m = SCNMaterial()
         m.lightingModel = .physicallyBased
-        m.diffuse.contents = NSColor(calibratedWhite: 0.72, alpha: 1)
+        m.diffuse.contents = NSColor(calibratedWhite: 0.64, alpha: 1)
         m.metalness.contents = 0.0
         m.roughness.contents = 0.55
         m.isDoubleSided = true
         return m
     }
 
-    /// A soft studio sky for physically based materials to reflect; without one, metal looks black.
-    private static func environment() -> NSImage {
-        let size = NSSize(width: 256, height: 128)
-        return NSImage(size: size, flipped: false) { r in
-            NSGradient(colors: [NSColor(white: 0.25, alpha: 1), NSColor(white: 0.55, alpha: 1), NSColor(white: 0.95, alpha: 1), NSColor(white: 1, alpha: 1)],
-                       atLocations: [0, 0.45, 0.6, 1], colorSpace: .deviceGray)?.draw(in: r, angle: 90)
-            return true
-        }
-    }
-
     // MARK: glTF
 
     private static func node(_ model: GLTFModel) -> SCNNode {
-        let materials = model.materials.map(material)
+        // Each picture is decoded once, however many materials share it.
+        let images = model.images.map { $0.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) } }
+        let materials = model.materials.map { material($0, images) }
         let root = SCNNode()
         for mesh in model.meshes where !mesh.indices.isEmpty {
             var sources = [SCNGeometrySource(vertices: mesh.positions.map { SCNVector3($0.x, $0.y, $0.z) }),
@@ -185,22 +216,96 @@ enum ModelLoader {
         return root
     }
 
-    private static func material(_ g: GLTFModel.Material) -> SCNMaterial {
+    /// glTF colors are linear light. Reading them as sRGB made every color too dark.
+    private static func color(_ c: SIMD3<Float>, _ alpha: Float = 1) -> NSColor {
+        NSColor(cgColor: CGColor(colorSpace: CGColorSpace(name: CGColorSpace.linearSRGB)!, components: [CGFloat(c.x), CGFloat(c.y), CGFloat(c.z), CGFloat(alpha)])!)!
+    }
+
+    private static func material(_ g: GLTFModel.Material, _ images: [CGImage?]) -> SCNMaterial {
         let m = SCNMaterial()
         m.lightingModel = .physicallyBased
-        let c = g.baseColor
-        let tint = NSColor(srgbRed: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: CGFloat(c.w))
-        if let d = g.baseColorImage, let image = NSImage(data: d) {
-            m.diffuse.contents = image
-            if c != SIMD4(1, 1, 1, 1) { m.multiply.contents = tint }
-            m.diffuse.wrapS = .repeat; m.diffuse.wrapT = .repeat
-        } else { m.diffuse.contents = tint }
-        m.metalness.contents = CGFloat(g.metallic)
-        m.roughness.contents = CGFloat(g.roughness)
-        if g.emissive != .zero { m.emission.contents = NSColor(srgbRed: CGFloat(g.emissive.x), green: CGFloat(g.emissive.y), blue: CGFloat(g.emissive.z), alpha: 1) }
+        func map(_ p: SCNMaterialProperty, _ image: Int?, _ channel: SCNColorMask = .all) -> Bool {
+            guard let image, let picture = images[image] else { return false }
+            p.contents = picture
+            p.wrapS = .repeat; p.wrapT = .repeat
+            p.mipFilter = .linear; p.maxAnisotropy = 8
+            if channel != .all { p.textureComponents = channel }
+            return true
+        }
+        let c = g.baseColor, rgb = SIMD3(c.x, c.y, c.z)
+        if map(m.diffuse, g.baseColorImage) {
+            if c != SIMD4(1, 1, 1, 1) { m.multiply.contents = color(rgb, c.w) }
+        } else { m.diffuse.contents = color(rgb, c.w) }
+        if map(m.metalness, g.metallicRoughnessImage, .blue) { m.metalness.intensity = CGFloat(g.metallic) } else { m.metalness.contents = CGFloat(g.metallic) }
+        if map(m.roughness, g.metallicRoughnessImage, .green) { m.roughness.intensity = CGFloat(g.roughness) } else { m.roughness.contents = CGFloat(g.roughness) }
+        if map(m.normal, g.normalImage) { m.normal.intensity = CGFloat(g.normalScale) }
+        if map(m.ambientOcclusion, g.occlusionImage, .red) { m.ambientOcclusion.intensity = CGFloat(g.occlusionStrength) }
+        if g.emissive != .zero, !map(m.emission, g.emissiveImage) { m.emission.contents = color(g.emissive) }
         m.isDoubleSided = g.doubleSided
         if g.blended || c.w < 1 { m.blendMode = .alpha; m.transparency = CGFloat(c.w) }
         return m
+    }
+}
+
+/// The look of a product photo: a gray backdrop with a pool of light, softboxes around the model, and filmic tone mapping.
+/// Everything is made in code, once, and nothing is drawn while the camera is still.
+enum Studio {
+    /// The same in light and dark mode, so a model always looks the same, and both white and black ones stand out.
+    static var backdrop: some View {
+        GeometryReader { g in
+            RadialGradient(colors: [Color(white: 0.46), Color(white: 0.30), Color(white: 0.15)], center: UnitPoint(x: 0.5, y: 0.46),
+                           startRadius: 0, endRadius: hypot(g.size.width, g.size.height) * 0.58)
+        }
+    }
+
+    static func light(_ scene: SCNScene) {
+        scene.lightingEnvironment.contents = softboxes
+        scene.lightingEnvironment.intensity = 0.3
+    }
+
+    /// What the model reflects: a dark room with a big light overhead, a key to the left of where the camera starts, a rim behind on the right,
+    /// and a faint fill. Linear light, with the lamps far brighter than white. Drawn as the six sides of a cube.
+    private static let softboxes: CGImage? = {
+        let faces: [(Float, Float) -> SIMD3<Float>] = [{ SIMD3(1, -$1, -$0) }, { SIMD3(-1, -$1, $0) }, { SIMD3($0, 1, $1) },
+                                                       { SIMD3($0, -1, -$1) }, { SIMD3($0, -$1, 1) }, { SIMD3(-$0, -$1, -1) }]
+        let n = 128 // SceneKit takes a strip six times as tall as it is wide as a cube
+        var px = [Float](repeating: 1, count: n * n * 6 * 4)
+        for (f, direction) in faces.enumerated() {
+            for y in 0..<n {
+                for x in 0..<n {
+                    let c = glow(simd_normalize(direction((Float(x) + 0.5) / Float(n) * 2 - 1, (Float(y) + 0.5) / Float(n) * 2 - 1)))
+                    let i = ((f * n + y) * n + x) * 4
+                    px[i] = c.x; px[i + 1] = c.y; px[i + 2] = c.z
+                }
+            }
+        }
+        let data = px.withUnsafeBytes { Data($0) }
+        guard let provider = CGDataProvider(data: data as CFData), let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB) else { return nil }
+        return CGImage(width: n, height: n * 6, bitsPerComponent: 32, bitsPerPixel: 128, bytesPerRow: n * 16, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }()
+
+    /// The light arriving from one direction. Angles are in degrees; the camera starts at about 34 around and 20 up.
+    private static func glow(_ d: SIMD3<Float>) -> SIMD3<Float> {
+        let el = asin(min(max(d.y, -1), 1)) * 180 / .pi, az = atan2(d.x, d.z) * 180 / .pi
+        func edge(_ d: Float, _ soft: Float) -> Float { let t = min(max(0.5 - d / soft, 0), 1); return t * t * (3 - 2 * t) }
+        /// A soft-edged rectangle of light.
+        func box(_ a: Float, _ e: Float, _ width: Float, _ height: Float, _ soft: Float) -> Float {
+            var d = abs(az - a).truncatingRemainder(dividingBy: 360); if d > 180 { d = 360 - d }
+            return edge(d - width / 2, soft) * edge(abs(el - e) - height / 2, soft)
+        }
+        let room = SIMD3<Float>(1, 1, 1.04) * (0.16 + 0.30 * (el + 90) / 180)
+        let top = SIMD3<Float>(repeating: edge(58 - el, 26) * 4.2)
+        let key = SIMD3<Float>(1.03, 1, 0.94) * box(-26, 32, 62, 44, 16) * 7
+        let rim = SIMD3<Float>(0.94, 0.98, 1.06) * box(190, 22, 34, 56, 12) * 6
+        let fill = SIMD3<Float>(repeating: box(90, 12, 70, 40, 30) * 1.6)
+        return room + top + key + rim + fill
+    }
+
+    static func expose(_ camera: SCNCamera) {
+        camera.wantsHDR = true // filmic tone mapping: bright paint rolls off instead of clipping to white
+        camera.wantsExposureAdaptation = false
     }
 }
 
@@ -234,9 +339,17 @@ final class OrbitView: SCNView {
         rendersContinuously = false
         eye.camera = SCNCamera()
         eye.camera!.fieldOfView = 35
-        let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 900
-        key.simdPosition = SIMD3(0.5, 1, 0); key.simdLook(at: SIMD3(0, 0, -3))
-        eye.addChildNode(key)
+        Studio.expose(eye.camera!)
+        // The key light stays up and to the left of the camera, as if the model sat on a turntable. Its shadow map, like
+        // everything else, is drawn only when the camera moves.
+        let lamp = SCNNode(); lamp.light = SCNLight(); lamp.light!.type = .directional; lamp.light!.intensity = 600
+        lamp.light!.castsShadow = true
+        lamp.light!.automaticallyAdjustsShadowProjection = true
+        lamp.light!.shadowMapSize = CGSize(width: 2048, height: 2048)
+        lamp.light!.shadowSampleCount = 16; lamp.light!.shadowRadius = 9
+        lamp.light!.shadowColor = NSColor(white: 0, alpha: 0.75)
+        lamp.simdPosition = SIMD3(-2.2, 2.6, 0); lamp.simdLook(at: SIMD3(0, 0, -3))
+        eye.addChildNode(lamp)
         show(l)
     }
     required init?(coder: NSCoder) { fatalError("not used") }

@@ -5,8 +5,9 @@ import simd
 
 /// Reads glTF 2.0 files (.gltf and .glb) into flat triangle meshes for the 3D preview.
 /// macOS has no reader for glTF, so this one covers what a preview needs: meshes, the node tree,
-/// and base colors and color textures. Every offset is checked, because the file can be anything.
+/// and materials with their texture maps. Every offset is checked, because the file can be anything.
 public struct GLTFModel: Sendable {
+    /// Colors are linear light, as glTF stores them. Pictures are positions in `images`.
     public struct Material: Sendable {
         public var baseColor = SIMD4<Float>(1, 1, 1, 1)
         public var metallic: Float = 1
@@ -14,8 +15,15 @@ public struct GLTFModel: Sendable {
         public var emissive = SIMD3<Float>(0, 0, 0)
         public var doubleSided = false
         public var blended = false
-        /// The encoded picture (PNG, JPEG and so on) for the base color, if there is one.
-        public var baseColorImage: Data?
+        public var baseColorImage: Int?
+        /// Green is roughness and blue is metalness.
+        public var metallicRoughnessImage: Int?
+        public var normalImage: Int?
+        public var normalScale: Float = 1
+        /// Red is how much surrounding light gets in.
+        public var occlusionImage: Int?
+        public var occlusionStrength: Float = 1
+        public var emissiveImage: Int?
     }
     public struct Mesh: Sendable {
         public var positions: [SIMD3<Float>]
@@ -30,6 +38,8 @@ public struct GLTFModel: Sendable {
     }
     public var meshes: [Mesh] = []
     public var materials: [Material] = []
+    /// The encoded pictures (PNG, JPEG and so on) the materials use, read once each. Nil where one is missing or unreadable.
+    public var images: [Data?] = []
     public var triangles: Int { meshes.reduce(0) { $0 + $1.indices.count / 3 } }
 }
 
@@ -97,9 +107,12 @@ private struct Document: Decodable {
         var translation: [Float]?; var rotation: [Float]?; var scale: [Float]?
     }
     struct Scene: Decodable { var nodes: [Int]? }
-    struct TextureRef: Decodable { var index: Int }
-    struct PBR: Decodable { var baseColorFactor: [Float]?; var baseColorTexture: TextureRef?; var metallicFactor: Float?; var roughnessFactor: Float? }
-    struct Material: Decodable { var pbrMetallicRoughness: PBR?; var emissiveFactor: [Float]?; var doubleSided: Bool?; var alphaMode: String? }
+    struct TextureRef: Decodable { var index: Int; var scale: Float?; var strength: Float? }
+    struct PBR: Decodable { var baseColorFactor: [Float]?; var baseColorTexture: TextureRef?; var metallicRoughnessTexture: TextureRef?; var metallicFactor: Float?; var roughnessFactor: Float? }
+    struct Material: Decodable {
+        var pbrMetallicRoughness: PBR?; var normalTexture: TextureRef?; var occlusionTexture: TextureRef?; var emissiveTexture: TextureRef?
+        var emissiveFactor: [Float]?; var doubleSided: Bool?; var alphaMode: String?
+    }
     struct Texture: Decodable { var source: Int? }
     struct Image: Decodable { var uri: String?; var bufferView: Int? }
 
@@ -129,7 +142,8 @@ private struct Reader {
 
     mutating func model() throws -> GLTFModel {
         var out = GLTFModel()
-        for m in doc.materials ?? [] { out.materials.append(material(m)) }
+        out.images = Array(repeating: nil, count: doc.images?.count ?? 0)
+        for m in doc.materials ?? [] { out.materials.append(material(m, &out.images)) }
         let nodes = doc.nodes ?? []
         let roots: [Int]
         if let s = doc.scenes?[safe: doc.scene ?? 0], let n = s.nodes { roots = n }
@@ -166,7 +180,7 @@ private struct Reader {
         return t * r * s
     }
 
-    private mutating func material(_ m: Document.Material) -> GLTFModel.Material {
+    private mutating func material(_ m: Document.Material, _ images: inout [Data?]) -> GLTFModel.Material {
         var out = GLTFModel.Material()
         let pbr = m.pbrMetallicRoughness
         if let c = pbr?.baseColorFactor, c.count == 4 { out.baseColor = SIMD4(c[0], c[1], c[2], c[3]) }
@@ -175,11 +189,21 @@ private struct Reader {
         if let e = m.emissiveFactor, e.count == 3 { out.emissive = SIMD3(e[0], e[1], e[2]) }
         out.doubleSided = m.doubleSided ?? false
         out.blended = m.alphaMode == "BLEND"
-        if let t = pbr?.baseColorTexture?.index, let s = doc.textures?[safe: t]?.source, let image = doc.images?[safe: s] {
-            // A missing or unreadable picture leaves the plain color, rather than failing the whole model.
-            out.baseColorImage = try? imageData(image)
-        }
+        out.baseColorImage = picture(pbr?.baseColorTexture, &images)
+        out.metallicRoughnessImage = picture(pbr?.metallicRoughnessTexture, &images)
+        out.normalImage = picture(m.normalTexture, &images)
+        out.normalScale = m.normalTexture?.scale ?? 1
+        out.occlusionImage = picture(m.occlusionTexture, &images)
+        out.occlusionStrength = m.occlusionTexture?.strength ?? 1
+        out.emissiveImage = picture(m.emissiveTexture, &images)
         return out
+    }
+
+    /// Reads a texture's picture the first time a material uses it. A missing or unreadable one leaves the plain color, rather than failing the whole model.
+    private mutating func picture(_ t: Document.TextureRef?, _ images: inout [Data?]) -> Int? {
+        guard let t, let s = doc.textures?[safe: t.index]?.source, let image = doc.images?[safe: s] else { return nil }
+        if images[s] == nil { images[s] = try? imageData(image) }
+        return images[s] == nil ? nil : s
     }
 
     private mutating func imageData(_ i: Document.Image) throws -> Data? {
