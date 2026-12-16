@@ -54,14 +54,17 @@ public enum UpdateMachine {
         rules: [
             .on(.check, from: .idle, .upToDate, .failed, to: .checking, do: forget),
             .on(.checkQuietly, from: .idle, to: .checkingQuietly, do: forget),
+            // The daily look while a version is on offer keeps the offer, so a newer release can replace it and a failed look changes nothing.
+            .on(.checkQuietly, from: .available, to: .checkingQuietly),
             .on(.latest, from: .checking, to: .available, if: .init("it is newer than this one", newer), do: remember),
             .on(.latest, from: .checking, to: .upToDate),
             // A quiet check only shows something when there is a version to offer. The window stays closed; the toolbar shows it.
             .on(.latest, from: .checkingQuietly, to: .available, if: .init("it is newer and not skipped") { c, e in
                 if case .latest(let r) = e { newer(c, e) && r.version != c.skipped } else { false } }, do: remember),
-            .on(.latest, from: .checkingQuietly, to: .idle),
+            .on(.latest, from: .checkingQuietly, to: .idle, do: forget),
+            .on(.failed, from: .checkingQuietly, to: .available, if: .init("a version is still on offer") { c, _ in c.release != nil }),
             .on(.failed, from: .checkingQuietly, to: .idle),
-            .on(.check, from: .checkingQuietly, to: .checking),
+            .on(.check, from: .checkingQuietly, to: .checking, do: forget),
             .on(.cancel, from: .checkingQuietly, to: .idle, do: forget),
             .on(.skip, from: .available, to: .idle, do: .init("remember to skip it") { c, _, out in
                 if let v = c.release?.version { out.append(.skip(v)); c = Context(current: c.current, skipped: v) } }),
@@ -71,8 +74,9 @@ public enum UpdateMachine {
             .on(.installed, from: .installing, to: .restarting),
             .on(.failed, from: .checking, .downloading, .installing, to: .failed, do: .init("remember the error") { c, e, _ in if case .failed(let m) = e { c.error = m } }),
             .on(.failed, from: .restarting, to: .failed, do: .init("remember the error") { c, e, _ in if case .failed(let m) = e { c.error = m } }),
-            // Not while installing: the swap can't be stopped halfway.
-            .on(.cancel, from: .checking, .upToDate, .available, to: .idle, do: forget),
+            // Not while installing: the swap can't be stopped halfway. Not on an offer either: Not Now closes the window,
+            // and the toolbar button stays until the user says Update or Skip This Version.
+            .on(.cancel, from: .checking, .upToDate, to: .idle, do: forget),
             .on(.cancel, from: .downloading, .failed, to: .idle, do: forget),
         ])
 }
