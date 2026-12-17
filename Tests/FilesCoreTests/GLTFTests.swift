@@ -39,6 +39,17 @@ private func glb(_ json: String, bin: Data) -> Data {
 }
 
 @Suite struct GLTFReading {
+    @Test func readsEveryTextureMapOnce() throws {
+        let maps = #""textures": [{"source": 0}, {"source": 1}, {"source": 2}], "images": [{"uri": "data:;base64,AQ=="}, {"uri": "data:;base64,Ag=="}, {"uri": "gone.png"}],"#
+        var text = json(uri: "data:;base64," + triangleBytes().base64EncodedString(), extra: maps)
+        text = text.replacingOccurrences(of: #""metallicFactor": 0}}"#, with: #""metallicFactor": 0.5, "baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 1}}, "occlusionTexture": {"index": 1, "strength": 0.75}, "normalTexture": {"index": 0, "scale": 0.8}, "emissiveTexture": {"index": 2}}"#)
+        let m = try GLTF.parse(Data(text.utf8), folder: FileManager.default.temporaryDirectory), a = m.materials[0]
+        #expect(m.images == [Data([1]), Data([2]), nil])
+        #expect(a.baseColorImage == 0 && a.metallicRoughnessImage == 1 && a.occlusionImage == 1 && a.normalImage == 0)
+        #expect(a.occlusionStrength == 0.75 && a.normalScale == 0.8)
+        #expect(a.emissiveImage == nil) // a missing picture leaves the plain color
+    }
+
     @Test func embeddedBuffer() throws {
         let m = try GLTF.parse(Data(json(uri: "data:application/octet-stream;base64," + triangleBytes().base64EncodedString()).utf8), folder: nil)
         #expect(m.meshes.count == 1 && m.triangles == 1)
