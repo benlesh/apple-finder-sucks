@@ -71,7 +71,7 @@ This app is what Finder would be if it were built for the person who keeps three
 
 ### Preview panel
 
-Images, movies, audio, PDFs, documents, code and 3D models, right next to the list. Models (glTF/GLB, USDZ/USD, OBJ, STL, PLY, Collada and Alembic) get a camera you can orbit with a drag, pan with ⌥-drag or a right-drag, and zoom with scroll or pinch. Double-click to reset the view. They sit on a gray backdrop under softbox lighting, with their color, roughness, metal and normal maps. `.env` files, `.envrc` and shell startup files like `.zshrc` get a list of their variables: copy a value, a name or the whole `NAME=value` line in one click. Values that look like passwords or tokens stay hidden until you ask, and a stray space at the end of a value is flagged instead of silently pasted or lost. Choose which kinds open the panel on their own in Settings, or toggle it with <kbd>⌥⌘P</kbd>. <kbd>Space</kbd> is still Quick Look.
+Images, movies, audio, PDFs, documents, code and 3D models, right next to the list. Models (glTF/GLB, USDZ/USD, OBJ, STL, PLY, Collada and Alembic) get a camera you can orbit with a drag, pan with ⌥-drag or a right-drag, and zoom with scroll or pinch. Double-click to reset the view; double-click a picture to open it in its app. Models sit on a gray backdrop under softbox lighting, with their color, roughness, metal and normal maps. `.env` files, `.envrc` and shell startup files like `.zshrc` get a list of their variables: copy a value, a name or the whole `NAME=value` line in one click. Values that look like passwords or tokens stay hidden until you ask, and a stray space at the end of a value is flagged instead of silently pasted or lost. Choose which kinds open the panel on their own in Settings, or toggle it with <kbd>⌥⌘P</kbd>. <kbd>Space</kbd> is still Quick Look.
 
 <p align="center">
   <img src="docs/images/screenshots/code-preview.png" alt="A shell script shown in the preview panel" width="49%">
@@ -128,7 +128,7 @@ Open a folder that's in a Git repository and the window knows:
 
 ### The rest of what you'd expect
 
-Move to Trash with a confirmation that lists what's going (and Undo), rename with <kbd>F2</kbd>, new folder, duplicate, Get Info, multi-select with the usual modifier keys, light and dark mode that follows the system, and every control labeled for VoiceOver.
+Move to Trash with a confirmation that lists what's going (and Undo), rename with <kbd>F2</kbd> or by clicking the name of the selected file, new folder, duplicate, Get Info, multi-select with the usual modifier keys, light and dark mode that follows the system, and every control labeled for VoiceOver.
 
 <p align="center">
   <img src="docs/images/screenshots/trash-confirm.png" alt="A confirmation asking to move 3 items to the Trash, listing them" width="49%">

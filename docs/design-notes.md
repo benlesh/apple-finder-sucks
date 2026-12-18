@@ -117,6 +117,8 @@ Decided later:
 - Toolbar order: back, forward, parent, path, search, views, sort, Terminal, Claude, Codex, preview
 - Sidebar order: Favorites, Locations (with eject buttons), Saved searches, Trash
 - F2 renames. Return is not decided: it renames in Finder and opens in many other file managers
+- Clicking the name of the one selected file renames it after a double-click's length, as in Finder. Only the name text counts, not the icon or the space beside it, and only in the focused list of the key window, so a click that brings the window forward never renames
+- Double-clicking a picture in the preview panel opens it in its app. Other previews keep their double-click (selecting text, 3D view reset)
 
 ## Accessibility and hover text
 

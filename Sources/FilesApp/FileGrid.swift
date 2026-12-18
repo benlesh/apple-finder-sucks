@@ -22,6 +22,7 @@ struct FileGrid: NSViewRepresentable {
         private var version = -1, mode = ViewMode.medium, shown: Set<String> = [], cut: Set<String> = [], git: GitInfo?
         private(set) var sections: [FileSection] = []
         private var oldName = ""
+        lazy var clickRename = ClickToRename { [weak self] in self?.renameClicked($0) }
         init(_ m: WindowModel, _ t: BrowserTab) { model = m; tab = t }
 
         func makeView() -> NSScrollView {
@@ -112,6 +113,19 @@ struct FileGrid: NSViewRepresentable {
             return ContextMenu(model).build(hasSelection: false)
         }
 
+        /// The file whose name a press is on, when that file is already the only one selected.
+        func nameUnder(_ e: NSEvent) -> String? {
+            guard ClickToRename.plainClick(e, in: grid), tab.naming.state == .idle else { return nil }
+            let at = grid.convert(e.locationInWindow, from: nil)
+            guard let p = grid.indexPathForItem(at: at), let i = item(p), tab.selection == [i.path], let v = grid.item(at: p) as? GridItem,
+                  v.label.isOnText(grid.convert(at, to: v.label)) else { return nil }
+            return i.path
+        }
+        private func renameClicked(_ path: String) {
+            guard tab.selection == [path], tab.naming.state == .idle, model.tab === tab, grid.window?.isKeyWindow == true else { return }
+            FileActions(model: model).beginRename()
+        }
+
         private func beginRename() {
             let path = tab.naming.context.path
             guard tab.naming.state == .waitingForRow, let p = indexPath(path), let v = grid.item(at: p) as? GridItem else { return }
@@ -174,6 +188,8 @@ struct FileGrid: NSViewRepresentable {
         override func mouseDown(with e: NSEvent) {
             let hit = indexPathForItem(at: convert(e.locationInWindow, from: nil))
             pressed = nil
+            // Asked before anything handles the press, while the selection is still what it was.
+            coordinator?.clickRename.pressed(coordinator?.nameUnder(e))
             if e.clickCount == 2, hit != nil, let c = coordinator { FileActions(model: c.model).open(c.tab.selectedItems); return }
             // Shift-click selects everything from the last plain click to here, in reading order.
             if let hit, e.modifierFlags.contains(.shift) {
@@ -188,20 +204,23 @@ struct FileGrid: NSViewRepresentable {
             if let hit, selectionIndexPaths.count > 1, selectionIndexPaths.contains(hit), e.modifierFlags.intersection([.command, .control]).isEmpty { pressed = hit }
             super.mouseDown(with: e)
             coordinator?.selectionChanged()
+            coordinator?.clickRename.afterPress()
         }
         override func mouseUp(with e: NSEvent) {
             super.mouseUp(with: e)
+            coordinator?.clickRename.released()
             if let p = pressed, selectionIndexPaths.contains(p) { selectionIndexPaths = [p]; coordinator?.selectionChanged() }
             pressed = nil
         }
         override func beginDraggingSession(with items: [NSDraggingItem], event: NSEvent, source: any NSDraggingSource) -> NSDraggingSession {
-            pressed = nil
+            pressed = nil; coordinator?.clickRename.cancel()
             return super.beginDraggingSession(with: items, event: event, source: source)
         }
         override func selectAll(_ sender: Any?) { super.selectAll(sender); coordinator?.selectionChanged() }
         override func menu(for e: NSEvent) -> NSMenu? { coordinator?.rightClicked(indexPathForItem(at: convert(e.locationInWindow, from: nil))) }
 
         override func keyDown(with e: NSEvent) {
+            coordinator?.clickRename.cancel()
             guard let c = coordinator else { return super.keyDown(with: e) }
             if handleFileKey(e, c.model) { return }
             if let s = e.charactersIgnoringModifiers, let ch = s.unicodeScalars.first, e.modifierFlags.intersection([.command, .control, .option]).isEmpty,

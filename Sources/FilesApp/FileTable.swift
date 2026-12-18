@@ -26,6 +26,7 @@ struct FileTable: NSViewRepresentable {
         private let table = TableView()
         private var version = -1, shownSelection: Set<String> = [], cut: Set<String> = [], sort: SortSpec?, git: GitInfo?
         private var syncing = false, oldName = ""
+        lazy var clickRename = ClickToRename { [weak self] in self?.renameClicked($0) }
 
         init(_ m: WindowModel, _ t: BrowserTab) { model = m; tab = t }
 
@@ -121,6 +122,21 @@ struct FileTable: NSViewRepresentable {
             if !s.isEmpty { for (n, r) in rows.enumerated() { if case .item(let i) = r, s.contains(i.path) { set.insert(n) } } }
             table.selectRowIndexes(set, byExtendingSelection: false)
             syncing = false
+        }
+
+        /// The file whose name a press is on, when that file is already the only one selected.
+        func nameUnder(_ e: NSEvent) -> String? {
+            guard ClickToRename.plainClick(e, in: table), tab.naming.state == .idle else { return nil }
+            let at = table.convert(e.locationInWindow, from: nil), row = table.row(at: at), col = table.column(at: at)
+            guard row >= 0, row < rows.count, col >= 0, table.tableColumns[col].identifier.rawValue == SortField.name.rawValue,
+                  case .item(let i) = rows[row], tab.selection == [i.path],
+                  let cell = table.view(atColumn: col, row: row, makeIfNecessary: false) as? Cell,
+                  cell.label.isOnText(table.convert(at, to: cell.label)) else { return nil }
+            return i.path
+        }
+        private func renameClicked(_ path: String) {
+            guard tab.selection == [path], tab.naming.state == .idle, model.tab === tab, table.window?.isKeyWindow == true else { return }
+            FileActions(model: model).beginRename()
         }
 
         @objc private func doubleClick() {
@@ -276,7 +292,19 @@ struct FileTable: NSViewRepresentable {
 
     final class TableView: NSTableView {
         weak var coordinator: Coordinator?
-        override func keyDown(with e: NSEvent) { if let c = coordinator, handleFileKey(e, c.model) { return }; super.keyDown(with: e) }
+        override func keyDown(with e: NSEvent) { coordinator?.clickRename.cancel(); if let c = coordinator, handleFileKey(e, c.model) { return }; super.keyDown(with: e) }
+        override func mouseDown(with e: NSEvent) {
+            // Asked before the table handles the press, while the selection is still what it was.
+            coordinator?.clickRename.pressed(coordinator?.nameUnder(e))
+            super.mouseDown(with: e)
+            coordinator?.clickRename.afterPress()
+        }
+        override func mouseUp(with e: NSEvent) { super.mouseUp(with: e); coordinator?.clickRename.released() }
+        override func rightMouseDown(with e: NSEvent) { coordinator?.clickRename.cancel(); super.rightMouseDown(with: e) }
+        override func beginDraggingSession(with items: [NSDraggingItem], event: NSEvent, source: any NSDraggingSource) -> NSDraggingSession {
+            coordinator?.clickRename.cancel()
+            return super.beginDraggingSession(with: items, event: event, source: source)
+        }
         override func menu(for e: NSEvent) -> NSMenu? { coordinator?.rightClicked(row: row(at: convert(e.locationInWindow, from: nil))) }
     }
 }
