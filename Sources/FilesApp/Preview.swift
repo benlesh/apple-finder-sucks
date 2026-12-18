@@ -24,7 +24,7 @@ struct PreviewPanel: View {
     }
     private func one(_ i: FileItem) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            PreviewContent(item: i, height: [.pdf, .code, .document, .model, .other].contains(i.kind) ? 340 : 184, seed: seed(i))
+            PreviewContent(item: i, height: [.pdf, .code, .document, .model, .other].contains(i.kind) ? 340 : 184, seed: seed(i), open: { FileActions(model: model).open([i]) })
             VStack(alignment: .leading, spacing: 2) {
                 Text(i.name).font(.system(size: 15, weight: .semibold)).textSelection(.enabled)
                 Text(i.kindName + (i.size.map { ", " + Format.size($0) } ?? "")).foregroundStyle(.secondary)
@@ -96,6 +96,8 @@ struct PreviewContent: View {
     let height: CGFloat
     /// What to find in the text as soon as it shows.
     var seed: TextQuery? = nil
+    /// Opens the file in its app. Double-clicking a picture does it.
+    var open: (() -> Void)? = nil
     @State private var text: String?
     /// For real files: nil while a worker thread reads the file.
     @State private var load: TextLoad?
@@ -137,9 +139,17 @@ struct PreviewContent: View {
             text = await AppState.shared.source.text(item.path)
         }
     }
-    private var system: some View { SystemPreview(path: item.path).frame(maxWidth: .infinity).frame(height: max(height, 240)) }
+    /// Only pictures open on a double-click. Other previews use it themselves, to select text or play a movie.
+    private var opensOnDoubleClick: (() -> Void)? { item.kind == .image ? open : nil }
+    private var system: some View { SystemPreview(path: item.path, onDoubleClick: opensOnDoubleClick).frame(maxWidth: .infinity).frame(height: max(height, 240)) }
     private var symbol: some View { Image(nsImage: Artwork.icon(item)).resizable().scaledToFit().frame(maxWidth: 128, maxHeight: 128).accessibilityHidden(true).frame(maxWidth: .infinity).frame(height: min(height, 184)) }
-    private var picture: some View { Image(nsImage: Artwork.best(item)).resizable().scaledToFit().clipShape(.rect(cornerRadius: 9)).frame(maxWidth: .infinity).accessibilityLabel("Preview of \(item.name)") }
+    private var picture: some View {
+        let open = opensOnDoubleClick
+        return Image(nsImage: Artwork.best(item)).resizable().scaledToFit().clipShape(.rect(cornerRadius: 9))
+            .onTapGesture(count: 2) { open?() }.help(open == nil ? "" : "Double-click to open \(item.name)")
+            .frame(maxWidth: .infinity).accessibilityLabel("Preview of \(item.name)")
+            .accessibilityAction(named: "Open") { open?() }
+    }
     private var page: some View {
         VStack(spacing: 8) {
             let lines = (text ?? "").split(separator: "\n").map(String.init)
@@ -166,16 +176,39 @@ struct PreviewContent: View {
 /// The system's own preview, with its players and page controls.
 private struct SystemPreview: NSViewRepresentable {
     let path: String
+    /// Called for a double-click anywhere on the preview, instead of the preview handling it.
+    var onDoubleClick: (() -> Void)? = nil
+
+    /// The preview view takes its own clicks, so a double-click is caught on its way to the window.
+    @MainActor final class Coordinator {
+        weak var view: NSView?
+        var action: (() -> Void)?
+        var monitor: Any?
+        func watch() {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in
+                guard e.clickCount == 2, let self, let action = self.action, let v = self.view, let w = v.window, e.window === w, !v.isHiddenOrHasHiddenAncestor,
+                      v.bounds.contains(v.convert(e.locationInWindow, from: nil)) else { return e }
+                action()
+                return nil
+            }
+        }
+        func stop() { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeNSView(context: Context) -> QLPreviewView {
         let v = QLPreviewView(frame: .zero, style: .compact)!
         v.autostarts = false; v.shouldCloseWithWindow = false
+        context.coordinator.view = v; context.coordinator.watch()
         return v
     }
     func updateNSView(_ v: QLPreviewView, context: Context) {
         let url = NSURL(fileURLWithPath: path)
         if (v.previewItem as? NSURL) != url { v.previewItem = url }
+        context.coordinator.action = onDoubleClick
+        v.toolTip = onDoubleClick == nil ? nil : "Double-click to open \((path as NSString).lastPathComponent)"
     }
-    static func dismantleNSView(_ v: QLPreviewView, coordinator: ()) { v.close() }
+    static func dismantleNSView(_ v: QLPreviewView, coordinator: Coordinator) { coordinator.stop(); v.close() }
 }
 
 /// Looks and behaves like a player, but there is no sound or video behind sample files.
@@ -249,7 +282,7 @@ private struct Player: View {
             let items = model.tab.selectedItems
             VStack(spacing: 14) {
                 if let i = items.first {
-                    PreviewContent(item: i, height: 500).id(i.path).frame(maxHeight: .infinity)
+                    PreviewContent(item: i, height: 500, open: { FileActions(model: model).open([i]) }).id(i.path).frame(maxHeight: .infinity)
                     Text(items.count > 1 ? "\(i.name) and \(items.count - 1) more" : i.name).font(.system(size: 13, weight: .medium))
                 } else { Text("Nothing selected").foregroundStyle(.secondary) }
             }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
