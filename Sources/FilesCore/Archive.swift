@@ -134,7 +134,8 @@ struct ArchiveOutput {
         if all.contains("unrecognized archive format") || all.contains("mtree") || all.contains("not in gzip format") { return .notAnArchive(name) }
         // For a RAR with a password that still shows its names, the tool only complains about odd data.
         if name.lowercased().hasSuffix(".rar") { return .damaged(name, reason: "It can be damaged, protected with a password, or packed in a way macOS can\u{2019}t read.") }
-        return .damaged(name, reason: reason)
+        // The older zip encryption checks so little that one wrong password in 256 looks right until the data makes no sense.
+        return .damaged(name, reason: prompts > 0 ? reason + " The password can also be wrong." : reason)
     }
     var problemCompressing: ArchiveError { errors.contains { $0.lowercased().contains("no space left") } ? .noRoom : .notCompressed(reason: reason) }
 }

@@ -47,6 +47,8 @@ import Testing
         #expect(o.prompts == 3 && o.reason == "./two.txt: Incorrect passphrase.", "\(o.reason)")
         var locked = ArchiveOutput(); locked.hear(Data("bsdtar: The archive header is encrypted, but currently not supported\n".utf8))
         #expect(locked.problem(extracting: "a.7z") == .lockedFormat("a.7z"))
+        var unsure = ArchiveOutput(); unsure.hear(Data("Enter passphrase:a.txt: ZIP bad CRC: Unknown error: -1\n".utf8))
+        #expect(unsure.problem(extracting: "a.zip") == .damaged("a.zip", reason: "a.txt: ZIP bad CRC. The password can also be wrong."))
     }
 }
 
