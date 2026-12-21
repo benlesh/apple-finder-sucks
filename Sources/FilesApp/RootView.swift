@@ -91,6 +91,8 @@ struct StatusBar: View {
         HStack(spacing: 16) {
             Text(summary(tab)).lineLimit(1)
             Spacer()
+            ForEach(model.archives.prefix(2)) { ArchiveProgress(job: $0) }
+            if model.archives.count > 2 { Text("and \(model.archives.count - 2) more") }
             if tab.search == nil, tab.viewMode.isGrid {
                 HStack(spacing: 6) {
                     Image(systemName: "photo").font(.system(size: 9)).accessibilityHidden(true)

@@ -32,7 +32,7 @@ struct PreviewPanel: View {
             Details(item: i)
             Flow(spacing: 8) {
                 let a = FileActions(model: model)
-                Button("Open") { a.open([i]) }
+                if Archive.canExtract(i) { Button("Extract") { a.extract([i]) } } else { Button("Open") { a.open([i]) } }
                 if model.tab.search != nil { Button("Show in folder") { a.showInFolder(i) } } else { Button("Share") { a.notYet("Sharing") } }
                 Button("Copy path") { a.copyPath() }
             }

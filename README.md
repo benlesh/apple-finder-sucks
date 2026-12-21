@@ -79,6 +79,14 @@ Images, movies, audio, PDFs, documents, code and 3D models, right next to the li
   <br><sub>Code preview · movie preview in dark mode</sub>
 </p>
 
+### Zip, RAR and 7-Zip, without another app
+
+- **Extract** zip, RAR, 7z, tar (also `.tar.gz`, `.tar.bz2` and `.tar.xz`), gz, bz2, xz, cab, lha and cpio files: double-click one, press <kbd>Return</kbd>, or choose Extract in the right-click menu, also for several at once. One item comes out as itself; more than one goes in a folder named after the archive. Zip files with a password ask for it.
+- **Compress** a file, a folder or any selection into a zip, or choose 7z or `.tar.gz` under Compress As. No `.DS_Store` or `__MACOSX` clutter for the people you send it to.
+- Nothing shows up until it's complete, nothing is ever replaced, the status bar shows progress with a stop button, and <kbd>⌘Z</kbd> takes it back.
+
+It uses the archive tool built into macOS, which can't open RAR and 7z files with a password, or archives split into several parts. See [docs/archives.md](docs/archives.md).
+
 ### Search that finds your stuff
 
 Spotlight skips dot files and most project files. (In one measured folder it found 2,653 of 216,063 `package.json` files.) This app reads the disk itself: names and contents together, dot files included, with filters as chips you can remove, or typed right into the search as `kind:pdf modified:thisweek -draft` ([the query language](docs/search-queries.md)). Results show up right in the tab as a page in its history, so Back returns to the folder you searched from and Forward brings the results back.
@@ -261,6 +269,7 @@ The app has no accounts, no analytics and no telemetry. Here is everything it do
 | Reads, moves, renames and trashes your files | Only when you do it | It's a file manager. Deleting goes to the Trash (and can be undone), except **Empty Trash**, which asks first |
 | Asks macOS for access to Desktop, Documents, Downloads, drives and cloud folders | The first time you open one | macOS requires it. Full Disk Access is optional and only needed to list the Trash |
 | Runs `git` in folders that are Git repositories | When you browse them | To show branches and changes. Looking never runs the repository's hooks or programs; Git actions that change things run only when you click them |
+| Runs macOS's own `bsdtar` and `gunzip` | When you extract or compress | They do the work, on your Mac. The original files and archives stay |
 | Asks `api.github.com` for the latest release of this app | About once a day, and when you choose Check for Updates | Updates. Can be turned off |
 | Asks GitHub or GitLab which pull request a commit belongs to | Only when you right-click a file in a repository with a GitHub or GitLab remote | The **View in Pull Request** item. It uses your `gh` sign-in if you have one, and remembers the answer for a minute |
 | Adds a comment and one line to the shell settings files you pick (`~/.zshrc`, `~/.bashrc`, your bash login file) | Only if you tick them and click Apply: when it asks, the first time it opens from Applications, or in Install Terminal Integration | So `open <folder>` in Terminal opens here. Untick it and it's removed |
@@ -338,12 +347,13 @@ More reading:
 - [docs/design-notes.md](docs/design-notes.md): status, decisions and what's next
 - [docs/research.md](docs/research.md): why macOS won't hand over folders, and what other projects found
 - [docs/search-queries.md](docs/search-queries.md): what you can type into a search
+- [docs/archives.md](docs/archives.md): what can be extracted and made, and how
 - [docs/installer.md](docs/installer.md): how the app installs itself
 - [docs/updates.md](docs/updates.md): how updates and releases work
 
 ## Roadmap
 
-**Done:** real files, tabs, four views, thumbnails, preview panel, path editing, sorting and grouping, favorites and drives, search, the Git menu, diff, history, blame, `open` from the terminal, the self-installer, updates, the `finder-sucks` command, and hiding Finder.
+**Done:** real files, tabs, four views, thumbnails, preview panel, path editing, sorting and grouping, favorites and drives, search, the Git menu, diff, history, blame, extracting and compressing archives, `open` from the terminal, the self-installer, updates, the `finder-sucks` command, and hiding Finder.
 
 **Next:**
 

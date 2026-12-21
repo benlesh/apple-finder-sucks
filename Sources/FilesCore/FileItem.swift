@@ -30,7 +30,7 @@ public enum FileKind: String, Codable, CaseIterable, Sendable {
         (.spreadsheet, ["xlsx", "xls", "csv", "numbers"]),
         (.code, ["swift", "js", "ts", "tsx", "jsx", "json", "sh", "py", "rs", "go", "html", "css", "yml", "yaml", "toml"]),
         (.model, ["gltf", "glb", "obj", "stl", "ply", "usdz", "usd", "usda", "usdc", "fbx", "dae", "abc", "scn"]),
-        (.archive, ["zip", "gz", "tar", "tgz", "7z"]),
+        (.archive, ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz", "tbz2", "xz", "txz", "cab", "lha", "lzh", "cpio"]),
         (.diskImage, ["dmg", "iso"]),
     ]
     private static let byExtension = Dictionary(extensionTable.flatMap { k, exts in exts.map { ($0, k) } }, uniquingKeysWith: { a, _ in a })

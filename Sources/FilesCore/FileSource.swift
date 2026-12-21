@@ -79,6 +79,10 @@ public protocol FileSource: Sendable {
     func rename(_ path: String, to name: String) async throws -> String
     func duplicate(_ paths: [String]) async throws -> [String]
     func transfer(_ paths: [String], to folder: String, copy: Bool) async throws -> [Transfer]
+    /// Extracts an archive into the folder it is in, and returns what came out: its one item, or a new folder with all of them.
+    func extract(_ path: String, password: String?, progress: @escaping ArchiveTool.Progress) async throws -> String
+    /// Makes one archive of files and folders, in `folder`.
+    func compress(_ paths: [String], in folder: String, as format: ArchiveFormat, progress: @escaping ArchiveTool.Progress) async throws -> String
     func trash(_ paths: [String]) async throws -> [TrashedItem]
     func restore(_ items: [TrashedItem]) async throws
     func emptyTrash() async throws

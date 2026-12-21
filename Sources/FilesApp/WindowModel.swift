@@ -21,6 +21,8 @@ import StateMachine
     let gitPanel = GitPanelMachine.Runner(GitPanelMachine.machine, context: .init())
     let history = GitHistoryMachine.Runner(GitHistoryMachine.machine, context: .init())
     private let noticeBar = NoticeMachine.Runner(NoticeMachine.machine, context: .init())
+    /// Archives being made or extracted, shown at the bottom of the window until they are done.
+    var archives: [ArchiveJob] = []
     @ObservationIgnored var closedTabs: [String] = []
     @ObservationIgnored weak var window: NSWindow?
 

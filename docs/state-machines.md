@@ -24,6 +24,7 @@ Anything with more than a simple on and off goes in a finite state machine, in t
 | Naming a file | New Folder and Rename |
 | Path and search bar | Typing a path or a search, suggestions, errors |
 | File job | Ask, do it, show an error. One per change to files |
+| Archive | Extracting archives one after the other, or making one: progress, passwords, errors, stopping |
 | Dragging a tab | Reorder, pull out, carry a window |
 | Side panel | Preview open, closed or automatic |
 | App update | Check for Updates, or a quiet daily check: ask, download, install, restart |

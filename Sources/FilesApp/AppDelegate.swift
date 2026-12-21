@@ -25,6 +25,7 @@ import FilesCore
     }
     func applicationDidBecomeActive(_ n: Notification) { AppState.shared.findTools(); AppState.shared.reloadSearches() }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows v: Bool) -> Bool { if !v { newWindow() }; return true }
+    func applicationWillTerminate(_ n: Notification) { ArchiveTool.stopAll() }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
 
@@ -58,7 +59,7 @@ import FilesCore
             e("New Tab", "t", #selector(newTab)), e("New Window", "n", #selector(newWindow)), e("New Folder", "n", #selector(newFolder), [.command, .shift]), line,
             e("Open", down, #selector(openItems)), e("Open in New Tab", "\r", #selector(openInTab)), e("Open Terminal Here", "t", #selector(terminal), [.command, .control]),
             e("Open Claude Here", "", #selector(claude)), e("Open Codex Here", "", #selector(codex)), line,
-            e("Quick Look", "y", #selector(quickLook)), e("Get Info", "i", #selector(getInfo)), e("Rename", "", #selector(renameItem)), e("Duplicate", "d", #selector(duplicateItems)), e("Add to Favorites", "t", #selector(addFavorite), [.command, .control, .shift]), line,
+            e("Quick Look", "y", #selector(quickLook)), e("Get Info", "i", #selector(getInfo)), e("Rename", "", #selector(renameItem)), e("Duplicate", "d", #selector(duplicateItems)), e("Compress", "", #selector(compressItems)), e("Extract", "", #selector(extractItems)), e("Add to Favorites", "t", #selector(addFavorite), [.command, .control, .shift]), line,
             e("Move to Trash", "\u{8}", #selector(trashItems)), e("Empty Trash\u{2026}", "\u{8}", #selector(emptyTrash), [.command, .shift]), line,
             e("Close Tab", "w", #selector(closeTab)), e("Close Window", "w", #selector(NSWindow.performClose(_:)), [.command, .shift]), e("Reopen Closed Tab", "t", #selector(reopenTab), [.command, .shift])])
         _ = add("Edit", [
@@ -94,7 +95,8 @@ import FilesCore
         let tab = model.tab, some = !tab.selection.isEmpty, folder = tab.search == nil
         switch a {
         case #selector(openItems), #selector(openInTab), #selector(trashItems): return some && !typing
-        case #selector(quickLook), #selector(getInfo), #selector(duplicateItems), #selector(addFavorite), #selector(copy(_:)), #selector(cut(_:)): return some
+        case #selector(quickLook), #selector(getInfo), #selector(duplicateItems), #selector(compressItems), #selector(addFavorite), #selector(copy(_:)), #selector(cut(_:)): return some
+        case #selector(extractItems): return some && tab.selectedItems.allSatisfy(Archive.canExtract)
         case #selector(renameItem): return tab.selection.count == 1
         case #selector(paste(_:)): return folder && AppState.shared.clipboard != nil
         case #selector(newFolder), #selector(sortAndGroup): return folder
@@ -128,6 +130,8 @@ import FilesCore
     @objc func getInfo() { files?.getInfo() }
     @objc func renameItem() { files?.beginRename() }
     @objc func duplicateItems() { files?.duplicate() }
+    @objc func compressItems() { files?.compress() }
+    @objc func extractItems() { files?.extract() }
     @objc func addFavorite() { files?.addFavorites() }
     @objc func trashItems() { files?.trash() }
     @objc func emptyTrash() { files?.emptyTrash() }
