@@ -95,6 +95,7 @@ import FilesLogic
         await wait(); save(w, "09-rename", out); w.makeFirstResponder(nil); await wait(200)
         m.tab.selection = Set(m.tab.visibleItems.prefix(3).map(\.path)); FileActions(model: m).trash()
         await wait(1000); if let s = w.attachedSheet { save(s, "10-trash", out); w.endSheet(s) }
+        await wait(); await archives(m, w, out)
         var q = SearchQuery(folder: h); q.terms = [.init("invoice")]; q.modified = .age(.less, 1, .year)
         m.startSearch(q); await wait(1000); if let i = m.tab.search?.hits.first { m.tab.selection = [i.id] }
         await wait(); save(w, "11-search", out); m.leaveSearch()

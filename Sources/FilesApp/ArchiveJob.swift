@@ -85,8 +85,11 @@ struct ArchiveProgress: View {
     var body: some View {
         HStack(spacing: 7) {
             Text(job.title).lineLimit(1)
-            ProgressView(value: Double(job.percent), total: 100).progressViewStyle(.linear).controlSize(.small).frame(width: 90)
-                .accessibilityLabel(job.title).accessibilityValue("\(job.percent) percent")
+            // Drawn here, because the standard bar slides to each new value and stays far behind the number. VoiceOver still gets the standard one.
+            Capsule().fill(Color.primary.opacity(0.14)).frame(width: 90, height: 5)
+                .overlay(alignment: .leading) { Capsule().fill(Color.accentColor).frame(width: 90 * Double(job.percent) / 100) }
+                .clipShape(Capsule())
+                .accessibilityRepresentation { ProgressView(value: Double(job.percent), total: 100).accessibilityLabel(job.title).accessibilityValue("\(job.percent) percent") }
             Text("\(job.percent)%").frame(width: 34, alignment: .trailing).accessibilityHidden(true)
             Button { job.stop() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 12)).contentShape(Rectangle()) }
                 .buttonStyle(.plain).help("Stop").accessibilityLabel("Stop: \(job.title)")

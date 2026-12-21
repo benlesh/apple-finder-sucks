@@ -13,7 +13,8 @@ public enum ArchiveTool {
         let name = (archive as NSString).lastPathComponent, size = Double(max(1, Self.size(archive)))
         if Archive.isSingleFile(name) { return try await expand(archive, into: folder, size: size, progress: progress) }
         // Mac details such as tags come along. Locks, owners and special permissions don't.
-        let out = try await run(bsdtar, ["-x", "--mac-metadata", "--no-same-owner", "--no-same-permissions", "--no-fflags", "--no-acls", "-f", archive, "-C", folder], password: password) { progress(Double($0) / size) }
+        // --no-same-permissions also turns the Mac details off, so --mac-metadata has to come after it.
+        let out = try await run(bsdtar, ["-x", "--no-same-owner", "--no-same-permissions", "--no-fflags", "--no-acls", "--mac-metadata", "-f", archive, "-C", folder], password: password) { progress(Double($0) / size) }
         if out.output.prompts > (password == nil ? 0 : 1) { throw ArchiveError.needsPassword(wrong: password != nil) }
         guard out.status == 0 else { throw out.output.problem(extracting: name) }
     }
@@ -146,7 +147,11 @@ public enum ArchiveTool {
         defer { posix_spawn_file_actions_destroy(&files); posix_spawnattr_destroy(&attributes) }
         for (from, to) in [(input, 0), (output, 1), (errors, 2)] as [(Int32, Int32)] { posix_spawn_file_actions_adddup2(&files, from, to) }
         // Nothing else the app has open goes along.
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT))
+        // The threads this runs on block most signals, and a new program starts with the same ones blocked. It has to hear SIGINFO and SIGTERM.
+        var none = sigset_t(), every = sigset_t()
+        sigemptyset(&none); sigfillset(&every)
+        posix_spawnattr_setsigmask(&attributes, &none); posix_spawnattr_setsigdefault(&attributes, &every)
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF))
         // Names with accents need a UTF-8 language. Apps opened from the Dock have none set.
         let env = ["LC_ALL=en_US.UTF-8", "PATH=/usr/bin:/bin", "TMPDIR=" + NSTemporaryDirectory()]
         var argv: [UnsafeMutablePointer<CChar>?] = ([tool] + args).map { strdup($0) } + [nil], envp: [UnsafeMutablePointer<CChar>?] = env.map { strdup($0) } + [nil]

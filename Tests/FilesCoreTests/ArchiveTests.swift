@@ -115,7 +115,8 @@ import Testing
         #expect(try await extract("/out/r.rar") == "/out/hello.txt"); #expect(read("out/hello.txt") == String(repeating: "hello from rar\n", count: 200))
     }
     @Test(arguments: ["zipcrypt", "aes256"]) func passwords(_ kind: String) async throws {
-        #expect(try sh("/usr/bin/bsdtar", "-c", "--format", "zip", "--options", "zip:encryption=\(kind)", "--passphrase", "caf\u{E9} 1", "-f", root + "/out/p.zip", "docs") == 0)
+        // The shell writes the \u{E9}: `Process` would hand it over as an e and a separate accent, which is another password.
+        #expect(try sh("/bin/sh", "-c", #"exec /usr/bin/bsdtar -c --format zip --options "zip:encryption=$1" --passphrase "$(printf 'caf\303\251 1')" -f "$2" docs"#, "sh", kind, root + "/out/p.zip") == 0)
         await #expect(throws: ArchiveError.needsPassword(wrong: false)) { try await extract("/out/p.zip") }
         await #expect(throws: ArchiveError.needsPassword(wrong: true)) { try await extract("/out/p.zip", "nope") }
         #expect(names("/out") == ["p.zip"], "a wrong password leaves nothing")
@@ -158,7 +159,11 @@ import Testing
         await #expect(throws: ArchiveError.cantWrite("out")) { try await extract("/out/docs.zip") }
     }
     @Test func progressAndStopping() async throws {
-        #expect(fm.createFile(atPath: root + "/in/big", contents: nil) && truncate(root + "/in/big", 3_000_000_000) == 0)
+        // Real data, a few seconds of work. bsdtar says nothing while it goes through the empty parts of a file made with truncate.
+        #expect(fm.createFile(atPath: root + "/in/big", contents: nil))
+        let piece = Data((0..<1_000_000).map { _ in UInt8.random(in: 0...255) }), big = try #require(FileHandle(forWritingAtPath: root + "/in/big"))
+        for _ in 0..<400 { try big.write(contentsOf: piece) }
+        try big.close()
         let seen = Seen(), folder = root
         let work = Task { try await disk.compress([folder + "/in/big"], in: folder + "/out", as: .zip) { seen.add($0) } }
         for _ in 0..<200 where seen.last == 0 { try await Task.sleep(for: .milliseconds(50)) }
