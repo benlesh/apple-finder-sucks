@@ -45,6 +45,24 @@ import FilesLogic
         print("wrote \(name)")
     }
 
+    /// Compressing, extracting and the password question, in the Downloads of the sample disk. Leaves it as it was.
+    private static func archives(_ m: WindowModel, _ w: NSWindow, _ out: URL) async {
+        let a = FileActions(model: m)
+        func choose(_ names: String...) { m.tab.selection = Set(m.tab.visibleItems.filter { names.contains($0.name) }.map(\.path)) }
+        func idle() async { for _ in 0..<40 where !m.archives.isEmpty { await wait(100) }; await wait() }
+        choose("receipts", "budget-2027.xlsx", "standup-notes.md"); a.compress(); await wait(600); save(w, "25-compressing", out)
+        await idle(); save(w, "25-compressed", out)
+        choose("photo-export.zip"); a.extract(); await wait(600); save(w, "25-extracting", out)
+        await idle(); save(w, "25-extracted", out)
+        for wrong in [false, true] {
+            ArchiveJob.passwordAlert("photo-export.zip", wrong: wrong).beginSheetModal(for: w) { _ in }; await wait(1000)
+            if let s = w.attachedSheet { save(s, wrong ? "25-password-wrong" : "25-password", out); w.endSheet(s) }
+            await wait()
+        }
+        m.window?.undoManager?.undo(); await wait(); m.window?.undoManager?.undo(); await wait()
+        m.tab.selection = []
+    }
+
     private static func all(_ out: URL) async {
         let h = AppState.shared.source.home
         func open(_ paths: [String], dark: Bool = false) -> (WindowModel, NSWindow) {

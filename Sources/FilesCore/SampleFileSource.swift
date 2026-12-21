@@ -14,6 +14,10 @@ public actor SampleFileSource: FileSource {
     private var places: [Location] = []
     private var listeners: [UUID: AsyncStream<Set<String>>.Continuation] = [:]
     private var bigFolderReady = false
+    /// What went into the archives made here, so they can be extracted again.
+    private var packed: [String: [(FileItem, String?)]] = [:]
+    /// The password of any sample archive with "locked" in its name.
+    public static let password = "sample"
     private let now: Date
 
     public init(now: Date = Date()) {
@@ -161,9 +165,7 @@ public actor SampleFileSource: FileSource {
     /// "Notes.txt" becomes "Notes 2.txt" when the name is taken.
     private func freeName(_ name: String, in folder: String) -> String {
         guard items[folder + "/" + name] != nil else { return name }
-        let ns = name as NSString
-        let hasExt = !ns.pathExtension.isEmpty && !ns.deletingPathExtension.isEmpty
-        let base = hasExt ? ns.deletingPathExtension : name, ext = hasExt ? "." + ns.pathExtension : ""
+        let (base, ext) = Archive.split(name)
         var n = 2
         while items["\(folder)/\(base) \(n)\(ext)"] != nil { n += 1 }
         return "\(base) \(n)\(ext)"
@@ -245,6 +247,43 @@ public actor SampleFileSource: FileSource {
         }
         notify(Set(paths.map { ($0 as NSString).deletingLastPathComponent } + [folder]))
         return out
+    }
+
+    /// Pretends to work for a second, so there is some progress to see.
+    private func pretend(_ progress: ArchiveTool.Progress) async throws {
+        for n in 1...20 { try await Task.sleep(for: .milliseconds(50)); progress(Double(n) / 20) }
+    }
+    public func extract(_ path: String, password: String?, progress: @escaping ArchiveTool.Progress) async throws -> String {
+        guard let archive = items[path] else { throw FileSourceError.notFound(path) }
+        if archive.name.contains("locked"), password != Self.password { throw ArchiveError.needsPassword(wrong: password != nil) }
+        try await pretend(progress)
+        let folder = archive.parent, base = Archive.split(archive.name).base
+        // Archives that came with the sample disk hold a few made-up files.
+        let inside = packed[path] ?? (1...4).map { n in (FileItem(path: "photo-\(n).jpg", isDirectory: false, size: 2_400_000, modified: archive.modified, details: ["art": String(n)]), nil) }
+        let tops = Set(inside.map { ($0.0.path as NSString).pathComponents[0] }), alone = tops.count == 1 ? tops.first : nil
+        let made = folder + "/" + freeName(alone ?? base, in: folder)
+        if alone == nil { items[made] = FileItem(path: made, isDirectory: true, size: inside.compactMap(\.0.size).reduce(0, +), modified: Date()); children[made] = []; children[folder, default: []].insert(made) }
+        for (item, text) in inside {
+            var i = item; i.path = alone.map { made + item.path.dropFirst($0.count) } ?? made + "/" + item.path
+            items[i.path] = i; texts[i.path] = text
+            if i.isDirectory { children[i.path] = children[i.path] ?? [] }
+            children[i.parent, default: []].insert(i.path)
+        }
+        notify([folder])
+        return made
+    }
+    public func compress(_ paths: [String], in folder: String, as format: ArchiveFormat, progress: @escaping ArchiveTool.Progress) async throws -> String {
+        try requireFolder(folder)
+        for p in paths where items[p] == nil { throw FileSourceError.notFound(p) }
+        try await pretend(progress)
+        let (top, inside) = Archive.layout(paths), skip = top == "/" ? 1 : top.count + 1
+        let all = inside.flatMap { subtree(top == "/" ? "/" + $0 : top + "/" + $0) }.compactMap { items[$0] }
+        let made = folder + "/" + freeName(Archive.name(for: paths, as: format), in: folder)
+        packed[made] = all.map { var i = $0; i.path = String($0.path.dropFirst(skip)); return (i, texts[$0.path]) }
+        items[made] = FileItem(path: made, isDirectory: false, size: all.filter { !$0.isDirectory }.compactMap(\.size).reduce(0, +) * 7 / 10, modified: Date())
+        children[folder, default: []].insert(made)
+        notify([folder])
+        return made
     }
 
     public func trash(_ paths: [String]) throws -> [TrashedItem] {

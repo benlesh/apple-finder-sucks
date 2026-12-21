@@ -191,8 +191,7 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
     /// "Notes.txt" becomes "Notes 2.txt" when the name is taken.
     private func freePath(_ name: String, in folder: String) -> String {
         guard exists(join(folder, name)) else { return join(folder, name) }
-        let ns = name as NSString, hasExt = !ns.pathExtension.isEmpty && !ns.deletingPathExtension.isEmpty
-        let base = hasExt ? ns.deletingPathExtension : name, ext = hasExt ? "." + ns.pathExtension : ""
+        let (base, ext) = Archive.split(name)
         var n = 2
         while exists(join(folder, "\(base) \(n)\(ext)")) { n += 1 }
         return join(folder, "\(base) \(n)\(ext)")
@@ -337,6 +336,70 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
         guard s.st_mode & S_IFMT == S_IFDIR else { return }
         if s.st_mode & S_IRWXU != S_IRWXU { _ = chmod(p, (s.st_mode & 0o7777) | S_IRWXU) }
         for n in (try? fm.contentsOfDirectory(atPath: p)) ?? [] { unlock(join(p, n)) }
+    }
+
+    // MARK: Archives
+
+    /// Extracts next to the archive, out of sight until it is whole. One item comes out as itself; several go in a folder named after the archive.
+    public func extract(_ path: String, password: String?, progress: @escaping ArchiveTool.Progress) async throws -> String {
+        guard exists(path) else { throw FileSourceError.notFound(path) }
+        let folder = parent(path)
+        if Archive.isPiece(name(path), exists: { exists(join(folder, $0)) }) { throw ArchiveError.piece(name(path)) }
+        let temp = try workFolder(for: folder), out = join(temp, "out")
+        defer { try? removeForGood(temp) }
+        try fm.createDirectory(atPath: out, withIntermediateDirectories: false)
+        try await ArchiveTool.extract(path, into: out, password: password, progress: progress)
+        try passOnQuarantine(from: path, to: out)
+        try Task.checkCancellation()
+        let inside = try fm.contentsOfDirectory(atPath: out)
+        guard let first = inside.first else { throw ArchiveError.nothingInside(name(path)) }
+        let alone = inside.count == 1, from = alone ? join(out, first) : out
+        // A folder has to be writable to be moved.
+        var s = stat()
+        if lstat(from, &s) == 0, s.st_mode & S_IFMT == S_IFDIR, s.st_mode & S_IRWXU != S_IRWXU { _ = chmod(from, (s.st_mode & 0o777) | S_IRWXU) }
+        let made = try move(from, as: alone ? first : Archive.split(name(path)).base, in: folder)
+        watcher.notify([folder])
+        return made
+    }
+
+    public func compress(_ paths: [String], in folder: String, as format: ArchiveFormat, progress: @escaping ArchiveTool.Progress) async throws -> String {
+        for p in paths where !exists(p) { throw FileSourceError.notFound(p) }
+        try requireFolder(folder)
+        let temp = try workFolder(for: folder), archive = join(temp, "archive"), (top, inside) = Archive.layout(paths)
+        defer { try? fm.removeItem(atPath: temp) }
+        try await ArchiveTool.compress(inside, in: top, as: format, to: archive, list: join(temp, "names"), progress: progress)
+        let made = try move(archive, as: Archive.name(for: paths, as: format), in: folder)
+        watcher.notify([folder])
+        return made
+    }
+
+    /// An empty folder on the same drive, kept by macOS away from the person's own. Drives without such a place get a hidden one.
+    private func workFolder(for folder: String) throws -> String {
+        guard access(folder, W_OK) == 0 else { throw ArchiveError.cantWrite(name(folder)) }
+        if let u = try? fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: folder, isDirectory: true), create: true) { return u.path }
+        let p = join(folder, ".archiving-" + UUID().uuidString)
+        guard mkdir(p, 0o700) == 0 else { throw Self.posix(errno, p) }
+        return p
+    }
+
+    /// macOS checks downloaded apps because of a mark on them. What comes out of a downloaded archive needs the same mark, as Finder gives it.
+    private func passOnQuarantine(from archive: String, to folder: String) throws {
+        let mark = "com.apple.quarantine", size = getxattr(archive, mark, nil, 0, 0, 0)
+        guard size > 0 else { return }
+        var value = [UInt8](repeating: 0, count: size)
+        let read = getxattr(archive, mark, &value, size, 0, 0)
+        guard read > 0 else { throw Self.posix(errno, archive) }
+        guard let walk = fm.enumerator(atPath: folder) else { return }
+        while let n = walk.nextObject() as? String {
+            try Task.checkCancellation()
+            let p = join(folder, n)
+            var s = stat()
+            guard lstat(p, &s) == 0, s.st_mode & S_IFMT != S_IFLNK else { continue }
+            if setxattr(p, mark, value, read, 0, XATTR_NOFOLLOW) == 0 { continue }
+            // A read-only file takes no marks, so it is writable for a moment.
+            _ = chmod(p, (s.st_mode & 0o777) | S_IWUSR); defer { _ = chmod(p, s.st_mode & 0o777) }
+            guard setxattr(p, mark, value, read, 0, XATTR_NOFOLLOW) == 0 else { throw Self.posix(errno, p) }
+        }
     }
 
     // MARK: Never replacing anything

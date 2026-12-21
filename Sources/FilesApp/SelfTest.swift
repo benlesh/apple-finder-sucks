@@ -136,6 +136,8 @@ import FilesLogic
         for k in [FileKind.image, .audio, .pdf] { if let i = m.tab.visibleItems.first(where: { $0.kind == k }) { m.tab.selection = [i.path]; if !m.previewOpen { m.togglePreview() }; await look("preview of \(i.name)") } }
         m.tab.selection = Set(m.tab.visibleItems.prefix(3).map(\.path)); await look("preview of several")
         if m.previewOpen { m.togglePreview() }; m.tab.selection = []
+        let job = m.tab.visibleItems.first { $0.name == "fonts" }.map { ArchiveMachine.Work.compress([$0.path], in: $0.parent, as: .zip) }
+        if let job { ArchiveJob.start(job, m) }; await look("compressing"); m.archives.first?.stop()
         m.editPath(); await look("typing a path"); m.pathEditor.send(.cancel); await wait()
         var q = SearchQuery(folder: h); q.terms = [.init("invoice")]; q.modified = .age(.less, 1, .year); q.size = .compare(.greaterOrEqual, 1); m.startSearch(q); await look("search"); m.leaveSearch(); await wait()
         m.tab.sort.levels = [SortLevel(.size), SortLevel(.name)]; m.toggleSortOptions(); await wait(600)
@@ -334,6 +336,29 @@ import FilesLogic
         let script = await app.source.text(dl + "/deploy.sh")
         check("and copies what is in it", script != nil && pb.string(forType: .string) == script, pb.string(forType: .string) ?? "-"); pb.releaseGlobally()
         p = spot("aurora.jpg"); await click(p.0, p.1); check("a picture does not", !menu().contains("Copy Content"))
+
+        print("-- archives")
+        func idle() async { for _ in 0..<40 where !m.archives.isEmpty { await wait(100) }; await wait(500) }
+        p = spot("deploy.sh"); await click(p.0, p.1)
+        check("a file can be compressed but not extracted", menu().contains("Compress \u{201C}deploy.sh\u{201D}") && menu().contains("Compress As") && !menu().contains("Extract"), "\(menu())")
+        p = spot("aurora.jpg"); await click(p.0, p.1, 1, .command); check("so can several", menu().contains("Compress 2 Items"), "\(menu())")
+        FileActions(model: m).compress(); await wait(400); check("the status bar shows it working", m.archives.count == 1)
+        await idle(); check("compressing makes one archive and selects it", names == ["Archive.zip"], "\(names)")
+        check("an archive offers Extract", menu().contains("Extract"), "\(menu())")
+        p = spot("Archive.zip"); await click(p.0, p.1, 2); await idle()
+        let unpacked = await exists(dl + "/Archive/deploy.sh")
+        check("double-clicking it extracts everything into a folder", unpacked && names == ["Archive"], "\(names)")
+        await key("z", 6, .command); await wait(); check("Undo takes the folder back", await !exists(dl + "/Archive"))
+        FileActions(model: m).extract(m.tab.visibleItems.filter { $0.name == "Archive.zip" }); await wait(300); m.archives.first?.stop(); await wait(1200)
+        let nothing = await !exists(dl + "/Archive"); check("stopping leaves nothing", nothing && m.archives.isEmpty)
+        await key("z", 6, .command); await wait(); check("and Undo takes the archive back", await !exists(dl + "/Archive.zip"))
+        _ = try? await app.source.rename(dl + "/photo-export.zip", to: "locked.zip"); await wait()
+        FileActions(model: m).extract(m.tab.visibleItems.filter { $0.name == "locked.zip" }); await wait(800)
+        for (typed, then) in [("nope", "a wrong password asks again"), (SampleFileSource.password, "the right one extracts it")] {
+            if let s = w.attachedSheet, let f = find(NSSecureTextField.self, in: s.contentView) { f.stringValue = typed; w.endSheet(s, returnCode: .alertFirstButtonReturn) } else { check("it asks for the password", false) }
+            await wait(1000); if typed == "nope" { check(then, w.attachedSheet != nil) } else { await idle(); check(then, w.attachedSheet == nil && names == ["locked"], "\(names)") }
+        }
+        await key("z", 6, .command); _ = try? await app.source.rename(dl + "/locked.zip", to: "photo-export.zip"); await wait()
 
         print("-- icons")
         await key("4", 21, .command); await wait(600); check("Command-4 shows large icons", m.tab.viewMode == .large && find(FileGrid.GridView.self) != nil)

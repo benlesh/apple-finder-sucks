@@ -34,10 +34,14 @@ import SwiftUI
     }
 
     func open(_ items: [FileItem], newTab: Bool = false) {
-        let folders = items.filter(\.isDirectory), files = items.filter { !$0.isDirectory }
+        let folders = items.filter(\.isDirectory), all = items.filter { !$0.isDirectory }
         if newTab { for i in items { i.isDirectory ? model.newTab(i.path) : model.newTab(i.parent, select: i.path) }; return }
-        if folders.count == 1, files.isEmpty { tab.go(folders[0].path) }
+        if folders.count == 1, all.isEmpty { tab.go(folders[0].path) }
         else if folders.count > 1 { for f in folders { model.newTab(f.path) } }
+        // An archive is extracted next to itself, as in Finder. No other app is needed.
+        let archives = all.filter(Archive.canExtract)
+        if !archives.isEmpty { extract(archives) }
+        let files = all.filter { !Archive.canExtract($0) }
         if !app.source.isSample {
             // A saved search opens here, in this window, without going through Launch Services.
             let searches = files.filter { $0.path.lowercased().hasSuffix("." + SearchFile.fileExtension) }
@@ -137,6 +141,31 @@ import SwiftUI
                 }
             }
         }
+    }
+
+    // MARK: Archives
+    func extract(_ items: [FileItem]? = nil) {
+        let paths = (items ?? tab.selectedItems).filter(Archive.canExtract).map(\.path)
+        if !paths.isEmpty { ArchiveJob.start(.extract(paths), model) }
+    }
+    /// The new archive goes next to the items. Search results from several places go in the folder that was searched from.
+    func compress(as format: ArchiveFormat = .zip) {
+        let items = tab.selectedItems; guard let first = items.first else { return }
+        let folder = items.allSatisfy { $0.parent == first.parent } ? first.parent : tab.path
+        ArchiveJob.start(.compress(items.map(\.path), in: folder, as: format), model)
+    }
+    static func compressTitle(_ items: [FileItem]) -> String { items.count == 1 ? "Compress \u{201C}\(short(items[0].name))\u{201D}" : "Compress \(items.count.formatted()) Items" }
+    /// Long names lose their middle, so the end that tells files apart stays.
+    static func short(_ name: String, _ limit: Int = 32) -> String { name.count <= limit ? name : "\(name.prefix(limit / 2))\u{2026}\(name.suffix(limit / 2 - 1))" }
+    /// After an archive job: selects what was made, says so, and lets Undo take it back.
+    func made(_ paths: [String], by work: ArchiveMachine.Work, in tab: BrowserTab) {
+        registerTrashUndo(paths, name: work.isExtracting ? "Extract" : "Compress")
+        // Someone who has gone elsewhere meanwhile keeps their place and their selection.
+        let here = tab.search == nil && paths.allSatisfy { ($0 as NSString).deletingLastPathComponent == tab.path }
+        if here { tab.folder.send(.reload(select: paths[0])) }
+        let name = "\u{201C}\((paths[0] as NSString).lastPathComponent)\u{201D}"
+        let what = work.isExtracting ? (paths.count == 1 ? "Extracted \(name)" : "Extracted \(paths.count.formatted()) archives") : "Made \(name)"
+        model.say(here ? what : what + " in \(app.displayName((paths[0] as NSString).deletingLastPathComponent))")
     }
 
     func trash() {
@@ -249,6 +278,16 @@ import SwiftUI
             if items.count == 1, AppState.shared.source.isText(items[0]) { add("Copy Content") { a.copyContent(items[0]) } }
             add("Duplicate", "d") { a.duplicate() }
             if items.count == 1 { add("Rename", "\u{F705}", []) { a.beginRename() } }
+            m.addItem(.separator())
+            if items.allSatisfy(Archive.canExtract) { add("Extract") { a.extract(items) } }
+            add(FileActions.compressTitle(items)) { a.compress() }
+            let formats = NSMenu(); formats.autoenablesItems = false
+            for f in ArchiveFormat.allCases {
+                let i = NSMenuItem(title: "\(f.title) (.\(f.fileExtension))", action: #selector(run(_:)), keyEquivalent: "")
+                i.target = self; i.tag = handlers.count; i.representedObject = self
+                handlers.append { a.compress(as: f) }; formats.addItem(i)
+            }
+            let compressAs = NSMenuItem(title: "Compress As", action: nil, keyEquivalent: ""); compressAs.submenu = formats; m.addItem(compressAs)
             if items.contains(where: \.isDirectory) { m.addItem(.separator()); add("Add to Favorites") { a.addFavorites() } }
             m.addItem(.separator())
             add("Move to Trash", "\u{8}", []) { a.trash() }

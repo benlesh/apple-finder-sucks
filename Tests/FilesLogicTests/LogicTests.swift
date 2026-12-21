@@ -32,7 +32,7 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             let saved = try? String(contentsOf: dir.appendingPathComponent("\(g.id).dot"), encoding: .utf8)
             #expect(saved == g.dot, "\(g.id) changed. Run scripts/graphs.sh and look at the new graph.")
         }
-        #expect(Set(AllMachines.graphs.map(\.id)).count == 18)
+        #expect(Set(AllMachines.graphs.map(\.id)).count == 19)
     }
 
     @Test func folder() {
@@ -222,6 +222,34 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
         for s in [JobMachine.State.done, .cancelled] { #expect(m.next(s, .init(), .start(askFirst: false)) == nil, "a job runs once") }
     }
 
+    @Test func archive() {
+        typealias A = ArchiveMachine
+        let events: (A.State, A.Context) -> [A.Event] = { _, c in
+            [.start, .progress(40), .progress(130), .worked("/a/\(c.step)"), .needsPassword(wrong: c.password != nil), .password("x"), .failed("no"), .dismissed, .stop]
+        }
+        prove(A.machine, from: .init(.extract(["/a/1.zip", "/a/2.zip"])), events: events, promise: { s, c, out in
+            if !(0..<2).contains(c.step) { return "went past the last archive" }
+            if !(0...100).contains(c.percent) { return "impossible progress" }
+            if s == .askingPassword, c.password != nil { return "asks while it still has a password" }
+            if s == .askingPassword, c.typedPassword, c.step > 0, c.made.contains("/a/1") { return "asks after it was made" }
+            if s == .done, !c.made.isEmpty, out != [.finish(c.made)] { return "made something and didn't say so" }
+            if s != .done, out.contains(where: { if case .finish = $0 { true } else { false } }) { return "finished before it was done" }
+            return nil
+        })
+        let c = A.Context(.compress(["/a/x"], in: "/a", as: .zip))
+        #expect(A.machine.next(.working, c, .worked("/a/x.zip"))?.effects == [.finish(["/a/x.zip"])])
+        #expect(A.machine.next(.working, c, .stop)?.effects == [], "nothing was made, so there is nothing to undo")
+    }
+    /// A password typed for one archive is tried on the next, but failing there isn't called a wrong password.
+    @Test func archivePasswords() {
+        typealias A = ArchiveMachine
+        var s = A.State.new, c = A.Context(.extract(["/a/1.zip", "/a/2.zip"]))
+        func send(_ e: A.Event) { if let m = A.machine.next(s, c, e) { s = m.state; c = m.context } }
+        send(.start); send(.needsPassword(wrong: false)); #expect(s == .askingPassword && !c.typedPassword)
+        send(.password("a")); send(.needsPassword(wrong: true)); #expect(s == .askingPassword && c.typedPassword)
+        send(.password("b")); send(.worked("/a/1")); #expect(s == .working && c.step == 1 && c.password == "b")
+        send(.needsPassword(wrong: true)); #expect(s == .askingPassword && !c.typedPassword && c.password == nil)
+    }
     @Test func installer() {
         typealias I = InstallerMachine
         let lists: [[InstallerSetting]] = [[], [.showInFinder], [.drives], [.showInFinder, .drives], [.drives, .showInFinder], [.drives, .drives], [.showInFinder, .showInFinder]]
