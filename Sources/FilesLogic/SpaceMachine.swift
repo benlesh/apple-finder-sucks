@@ -37,9 +37,8 @@ public enum SpaceMachine {
 
     public enum Effect: Equatable { case measure(String) }
 
-    typealias M = Machine<State, Event, Context, Effect>
 
-    public static let machine = M(
+    public static let machine = Machine<State, Event, Context, Effect>(
         id: "disk-space", title: "Disk space", about: "Measuring a folder or drive once, then going in and out of its folders and listing the largest files without measuring again.",
         initial: .measuring,
         states: [.measuring: .init(runs: .init("measure everything inside") { .measure($0.root) })],
