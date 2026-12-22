@@ -124,6 +124,18 @@ Open a folder that's in a Git repository and the window knows:
   <br><sub>Diff · History · Blame</sub>
 </p>
 
+### What's taking up all the space
+
+**File > Disk Space** (<kbd>⌥⌘I</kbd>), or right-click any folder or drive, measures everything inside it once and lists it biggest first, with a bar for each item's share. Double-click a folder to drill in, and Back or the path at the top to come out again, without measuring again. **Largest Files** lists the 200 biggest files anywhere inside. Select what you don't need and move it to the Trash, with a confirmation that says how much it frees and <kbd>⌘Z</kbd> to put it back.
+
+Sizes are the space files really take on the disk, so files that are only in iCloud count as nothing and a file with several hard links counts once. Apps and other packages count as one item. Other drives inside the folder, macOS's own folders and the top of your Library can't be moved to the Trash from here. Folders macOS won't let it read are counted and named instead of silently left out.
+
+<p align="center">
+  <img src="docs/images/screenshots/disk-space.png" alt="The Disk Space window for the sample home folder, listing folders biggest first with a bar for each" width="49%">
+  <img src="docs/images/screenshots/disk-space-largest.png" alt="The Largest Files list in Disk Space, with the biggest files from several folders" width="49%">
+  <br><sub>Folders biggest first · the largest files anywhere inside</sub>
+</p>
+
 ### Made for the terminal crowd
 
 - **Open Terminal Here** (<kbd>⌃⌘T</kbd>) in Terminal, iTerm, Ghostty or Warp.
@@ -320,6 +332,7 @@ That builds `build/Apple Finder Sucks.app` and opens it. Builds in the project's
 | Open Terminal here | <kbd>⌃⌘T</kbd> |
 | Add to favorites | <kbd>⌃⇧⌘T</kbd> |
 | New folder / duplicate / Get Info | <kbd>⇧⌘N</kbd> / <kbd>⌘D</kbd> / <kbd>⌘I</kbd> |
+| Disk Space | <kbd>⌥⌘I</kbd> |
 | Copy path | <kbd>⌥⌘C</kbd> |
 | Move to Trash / Empty Trash | <kbd>⌘⌫</kbd> / <kbd>⇧⌘⌫</kbd> |
 | Home / Desktop / Documents / Downloads | <kbd>⇧⌘H</kbd> / <kbd>⇧⌘D</kbd> / <kbd>⇧⌘O</kbd> / <kbd>⌥⌘L</kbd> |

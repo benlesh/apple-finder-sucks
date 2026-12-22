@@ -143,6 +143,34 @@ public actor SampleFileSource: FileSource {
         }
     }
 
+    public nonisolated func measure(_ root: String, skipping: Set<String>) -> AsyncThrowingStream<[UsageEntry], Error> {
+        AsyncThrowingStream { c in
+            let task = Task {
+                do {
+                    let all = try await self.usage(root, skipping: skipping)
+                    // In pieces, as the real disk sends them, so the window fills as it goes.
+                    for start in stride(from: 0, to: all.count, by: 5000) {
+                        try Task.checkCancellation()
+                        c.yield(Array(all[start..<min(start + 5000, all.count)]))
+                    }
+                    c.finish()
+                } catch { c.finish(throwing: error) }
+            }
+            c.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func usage(_ root: String, skipping: Set<String>) throws -> [UsageEntry] {
+        guard let r = items[root] else { throw FileSourceError.notFound(root) }
+        guard r.isDirectory else { throw FileSourceError.notAFolder(root) }
+        let prefix = root == "/" ? "/" : root + "/", big = home + "/" + Self.bigFolderName
+        if !bigFolderReady, big.hasPrefix(prefix) { fillBigFolder(big) }
+        func skipped(_ p: String) -> Bool { skipping.contains { p == $0 || p.hasPrefix($0 + "/") } }
+        return items.values.filter { $0.path.hasPrefix(prefix) && !skipped($0.path) }.sorted { $0.path < $1.path }.map {
+            UsageEntry(path: $0.path, kind: $0.isDirectory ? .folder : .file, bytes: $0.isDirectory ? 0 : $0.size ?? 0, modified: $0.modified)
+        }
+    }
+
     private func find(_ query: SearchQuery, _ matcher: SearchMatcher) -> [[SearchHit]] {
         let prefix = matcher.root == "/" ? "/" : matcher.root + "/"
         var names: [SearchHit] = [], contents: [SearchHit] = []

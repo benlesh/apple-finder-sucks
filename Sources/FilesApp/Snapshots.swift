@@ -183,5 +183,23 @@ import FilesLogic
             let w = UpdateWindow.show(.init(UpdateMachine.machine, state: s, context: u)); await wait(); save(w, "17-update-\(s)", out)
         }
         UpdateWindow.window?.close()
+        await diskSpace(h, out)
+    }
+
+    /// Disk Space on the sample home: everything in it, a folder inside, the largest files, and the question before the Trash.
+    private static func diskSpace(_ h: String, _ out: URL) async {
+        let w = DiskSpaceWindow.show(h)
+        w.appearance = NSAppearance(named: .aqua)
+        await wait(2500)
+        guard let m = DiskSpaceWindow.models[h] else { print("no Disk Space model"); return }
+        print("disk space: \(m.state) \(m.totalBytes) bytes in \(m.totalFiles) files")
+        save(w, "26-disk-space", out)
+        m.go(h + "/Downloads"); await wait(); save(w, "26-disk-space-downloads", out)
+        m.goBack(); m.view = .largest; await wait(); save(w, "26-disk-space-largest", out)
+        m.selection = Set(m.rows.prefix(2).map(\.path)); await wait()
+        m.trash(); await wait(1000); if let s = w.attachedSheet { save(s, "26-disk-space-trash", out); w.endSheet(s) }
+        await wait(); m.view = .folders; m.selection = []
+        w.appearance = NSAppearance(named: .darkAqua); await wait(); save(w, "26-disk-space-dark", out)
+        w.close()
     }
 }

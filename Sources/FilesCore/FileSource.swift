@@ -74,6 +74,8 @@ public protocol FileSource: Sendable {
     func git(_ action: GitAction, in root: String) async throws -> GitResult
     func commit(_ request: GitCommitRequest, in root: String) async throws -> GitResult
     func search(_ query: SearchQuery) -> AsyncThrowingStream<[SearchHit], Error>
+    /// Everything inside a folder and the space each thing takes, for Disk Space. `skipping` are paths not to go into.
+    func measure(_ root: String, skipping: Set<String>) -> AsyncThrowingStream<[UsageEntry], Error>
 
     func newFolder(in folder: String) async throws -> String
     func rename(_ path: String, to name: String) async throws -> String

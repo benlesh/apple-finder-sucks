@@ -1,0 +1,108 @@
+<svg width="820pt" height="457pt"
+ viewBox="0.00 0.00 820.00 457.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<title>Disk space</title><style>text{font-family:-apple-system,Helvetica,Arial,sans-serif}.f-c0{fill:#111111}.s-c0{stroke:#111111}.f-c1{fill:#0a58ca}.s-c1{stroke:#0a58ca}.f-c2{fill:#666666}.s-c2{stroke:#666666}.f-c3{fill:#8a4b00}.s-c3{stroke:#8a4b00}.f-c4{fill:#ffffff}.s-c4{stroke:#ffffff}.f-c5{fill:#9a9a9a}.s-c5{stroke:#9a9a9a}.f-c6{fill:#777777}.s-c6{stroke:#777777}.f-c7{fill:#fff4e0}.s-c7{stroke:#fff4e0}.f-c8{fill:#d9a441}.s-c8{stroke:#d9a441}@media(prefers-color-scheme:dark){.f-c0{fill:#f2f2f2}.s-c0{stroke:#f2f2f2}.f-c1{fill:#7db4ff}.s-c1{stroke:#7db4ff}.f-c2{fill:#a8a8a8}.s-c2{stroke:#a8a8a8}.f-c3{fill:#ffc46b}.s-c3{stroke:#ffc46b}.f-c4{fill:#2a2a2c}.s-c4{stroke:#2a2a2c}.f-c5{fill:#6e6e72}.s-c5{stroke:#6e6e72}.f-c6{fill:#98989d}.s-c6{stroke:#98989d}.f-c7{fill:#3d3220}.s-c7{stroke:#3d3220}.f-c8{fill:#a87a2a}.s-c8{stroke:#a87a2a}}</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 435)">
+
+<!-- start -->
+<g id="node1" class="node">
+
+<ellipse cx="309.97" cy="-310.4" rx="5.76" ry="5.76" class="f-c0 s-c0"/>
+</g>
+<!-- measuring -->
+<g id="node2" class="node">
+
+<path d="M371.54,-166.4C371.54,-166.4 248.39,-166.4 248.39,-166.4 242.39,-166.4 236.39,-160.4 236.39,-154.4 236.39,-154.4 236.39,-119.6 236.39,-119.6 236.39,-113.6 242.39,-107.6 248.39,-107.6 248.39,-107.6 371.54,-107.6 371.54,-107.6 377.54,-107.6 383.54,-113.6 383.54,-119.6 383.54,-119.6 383.54,-154.4 383.54,-154.4 383.54,-160.4 377.54,-166.4 371.54,-166.4" class="f-c7 s-c8"/>
+<text xml:space="preserve" text-anchor="start" x="247.91" y="-146.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">measuring</text>
+<text xml:space="preserve" text-anchor="start" x="247.91" y="-130.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">runs: measure everything</text>
+<text xml:space="preserve" text-anchor="start" x="247.91" y="-117" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c3">inside</text>
+</g>
+<!-- start&#45;&gt;measuring -->
+<g id="edge1" class="edge">
+
+<path fill="none" d="M309.97,-304.46C309.97,-285.8 309.97,-218.58 309.97,-175.48" class="s-c6"/>
+<polygon points="312.59,-175.69 309.97,-168.19 307.34,-175.69 312.59,-175.69" class="f-c6 s-c6"/>
+</g>
+<!-- done -->
+<g id="node3" class="node">
+
+<path d="M73.4,-36C73.4,-36 38.53,-36 38.53,-36 32.53,-36 26.53,-30 26.53,-24 26.53,-24 26.53,-12 26.53,-12 26.53,-6 32.53,0 38.53,0 38.53,0 73.4,0 73.4,0 79.4,0 85.4,-6 85.4,-12 85.4,-12 85.4,-24 85.4,-24 85.4,-30 79.4,-36 73.4,-36" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="38.05" y="-14.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">done</text>
+</g>
+<!-- measuring&#45;&gt;done -->
+<g id="edge2" class="edge">
+
+<path fill="none" d="M236.15,-134.84C155.84,-131.83 34.98,-121.6 5.96,-87.6 -3.15,-76.92 -0.36,-68.54 5.96,-56 9.11,-49.76 13.86,-44.31 19.2,-39.66" class="s-c6"/>
+<polygon points="20.72,-41.8 25.01,-35.11 17.48,-37.66 20.72,-41.8" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="14.96" y="-69.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">finished</text>
+</g>
+<!-- stopped -->
+<g id="node4" class="node">
+
+<path d="M338.65,-36C338.65,-36 281.28,-36 281.28,-36 275.28,-36 269.28,-30 269.28,-24 269.28,-24 269.28,-12 269.28,-12 269.28,-6 275.28,0 281.28,0 281.28,0 338.65,0 338.65,0 344.65,0 350.65,-6 350.65,-12 350.65,-12 350.65,-24 350.65,-24 350.65,-30 344.65,-36 338.65,-36" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="280.8" y="-14.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">stopped</text>
+</g>
+<!-- measuring&#45;&gt;stopped -->
+<g id="edge3" class="edge">
+
+<path fill="none" d="M281.47,-107.26C277.03,-101.21 273.1,-94.54 270.64,-87.6 265.94,-74.37 265.06,-68.89 270.64,-56 272.69,-51.26 275.67,-46.84 279.1,-42.84" class="s-c6"/>
+<polygon points="280.85,-44.81 284.15,-37.58 277.06,-41.17 280.85,-44.81" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="279.64" y="-69.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">stop</text>
+</g>
+<!-- failed -->
+<g id="node5" class="node">
+
+<path d="M614.07,-36C614.07,-36 575.86,-36 575.86,-36 569.86,-36 563.86,-30 563.86,-24 563.86,-24 563.86,-12 563.86,-12 563.86,-6 569.86,0 575.86,0 575.86,0 614.07,0 614.07,0 620.07,0 626.07,-6 626.07,-12 626.07,-12 626.07,-24 626.07,-24 626.07,-30 620.07,-36 614.07,-36" class="f-c4 s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="575.38" y="-14.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="15.00" class="f-c0">failed</text>
+</g>
+<!-- measuring&#45;&gt;failed -->
+<g id="edge4" class="edge">
+
+<path fill="none" d="M383.84,-113.26C406.3,-105.75 430.87,-96.91 452.97,-87.6 481.48,-75.59 487.16,-69.52 514.99,-56 528.21,-49.58 542.77,-42.77 555.8,-36.76" class="s-c6"/>
+<polygon points="556.6,-39.28 562.32,-33.77 554.41,-34.51 556.6,-39.28" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="523.99" y="-76.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">failed</text>
+<text xml:space="preserve" text-anchor="start" x="523.99" y="-59.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ remember the error</text>
+</g>
+<!-- done&#45;&gt;measuring -->
+<g id="edge5" class="edge">
+
+<path fill="none" d="M68.53,-36.26C80.84,-51.94 101.02,-74.56 123.63,-87.6 155.25,-105.84 193.82,-117.33 227.65,-124.51" class="s-c6"/>
+<polygon points="226.78,-127.01 234.65,-125.94 227.83,-121.86 226.78,-127.01" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="132.63" y="-76.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">again</text>
+<text xml:space="preserve" text-anchor="start" x="132.63" y="-59.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ start again from the top</text>
+</g>
+<!-- stopped&#45;&gt;measuring -->
+<g id="edge6" class="edge">
+
+<path fill="none" d="M309.97,-36.44C309.97,-52.75 309.97,-77.63 309.97,-98.45" class="s-c6"/>
+<polygon points="307.34,-98.37 309.97,-105.87 312.59,-98.37 307.34,-98.37" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="318.97" y="-76.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">again</text>
+<text xml:space="preserve" text-anchor="start" x="318.97" y="-59.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ start again from the top</text>
+</g>
+<!-- failed&#45;&gt;measuring -->
+<g id="edge7" class="edge">
+
+<path fill="none" d="M620.76,-36.31C626.89,-41.82 632.62,-48.47 635.97,-56 641.67,-68.83 645.14,-76.96 635.97,-87.6 605.15,-123.33 478.75,-133.11 392.71,-135.55" class="s-c6"/>
+<polygon points="392.67,-132.92 385.24,-135.74 392.81,-138.17 392.67,-132.92" class="f-c6 s-c6"/>
+<text xml:space="preserve" text-anchor="start" x="650.62" y="-76.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">again</text>
+<text xml:space="preserve" text-anchor="start" x="650.62" y="-59.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ start again from the top</text>
+</g>
+<!-- group0 -->
+<g id="node6" class="node">
+
+<path fill="none" stroke-dasharray="5,2" d="M502.02,-413.4C502.02,-413.4 359.92,-413.4 359.92,-413.4 353.92,-413.4 347.92,-407.4 347.92,-401.4 347.92,-401.4 347.92,-219.4 347.92,-219.4 347.92,-213.4 353.92,-207.4 359.92,-207.4 359.92,-207.4 502.02,-207.4 502.02,-207.4 508.02,-207.4 514.02,-213.4 514.02,-219.4 514.02,-219.4 514.02,-401.4 514.02,-401.4 514.02,-407.4 508.02,-413.4 502.02,-413.4" class="s-c5"/>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-395.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" class="f-c2">any state</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-374.8" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">open</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-359.2" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if it is inside what was</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-346" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">measured and isn&#39;t showing</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-332.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ go into it, remember where</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-319.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">you were</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-303.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">back</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-288" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">if there is a folder to go</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-274.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c2">back to</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-261.6" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ go back</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-245.6" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="12.00" class="f-c1">view</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-230" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">→ show its folders or its</text>
+<text xml:space="preserve" text-anchor="start" x="359.44" y="-216.8" font-family="Helvetica,sans-Serif" font-size="11.00" class="f-c0">largest files</text>
+</g>
+</g>
+</svg>

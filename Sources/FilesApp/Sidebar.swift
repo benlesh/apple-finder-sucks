@@ -39,7 +39,7 @@ struct Sidebar: View {
                         }
                     }
                     .fileDrop(model, into: l.path)
-                    .contextMenu { Button("Open in New Tab") { model.newTab(l.path) }; Button("Copy Path") { FileActions(model: model).copyPaths([l.path]) }; if l.canEject { Button("Eject") { eject(l) } } }
+                    .contextMenu { Button("Open in New Tab") { model.newTab(l.path) }; Button("Copy Path") { FileActions(model: model).copyPaths([l.path]) }; Button("Disk Space\u{2026}") { DiskSpaceWindow.show(l.path) }; if l.canEject { Button("Eject") { eject(l) } } }
                 }
                 Color.clear.frame(height: 10)
 

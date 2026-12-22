@@ -271,6 +271,7 @@ import SwiftUI
             m.addItem(.separator())
             add("Quick Look", " ", []) { a.quickLook() }
             add("Get Info", "i") { a.getInfo() }
+            if items.count == 1, items[0].isDirectory { add("Disk Space\u{2026}", "i", [.option, .command]) { DiskSpaceWindow.show(items[0].path) } }
             add(FileActions.copyPathTitle(items.count), "c", [.option, .command]) { a.copyPath() }
             m.addItem(.separator())
             add("Cut", "x") { a.copy(cut: true) }
@@ -297,6 +298,7 @@ import SwiftUI
             add("Open Terminal Here", "t", [.control, .command]) { a.terminal() }
             for t in AppState.shared.installedTools { add("Open \(t.title) Here") { a.open(t) } }
             add("Copy Path", "c", [.option, .command]) { a.copyPath() }
+            add("Disk Space\u{2026}", "i", [.option, .command]) { DiskSpaceWindow.show(tab.path) }
             if tab.path == AppState.shared.source.trashPath { m.addItem(.separator()); add("Empty Trash") { a.emptyTrash() } }
         }
         return m

@@ -59,7 +59,7 @@ import FilesCore
             e("New Tab", "t", #selector(newTab)), e("New Window", "n", #selector(newWindow)), e("New Folder", "n", #selector(newFolder), [.command, .shift]), line,
             e("Open", down, #selector(openItems)), e("Open in New Tab", "\r", #selector(openInTab)), e("Open Terminal Here", "t", #selector(terminal), [.command, .control]),
             e("Open Claude Here", "", #selector(claude)), e("Open Codex Here", "", #selector(codex)), line,
-            e("Quick Look", "y", #selector(quickLook)), e("Get Info", "i", #selector(getInfo)), e("Rename", "", #selector(renameItem)), e("Duplicate", "d", #selector(duplicateItems)), e("Compress", "", #selector(compressItems)), e("Extract", "", #selector(extractItems)), e("Add to Favorites", "t", #selector(addFavorite), [.command, .control, .shift]), line,
+            e("Quick Look", "y", #selector(quickLook)), e("Get Info", "i", #selector(getInfo)), e("Disk Space\u{2026}", "i", #selector(diskSpace), [.command, .option]), e("Rename", "", #selector(renameItem)), e("Duplicate", "d", #selector(duplicateItems)), e("Compress", "", #selector(compressItems)), e("Extract", "", #selector(extractItems)), e("Add to Favorites", "t", #selector(addFavorite), [.command, .control, .shift]), line,
             e("Move to Trash", "\u{8}", #selector(trashItems)), e("Empty Trash\u{2026}", "\u{8}", #selector(emptyTrash), [.command, .shift]), line,
             e("Close Tab", "w", #selector(closeTab)), e("Close Window", "w", #selector(NSWindow.performClose(_:)), [.command, .shift]), e("Reopen Closed Tab", "t", #selector(reopenTab), [.command, .shift])])
         _ = add("Edit", [
@@ -87,7 +87,7 @@ import FilesCore
 
     func validateMenuItem(_ i: NSMenuItem) -> Bool {
         guard let a = i.action else { return false }
-        if [#selector(showAbout), #selector(checkForUpdates), #selector(showSettings), #selector(terminalIntegration), #selector(newWindow)].contains(a) { return true }
+        if [#selector(showAbout), #selector(checkForUpdates), #selector(showSettings), #selector(terminalIntegration), #selector(newWindow), #selector(diskSpace)].contains(a) { return true }
         if a == #selector(newTab) { return true }
         if a == #selector(claude) { i.isHidden = AppState.shared.tools[.claude] == nil }
         if a == #selector(codex) { i.isHidden = AppState.shared.tools[.codex] == nil }
@@ -128,6 +128,8 @@ import FilesCore
     @objc func codex() { files?.open(.codex) }
     @objc func quickLook() { files?.quickLook() }
     @objc func getInfo() { files?.getInfo() }
+    /// The one folder selected, or else the folder showing. With no window open, the home folder.
+    @objc func diskSpace() { DiskSpaceWindow.show(model.map { DiskSpaceWindow.target($0.tab) } ?? AppState.shared.source.home) }
     @objc func renameItem() { files?.beginRename() }
     @objc func duplicateItems() { files?.duplicate() }
     @objc func compressItems() { files?.compress() }
