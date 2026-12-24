@@ -61,17 +61,22 @@ struct SpaceMapView: View {
     private func name(_ t: SpaceMap.Tile) -> String { if case .smaller(let n) = t.content { Format.count(n, "smaller item") } else { t.name } }
 
     /// Outlines for what is selected and what the pointer is over. Apart from the boxes, so moving the pointer doesn't draw those again.
+    /// Shapes and not a canvas: a canvas could show its new drawing a moment before moving to its new place.
     private var marks: some View {
-        let hover = model.hover, chosen = model.tiles.filter { model.selection.contains($0.path) && $0.id == $0.path }
-        return Canvas { c, _ in
-            if let t = hover {
-                c.stroke(Path(roundedRect: t.rect.insetBy(dx: 0.75, dy: 0.75), cornerRadius: 2.5), with: .color(.primary.opacity(0.7)), lineWidth: 1.5)
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(model.tiles.filter { model.selection.contains($0.path) && $0.id == $0.path }) { t in
+                outline(t, Color(nsColor: .windowBackgroundColor), 5)
+                outline(t, .primary, 3)
             }
-            for t in chosen {
-                c.stroke(Path(roundedRect: t.rect.insetBy(dx: 1.5, dy: 1.5), cornerRadius: 2.5), with: .color(Color(nsColor: .windowBackgroundColor)), lineWidth: 5)
-                c.stroke(Path(roundedRect: t.rect.insetBy(dx: 1.5, dy: 1.5), cornerRadius: 2.5), with: .color(.primary), lineWidth: 3)
-            }
-        }.allowsHitTesting(false)
+            if let t = model.hover { outline(t, .primary.opacity(0.7), 1.5) }
+        }
+        .transaction { $0.animation = nil }
+        .allowsHitTesting(false)
+    }
+    private func outline(_ t: SpaceMap.Tile, _ color: Color, _ width: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 2.5).strokeBorder(color, lineWidth: width)
+            .frame(width: t.rect.width, height: t.rect.height).offset(x: t.rect.minX, y: t.rect.minY)
     }
 
     private func card(_ t: SpaceMap.Tile, in size: CGSize) -> some View {
