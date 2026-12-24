@@ -9,10 +9,12 @@ private let start = Date(timeIntervalSince1970: 1_780_000_000)
 private func file(_ path: String, _ m: Double, _ c: Double? = nil) -> FileItem {
     FileItem(path: path, isDirectory: false, size: 10, modified: start.addingTimeInterval(m * 3600), created: start.addingTimeInterval((c ?? m) * 3600))
 }
-private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort = .modified, limit: Int = 1000) throws -> (names: [String], complete: Bool) {
+/// What a list says. Changes are made before `#expect`, which can't make them.
+private struct Answer: Equatable { var names: [String], complete: Bool; init(_ n: [String], _ c: Bool) { names = n; complete = c } }
+private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort = .modified, limit: Int = 1000) throws -> Answer {
     var q = SearchQuery.parse(line, currentFolder: "/h", home: "/h", dates: .none); q.sort = sort
     let r = s.newest(q, sort, try SearchMatcher(q, root: "/h"), limit: limit)
-    return (r.hits.map(\.item.name), r.complete)
+    return Answer(r.hits.map(\.item.name), r.complete)
 }
 
 @Suite struct Recents {
@@ -31,22 +33,21 @@ private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort
         #expect(try ask(s, "", .created).names == ["new.pdf", "mid.txt", "old-but-edited.txt"])
         #expect(try ask(s, "kind:pdf").names == ["new.pdf"])
         #expect(try ask(s, "name:mid in:/h").names == ["mid.txt"])
-        #expect(try ask(s, "", limit: 2) == (["old-but-edited.txt", "mid.txt"], true))
+        #expect(try ask(s, "", limit: 2) == Answer(["old-but-edited.txt", "mid.txt"], true))
     }
 
     @Test func foldersComeAndGo() throws {
         var s = RecentStore()
-        #expect(s.set(.init(folder: "/h", folders: ["a", "ab"])).unread == ["/h/a", "/h/ab"])
-        #expect(s.set(.init(folder: "/h/a", files: [file("/h/a/1.txt", 1)], folders: ["deep"])).unread == ["/h/a/deep"])
+        var r = s.set(.init(folder: "/h", folders: ["a", "ab"])); #expect(r.unread == ["/h/a", "/h/ab"])
+        r = s.set(.init(folder: "/h/a", files: [file("/h/a/1.txt", 1)], folders: ["deep"])); #expect(r.unread == ["/h/a/deep"])
         _ = s.set(.init(folder: "/h/a/deep", files: [file("/h/a/deep/2.txt", 2)]))
         _ = s.set(.init(folder: "/h/ab", files: [file("/h/ab/3.txt", 3)]))
-        #expect(s.set(.init(folder: "/h", folders: ["a", "ab"])) == ([], false), "nothing new")
+        r = s.set(.init(folder: "/h", folders: ["a", "ab"])); #expect(r.unread.isEmpty && !r.changed, "nothing new")
         // Renamed: a is gone, and the new name has to be read, all the way down.
-        let r = s.set(.init(folder: "/h", folders: ["ab", "b"]))
-        #expect(r.unread == ["/h/b"] && r.changed)
+        r = s.set(.init(folder: "/h", folders: ["ab", "b"])); #expect(r.unread == ["/h/b"] && r.changed)
         #expect(try ask(s).names == ["3.txt"], "only what was in a is gone, not in ab")
         #expect(!s.knows("/h/a/deep"))
-        #expect(s.set(.init(folder: "/h", folders: ["a", "ab", "b"])).unread == ["/h/a"], "and read again when it comes back")
+        r = s.set(.init(folder: "/h", folders: ["a", "ab", "b"])); #expect(r.unread == ["/h/a"], "and read again when it comes back")
         s.remove("/h/ab"); #expect(try ask(s).names.isEmpty && !s.knows("/h/ab") && s.count == 0)
     }
 
@@ -57,9 +58,9 @@ private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort
         // Made in the opposite order they were changed in.
         for d in 0..<50 { _ = s.set(.init(folder: "/h/\(d)", files: (0..<40).map { n in file("/h/\(d)/\(d * 40 + n).swift", Double(d * 40 + n), Double(5000 - d * 40 - n)) })) }
         #expect(s.count <= 301 && s.count >= 201, "\(s.count)")
-        #expect(try ask(s, "kind:pdf") == (["ancient.pdf"], true))
-        #expect(try ask(s, limit: 100) == ((0..<100).map { "\(1999 - $0).swift" }, true))
-        #expect(try ask(s, "", .created, limit: 100) == ((0..<100).map { "\($0).swift" }, true))
+        #expect(try ask(s, "kind:pdf") == Answer(["ancient.pdf"], true))
+        #expect(try ask(s, limit: 100) == Answer((0..<100).map { "\(1999 - $0).swift" }, true))
+        #expect(try ask(s, "", .created, limit: 100) == Answer((0..<100).map { "\($0).swift" }, true))
         #expect(try !ask(s, "name:1 kind:code").complete, "older ones that match may have been dropped")
         #expect(try !ask(s).complete)
     }
@@ -80,7 +81,7 @@ private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort
         var back = try #require(RecentStore(PropertyListDecoder().decode(RecentStore.Saved.self, from: d)))
         #expect(back.count == s.count && back.folderCount == s.folderCount && back.floors == s.floors)
         #expect(try ask(back) == ask(s))
-        #expect(back.set(.init(folder: "/h", files: [file("/h/a.pdf", 1)], folders: ["0", "1"])) == ([], false))
+        let r = back.set(.init(folder: "/h", files: [file("/h/a.pdf", 1)], folders: ["0", "1"])); #expect(r.unread.isEmpty && !r.changed)
         var bad = s.saved; bad.tree = bad.tree.prefix(12) + Data(repeating: 255, count: 12); #expect(RecentStore(bad) == nil)
     }
 
