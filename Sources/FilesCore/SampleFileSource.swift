@@ -181,7 +181,9 @@ public actor SampleFileSource: FileSource {
         }
         if let sort = query.sort {
             var top = NewestHits(sort)
-            for h in names + contents { top.add(h) }
+            // As on a real disk, the Library is only looked into when the search starts there.
+            let library = home + "/Library/", inside = prefix.hasPrefix(library)
+            for h in names + contents where inside || !h.id.hasPrefix(library) { top.add(h) }
             return [top.hits]
         }
         let newest: (SearchHit, SearchHit) -> Bool = { ($0.item.modified, $1.item.path) > ($1.item.modified, $0.item.path) }

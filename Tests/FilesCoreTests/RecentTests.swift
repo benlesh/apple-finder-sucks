@@ -103,7 +103,7 @@ private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort
         let sample = SampleFileSource()
         var q = SearchQuery(folder: sample.home); q.sort = .modified
         var hits: [SearchHit] = []; for try await b in sample.search(q) { hits += b }
-        #expect(hits.count > 20 && hits.allSatisfy { !$0.item.isDirectory && RecentRules.allows($0.id, under: sample.home) })
+        #expect(hits.count > 20 && hits.allSatisfy { !$0.item.isDirectory && RecentRules.allows($0.id, under: sample.home) && !$0.id.hasPrefix(sample.home + "/Library/") })
         #expect(hits.map(\.item.modified) == hits.map(\.item.modified).sorted(by: >))
     }
 }
