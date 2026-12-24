@@ -167,7 +167,7 @@ public actor SampleFileSource: FileSource {
         if !bigFolderReady, big.hasPrefix(prefix) { fillBigFolder(big) }
         func skipped(_ p: String) -> Bool { skipping.contains { p == $0 || p.hasPrefix($0 + "/") } }
         return items.values.filter { $0.path.hasPrefix(prefix) && !skipped($0.path) }.sorted { $0.path < $1.path }.map {
-            UsageEntry(path: $0.path, kind: $0.isDirectory ? .folder : .file, bytes: $0.isDirectory ? 0 : $0.size ?? 0, modified: $0.modified)
+            UsageEntry(path: $0.path, kind: $0.isDirectory ? .folder : $0.path.hasSuffix(".app") ? .package : .file, bytes: $0.isDirectory ? 0 : $0.size ?? 0, modified: $0.modified)
         }
     }
 
@@ -481,6 +481,19 @@ private struct Builder {
         file("/Volumes/SanDisk 64GB/slides.pdf", 8200, 9, text: "Slides", ["Pages": "32"])
         file("/Volumes/SanDisk 64GB/boot-image.iso", 2_400_000, 70)
         file("/Volumes/Backup Drive/Backups/laptop-november.zip", 88_000_000, 12)
+        // A drive with a bit of everything on it, for Disk Space. Sizes in MB.
+        let old = "/Volumes/Backup Drive"
+        for (p, mb, days) in [
+            ("Movies/wedding-raw.mov", 41_000, 610), ("Movies/wedding-final.mov", 9_400, 590), ("Movies/school-play.mov", 14_200, 420), ("Movies/road-trip.mp4", 6_800, 700), ("Movies/puppy.mov", 3_100, 380),
+            ("Photos/2023/export.zip", 18_500, 800), ("Photos/2023/panorama.tiff", 2_900, 810), ("Photos/2024/export.zip", 12_100, 450), ("Photos/2024/album.tiff", 1_700, 455),
+            ("Backups/laptop-june.zip", 52_000, 190), ("Backups/phone/phone-spring.tar", 21_000, 270), ("Backups/phone/phone-winter.tar", 17_500, 360),
+            ("Old Applications/Photo Studio.app", 5_200, 900), ("Old Applications/Video Cutter.app", 7_900, 760), ("Old Applications/Space Racer.app", 24_000, 520), ("Old Applications/Music Maker.app", 3_600, 980),
+            ("Installers/system-restore.dmg", 13_800, 480), ("Installers/dev-tools.dmg", 8_300, 330), ("Installers/printer-driver.dmg", 420, 1100),
+            ("Projects/web-shop/node_modules/bundle.js", 2_700, 400), ("Projects/web-shop/dist/site.tar", 1_900, 400), ("Projects/map-tiles/tiles.db", 16_400, 640), ("Projects/map-tiles/index.db", 3_300, 640), ("Projects/train-timetable/history.csv", 4_800, 300),
+            ("Virtual Machines/linux-test.img", 32_000, 560), ("Virtual Machines/old-windows.img", 27_000, 1020),
+        ] as [(String, Double, Double)] { file("\(old)/\(p)", mb * 1000, days) }
+        for i in 1...40 { file("\(old)/Music/Live sets/set \(i).flac", 260_000 + Double(i * 7919 % 400) * 1000, 640 + Double(i)) }
+        for i in 1...60 { file("\(old)/Photos/2024/raw/shot \(i).tiff", 70_000 + Double(i * 104_729 % 150) * 1000, 460) }
         file("/Volumes/Home NAS/Media/family-dinner.mov", 2_100_000, 25, art: 1, ["Duration": "9:40", "Dimensions": "3840 × 2160"])
         file(places[4].path + "/Notes/trip-ideas.md", 3, 18, text: "# Trip ideas\n- Norway in June")
         file(places[5].path + "/Shared with me/team-plan.docx", 40, 5, text: "Plan for the next quarter")

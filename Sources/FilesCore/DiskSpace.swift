@@ -167,6 +167,66 @@ public final class SpaceTree: @unchecked Sendable {
         }
     }
 
+    /// The rows at these paths, in the order of their size. Something inside a folder that is also listed is left out, so nothing counts twice.
+    public func rows(at paths: Set<String>) -> [Row] {
+        lock.withLock {
+            var out: [Row] = [], names: [String: Set<String>] = [:]
+            for p in paths where isInside(p) {
+                var up = Self.parent(p)
+                while isInside(up), !paths.contains(up) { up = Self.parent(up) }
+                if isInside(up) { continue }
+                if let id = folders[p] { if !isGone(id) { out.append(row(id)) } } else { names[Self.parent(p), default: []].insert(Self.name(p)) }
+            }
+            // One look through each folder, however many of its files are asked for.
+            for (parent, wanted) in names {
+                guard let pid = folders[parent], !isGone(pid) else { continue }
+                for c in nodes[pid].children where !nodes[c].gone && wanted.contains(nodes[c].name) { out.append(row(c)) }
+            }
+            return out.sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }
+        }
+    }
+
+    /// The boxes for a map of a folder, filling a space of this size. Each folder comes before what is in it.
+    public func map(_ path: String, in size: CGSize) -> [SpaceMap.Tile] {
+        lock.withLock {
+            guard let id = folders[path], !isGone(id), size.width > 20, size.height > 20 else { return [] }
+            var out: [SpaceMap.Tile] = []
+            place(id, in: CGRect(origin: .zero, size: size), depth: 0, &out)
+            return out
+        }
+    }
+
+    /// Adds the boxes for what is in a folder. False when everything in it is too small to draw.
+    @discardableResult private func place(_ folder: Int, in rect: CGRect, depth: Int, _ out: inout [SpaceMap.Tile]) -> Bool {
+        var kids: [(id: Int, bytes: Int64)] = [], sum: Int64 = 0
+        for c in nodes[folder].children where !nodes[c].gone && nodes[c].bytes > 0 { sum += nodes[c].bytes }
+        guard sum > 0 else { return false }
+        let scale = rect.width * rect.height / CGFloat(sum)
+        var small = 0, smallBytes: Int64 = 0
+        for c in nodes[folder].children where !nodes[c].gone && nodes[c].bytes > 0 {
+            if CGFloat(nodes[c].bytes) * scale >= SpaceMap.smallest { kids.append((c, nodes[c].bytes)) } else { small += 1; smallBytes += nodes[c].bytes }
+        }
+        guard !kids.isEmpty || depth == 0 else { return false }
+        // -1 is all the small things together.
+        if smallBytes > 0 { kids.append((-1, smallBytes)) }
+        kids.sort { ($0.bytes, $1.id) > ($1.bytes, $0.id) }
+        for (kid, piece) in zip(kids, SpaceMap.split(kids.map { Double($0.bytes) }, in: rect)) {
+            let box = piece.insetBy(dx: min(SpaceMap.gap / 2, piece.width / 4), dy: min(SpaceMap.gap / 2, piece.height / 4))
+            guard kid.id >= 0 else {
+                let f = nodes[folder]
+                out.append(.init(path: self.path(of: folder), name: f.name, kind: .folder, content: .smaller(small), group: .other, bytes: smallBytes, modified: .distantPast, rect: box, depth: depth))
+                continue
+            }
+            let n = nodes[kid.id], at = out.count
+            out.append(.init(path: self.path(of: kid.id), name: n.name, kind: n.kind, content: .item, group: .of(name: n.name, kind: n.kind), bytes: n.bytes, modified: n.modified, rect: box, depth: depth))
+            guard n.kind == .folder, depth < SpaceMap.deepest, box.width >= 60, box.height >= 46 else { continue }
+            let pad = SpaceMap.padding
+            let inside = CGRect(x: box.minX + pad, y: box.minY + SpaceMap.nameHeight, width: box.width - pad * 2, height: box.height - SpaceMap.nameHeight - pad)
+            if place(kid.id, in: inside, depth: depth + 1, &out) { out[at].content = .frame }
+        }
+        return true
+    }
+
     // MARK: After the Trash
 
     /// Takes things that went to the Trash out of the totals, without measuring again. Returns what to give `putBack` to undo it.

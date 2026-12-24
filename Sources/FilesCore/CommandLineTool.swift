@@ -23,9 +23,20 @@ public enum CommandLineTool: String, CaseIterable, Sendable {
         }
     }
 
+    /// Opens with a question already asked, for the person to go on from. It starts in the mode where the tool looks at files
+    /// but doesn't change them: plan mode for Claude, a read-only sandbox for Codex.
+    public func asking(_ question: String) -> [String] {
+        // A question that starts with a dash would be taken for an option.
+        let question = question.hasPrefix("-") ? " " + question : question
+        return switch self {
+        case .claude: ["--permission-mode", "plan", question]
+        case .codex: ["--sandbox", "read-only", question]
+        }
+    }
+
     /// A script that removes itself, goes to the folder, and becomes the command.
-    public static func script(command: String, folder: String) -> String {
-        "#!/bin/zsh -f\nrm -f -- \"$0\"\ncd -- \(quoted(folder)) || exit 1\nclear\nexec \(quoted(command))\n"
+    public static func script(command: String, folder: String, arguments: [String] = []) -> String {
+        "#!/bin/zsh -f\nrm -f -- \"$0\"\ncd -- \(quoted(folder)) || exit 1\nclear\nexec \(([command] + arguments).map(quoted).joined(separator: " "))\n"
     }
     private static func quoted(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 }

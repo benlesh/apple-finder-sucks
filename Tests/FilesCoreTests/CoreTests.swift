@@ -175,6 +175,19 @@ private func names(_ items: [FileItem], _ change: (inout SortSpec) -> Void = { _
         #expect(CommandLineTool.codex.find(in: [a, b]) == nil, "a folder is not a command")
     }
 
+    @Test func scriptPassesTheQuestionAsOneArgument() throws {
+        let d = try folder(); defer { try? FileManager.default.removeItem(atPath: d) }
+        let question = "Is \"it's $(touch oops)\" safe?\n`touch oops`; touch oops \\ && *\n"
+        try write("#!/bin/sh\nprintf '%s|' \"$@\" > ran\n", d + "/claude", mode: 0o755)
+        try write(CommandLineTool.script(command: d + "/claude", folder: d, arguments: CommandLineTool.claude.asking(question)), d + "/go.command", mode: 0o700)
+        let p = Process(); p.executableURL = URL(fileURLWithPath: d + "/go.command"); p.currentDirectoryURL = URL(fileURLWithPath: d)
+        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        try p.run(); p.waitUntilExit()
+        #expect(try String(contentsOfFile: d + "/ran", encoding: .utf8) == "--permission-mode|plan|\(question)|")
+        #expect(!FileManager.default.fileExists(atPath: d + "/oops"))
+        #expect(CommandLineTool.codex.asking("--help") == ["--sandbox", "read-only", " --help"], "a question is never an option")
+    }
+
     @Test func scriptRunsTheCommandInTheFolder() throws {
         let d = try folder(); defer { try? FileManager.default.removeItem(atPath: d) }
         let odd = d + "/it's $(touch oops) \"here\"; `x`"
