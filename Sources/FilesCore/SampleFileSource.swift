@@ -179,6 +179,11 @@ public actor SampleFileSource: FileSource {
             guard let hit = matcher.match(item, text: texts[path]) else { continue }
             if hit.place == .name { names.append(hit) } else { contents.append(hit) }
         }
+        if let sort = query.sort {
+            var top = NewestHits(sort)
+            for h in names + contents { top.add(h) }
+            return [top.hits]
+        }
         let newest: (SearchHit, SearchHit) -> Bool = { ($0.item.modified, $1.item.path) > ($1.item.modified, $0.item.path) }
         return [Array(names.sorted(by: newest).prefix(1000)), Array(contents.sorted(by: newest).prefix(1000))]
     }
@@ -342,6 +347,20 @@ public actor SampleFileSource: FileSource {
     }
 
     // MARK: Change notices
+
+    /// Everything is in memory, so there is nothing to get ready.
+    public nonisolated func startRecents(skipping: Set<String>, file: URL?) {}
+    public nonisolated func recents() -> AsyncStream<RecentStatus> {
+        let changes = changes()
+        return AsyncStream { c in
+            let task = Task {
+                var s = RecentStatus()
+                c.yield(s)
+                for await _ in changes { s.version += 1; c.yield(s) }
+            }
+            c.onTermination = { _ in task.cancel() }
+        }
+    }
 
     public nonisolated func changes() -> AsyncStream<Set<String>> {
         AsyncStream { c in

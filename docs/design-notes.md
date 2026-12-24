@@ -27,7 +27,7 @@ Saved December 3, 2026. **Start here when picking the project back up.** Technic
 
 **Not connected yet:** Share, a search index, folder sizes, dropping or pasting files from other apps, the Replace Finder settings.
 
-**Real files:** `DiskFileSource`. `--selftest`, `--snapshots` and `--sample` always use `SampleFileSource`, because the self-test moves and deletes things. Search reads the disk each time and skips `~/Library` unless it starts there. Listing the Trash needs Full Disk Access. The app is signed ad hoc, so macOS may ask for folder access again after each new build.
+**Real files:** `DiskFileSource`. `--selftest`, `--snapshots` and `--sample` always use `SampleFileSource`, because the self-test moves and deletes things. Search reads the disk each time, except for the newest files of the home folder, which `RecentIndex` keeps ready ([search-queries.md](search-queries.md#the-newest-files)). It skips `~/Library` unless it starts there. Listing the Trash needs Full Disk Access. The app is signed ad hoc, so macOS may ask for folder access again after each new build.
 
 **How the self-test clicks.** macOS drops the first click on a window that isn't in front, unless the view under it accepts it (`acceptsFirstMouse`). The self-test's window is never in front, so it makes the views it clicks accept it. Until December 4, 2026 it didn't, which caused 15 failures. One run in sixteen also failed to pull a tab out, cause unknown.
 

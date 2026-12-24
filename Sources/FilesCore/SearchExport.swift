@@ -23,7 +23,7 @@ public enum ResultsExport {
 
 /// The same search as a Terminal command, for people who live there. Close to what the app finds, not always the same:
 /// the app also skips some system folders and reads text from at most 2 MB of each file. Dates are written out as they
-/// stand now, so `modified:today` becomes a fixed day.
+/// stand now, so `modified:today` becomes a fixed day. `sort:` only leaves folders out: neither command puts the newest first.
 public enum SearchCommand {
     /// `fd`, with `rg` for text inside files.
     public static func fd(_ q: SearchQuery, home: String, now: Date = Date(), calendar: Calendar = .current) -> String {
@@ -128,7 +128,7 @@ public enum SearchCommand {
         init(_ q: SearchQuery) {
             let kinds = q.kinds.sorted { $0.rawValue < $1.rawValue }
             onlyFolders = q.kinds == [.folder] && q.extensions.isEmpty
-            noFolders = q.excludedKinds.contains(.folder)
+            noFolders = q.excludedKinds.contains(.folder) || (q.sort != nil && !q.kinds.contains(.folder))
             extensions = Self.unique(kinds.flatMap(FileKind.extensions(of:)) + q.extensions.sorted())
             excludedExtensions = Self.unique(q.excludedKinds.sorted { $0.rawValue < $1.rawValue }.flatMap(FileKind.extensions(of:)) + q.excludedExtensions.sorted())
         }

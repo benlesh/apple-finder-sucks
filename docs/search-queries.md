@@ -32,6 +32,7 @@ Keys are case-insensitive. Values with spaces go in quotes: `in:"~/Client Work"`
 | `content:` | `content:TODO`, `-content:generated` | In the contents only |
 | `hidden:` | `hidden:no` | Skip dot files and dot folders. They're included unless you say so. |
 | `case:` | `case:yes` | Match upper and lower case exactly |
+| `sort:` | `sort:modified`, `sort:created` | The 1,000 newest files first, by when they were changed or made. See [the newest files](#the-newest-files). |
 | `regex:` | `regex:"^App.*\.swift$"` | A regular expression, matched against the name or the contents |
 
 Inside quotes, `\"` is a quote and `\\` a backslash. Other backslashes stay as written, so regular expressions read naturally.
@@ -40,6 +41,16 @@ Dates can also be typed in everyday words in your own language, such as `modifie
 
 An unknown key, or a value a key doesn't understand, is searched for as plain text, so `note:` or a filename with a colon still works.
 
+## The newest files
+
+`sort:modified` and `sort:created` list files newest first, with today's on top, instead of by how well they match. **Recents** in the sidebar is `sort:modified in:~`, and everything else works with it: `sort:created kind:pdf`, `invoice sort:modified`, `sort:modified size:>100MB in:~/Projects`.
+
+For the home folder the answer is ready before you ask. The app reads the folder once in the background, then macOS tells it which folders change and it reads only those again. It keeps the 2,000 newest files of each kind, by either date, in `~/Library/Caches`, and catches up at the next launch on what changed while it was closed. A search that needs more than that (words inside files, or older files than it keeps) shows what it knows at once and reads the disk for the rest. Other folders and drives are always read when you ask.
+
+These lists leave out what programs write for themselves: anything inside dot folders, `node_modules`, `bower_components`, `DerivedData` and `__pycache__`, unfinished downloads, and `.DS_Store`. In the home folder they also leave out `~/Library`, which is where iCloud Drive is kept, the Trash, and folders marked as caches with a `CACHEDIR.TAG` file. Search without `sort:`, or with `in:` that folder, to look there. Folders are only listed with `kind:folder`.
+
+"Created" is the date the file itself carries. Files that come out of an archive or from another Mac can keep an older one.
+
 ## The canonical form
 
-The app always writes a query the same way: words first, then `in kind ext modified size name content hidden case regex`, with defaults left out. `Kind:PDF invoice in:.` becomes `invoice kind:pdf`. In code that's `SearchQuery.parse(_:currentFolder:home:)` and `query.formatted(home:currentFolder:)`; a `currentFolder` of nil, for saved searches and links, always writes `in:`.
+The app always writes a query the same way: words first, then `in kind ext modified size name content hidden case sort regex`, with defaults left out. `Kind:PDF invoice in:.` becomes `invoice kind:pdf`. In code that's `SearchQuery.parse(_:currentFolder:home:)` and `query.formatted(home:currentFolder:)`; a `currentFolder` of nil, for saved searches and links, always writes `in:`.

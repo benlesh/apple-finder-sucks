@@ -37,6 +37,22 @@ public extension SearchHit {
     }
 }
 
+public extension SearchHit {
+    struct AgeGroup: Identifiable, Hashable, Sendable {
+        public var title: String, hits: [SearchHit]
+        public var id: String { title }
+    }
+    /// Hits that are already newest first, under Today, Yesterday and so on.
+    static func byAge(_ hits: [SearchHit], _ sort: SearchQuery.Sort, now: Date = Date()) -> [AgeGroup] {
+        var out: [AgeGroup] = []
+        for h in hits {
+            let t = Sorter.ageGroup(sort.date(of: h.item), now: now)
+            if out.last?.title == t { out[out.count - 1].hits.append(h) } else { out.append(AgeGroup(title: t, hits: [h])) }
+        }
+        return out
+    }
+}
+
 public struct SearchMatcher: Sendable {
     let query: SearchQuery
     /// The folder being searched, with `in:repo` and `in:everywhere` worked out.
@@ -74,6 +90,10 @@ public struct SearchMatcher: Sendable {
     /// `text` is the file's text, or nil when it has none.
     public func match(_ item: FileItem, text: String?) -> SearchHit? {
         if !query.includeHidden, (root == "/" ? item.path[...] : item.path.dropFirst(root.count)).contains("/.") { return nil }
+        if query.sort != nil {
+            if item.isDirectory, !query.kinds.contains(.folder) { return nil }
+            guard RecentRules.allows(item.path, under: root) else { return nil }
+        }
         if !query.kinds.isEmpty, !query.kinds.contains(item.kind) { return nil }
         if query.excludedKinds.contains(item.kind) { return nil }
         if let size = query.size, !size.contains(item.size ?? 0) { return nil }

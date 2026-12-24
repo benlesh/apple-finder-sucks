@@ -64,7 +64,7 @@ import StateMachine
     var reveal: String? { folder.context.reveal }
     var loading: Bool { folder.state == .listing || folder.state == .arranging }
     var title: String {
-        if let search { let t = search.query.formatted(home: app.source.home, currentFolder: path); return t.isEmpty ? "Search" : "Search: \(t)" }
+        if let search { if search.query.isRecents(home: app.source.home) { return "Recents" }; let t = search.query.formatted(home: app.source.home, currentFolder: path); return t.isEmpty ? "Search" : "Search: \(t)" }
         return app.displayName(path)
     }
     var visibleItems: [FileItem] { sections.flatMap(\.items) }
@@ -165,26 +165,40 @@ import StateMachine
     init(query: SearchQuery) {
         machine = .init(SearchMachine.machine, state: SearchMachine.start(query), context: .init(query: query))
         Clicks.watch()
-        machine.start { e, send in
+        machine.start { [weak self] e, send in
             guard case .search(let q) = e else { return nil }
+            self?.asked = AppState.shared.recents.version
             let deliver = AfterClicks(send)
             let stop = job {
-                let start = Date(); var found: [SearchHit] = []
+                let start = Date(); var found: [SearchHit] = [], top = q.sort.map { NewestHits($0) }
                 do {
-                    for try await batch in AppState.shared.source.search(q) { found += batch; deliver(.partial(found)) }
+                    for try await batch in AppState.shared.source.search(q) {
+                        if top != nil { batch.forEach { top?.add($0) }; found = top?.hits ?? [] } else { found += batch }
+                        deliver(.partial(found))
+                    }
                     deliver(.results(found, seconds: Date().timeIntervalSince(start)))
                 } catch { deliver(.failed(q.regex ? "That regular expression isn\u{2019}t valid." : error.localizedDescription)) }
             }
             return { stop(); deliver.cancel() }
         }
     }
-    var query: SearchQuery { get { machine.context.query } set { machine.send(.ask(newValue)) } }
+    var query: SearchQuery { get { machine.context.query } set { refreshing = false; machine.send(.ask(newValue)) } }
     var selection: Set<String> { get { machine.context.selection } set { machine.send(.select(newValue)) } }
     var hits: [SearchHit] { machine.context.hits }
     var seconds: Double? { machine.context.seconds }
     var error: String? { machine.context.error }
     var running: Bool { machine.state == .waiting || machine.state == .searching }
-    func run() { machine.send(.again) }
+    func run() { refreshing = false; machine.send(.again) }
+
+    /// The version of the newest files the results are from.
+    @ObservationIgnored private var asked = 0
+    /// Asking again because files changed, which isn't worth a spinner.
+    private(set) var refreshing = false
+    /// Asks for the newest files again when they have changed. Only when the last answer was quick, so a search that has to read the disk isn't started over and over.
+    func refresh() {
+        guard query.sort != nil, !running, let seconds, seconds < 0.5, asked != AppState.shared.recents.version else { return }
+        refreshing = true; machine.send(.again)
+    }
 }
 
 /// Whether someone is in the middle of a click.

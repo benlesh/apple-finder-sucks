@@ -33,6 +33,13 @@ public struct SearchQuery: Hashable, Sendable {
         var group: Int { isRegex ? 3 : field == .anywhere ? 0 : field == .name ? 1 : 2 }
     }
 
+    /// `sort:`. Newest files first, instead of the best matches.
+    public enum Sort: String, Hashable, Codable, Sendable, CaseIterable {
+        case modified, created
+        public func date(of i: FileItem) -> Date { self == .modified ? i.modified : i.created }
+        public var label: String { self == .modified ? "Recently modified" : "Recently created" }
+    }
+
     /// The folder the search starts from: the current folder when it was typed, or the `in:` path. Always absolute.
     public var folder: String
     public var scope: Scope = .folder
@@ -52,6 +59,8 @@ public struct SearchQuery: Hashable, Sendable {
     public var includeHidden = true
     /// `case:yes`.
     public var matchCase = false
+    /// Lists the newest files first. Folders are left out unless `kind:folder` asks for them, and so are caches (`RecentRules`).
+    public var sort: Sort?
 
     public init(folder: String) { self.folder = folder }
 
@@ -59,12 +68,14 @@ public struct SearchQuery: Hashable, Sendable {
         terms.enumerated().sorted { ($0.element.group, $0.offset) < ($1.element.group, $1.offset) }.map(\.element)
     }
 
-    /// Anything besides words to find: kinds, endings, dates, sizes, or something to leave out.
+    /// Anything besides words to find: kinds, endings, dates, sizes, the newest files, or something to leave out.
     public var hasFilters: Bool {
         !kinds.isEmpty || !excludedKinds.isEmpty || !extensions.isEmpty || !excludedExtensions.isEmpty
-            || modified != nil || size != nil || terms.contains { $0.excluded }
+            || modified != nil || size != nil || sort != nil || terms.contains { $0.excluded }
     }
     public var isEmpty: Bool { !terms.contains { !$0.excluded } && !hasFilters }
+    /// The newest files of a whole home folder, which the app keeps ready. Kinds, dates and sizes can narrow them down.
+    public func isRecents(home: String) -> Bool { sort != nil && scope == .folder && folder == home && terms.isEmpty && !kinds.contains(.folder) }
     /// Whether any part of it has to look inside files.
     public var needsContents: Bool { terms.contains { $0.field != .name } }
 
@@ -105,7 +116,7 @@ public struct SearchQuery: Hashable, Sendable {
 
 /// The qualifier keys, in the order the formatter writes them.
 public enum SearchKey: String, CaseIterable, Sendable {
-    case `in`, kind, ext, modified, size, name, content, hidden, `case`, regex
+    case `in`, kind, ext, modified, size, name, content, hidden, `case`, sort, regex
 
     /// Other spellings that mean the same key.
     public var aliases: [String] {
@@ -127,6 +138,7 @@ public enum SearchKey: String, CaseIterable, Sendable {
         case .modified: DateKeyword.allCases.map(\.rawValue) + ["<7d", "<30d", "<1y"]
         case .size: [">1MB", ">10MB", ">100MB", ">1GB", "<1KB"]
         case .hidden, .`case`: ["yes", "no"]
+        case .sort: SearchQuery.Sort.allCases.map(\.rawValue)
         case .ext, .name, .content, .regex: []
         }
     }

@@ -63,6 +63,17 @@ import FilesLogic
         m.tab.selection = []
     }
 
+    /// Recents by date modified, by date created, and only the images.
+    private static func recents(_ m: WindowModel, _ w: NSWindow, _ out: URL) async {
+        m.showRecents(); await wait(1000); save(w, "27-recents-modified", out)
+        m.tab.search?.query.sort = .created; await wait(1000); save(w, "27-recents-created", out)
+        m.tab.search?.query.kinds = [.image]; await wait(1000)
+        if let i = m.tab.search?.hits.first { m.tab.selection = [i.id] }
+        await wait(1000); save(w, "27-recents-images", out)
+        w.appearance = NSAppearance(named: .darkAqua); await wait(); save(w, "27-recents-dark", out); w.appearance = NSAppearance(named: .aqua)
+        m.leaveSearch(); await wait()
+    }
+
     private static func all(_ out: URL) async {
         let h = AppState.shared.source.home
         func open(_ paths: [String], dark: Bool = false) -> (WindowModel, NSWindow) {
@@ -99,6 +110,7 @@ import FilesLogic
         var q = SearchQuery(folder: h); q.terms = [.init("invoice")]; q.modified = .age(.less, 1, .year)
         m.startSearch(q); await wait(1000); if let i = m.tab.search?.hits.first { m.tab.selection = [i.id] }
         await wait(); save(w, "11-search", out); m.leaveSearch()
+        await recents(m, w, out)
         // The first run's saved search: its many chips wrap instead of spilling over the sidebar.
         if let s = AppState.shared.searches.first {
             m.startSearch(AppState.shared.query(of: s.file)); await wait(1000); save(w, "24-saved-search", out); m.leaveSearch()

@@ -140,6 +140,7 @@ import FilesLogic
         if let job { ArchiveJob.start(job, m) }; await look("compressing"); m.archives.first?.stop()
         m.editPath(); await look("typing a path"); m.pathEditor.send(.cancel); await wait()
         var q = SearchQuery(folder: h); q.terms = [.init("invoice")]; q.modified = .age(.less, 1, .year); q.size = .compare(.greaterOrEqual, 1); m.startSearch(q); await look("search"); m.leaveSearch(); await wait()
+        m.showRecents(); await look("recents"); m.leaveSearch(); await wait()
         m.tab.sort.levels = [SortLevel(.size), SortLevel(.name)]; m.toggleSortOptions(); await wait(600)
         if let p = w.childWindows?.first { await look("sort popover", p) } else { check("sort popover has a window", false) }
         m.sortOpen = false; await wait(600)

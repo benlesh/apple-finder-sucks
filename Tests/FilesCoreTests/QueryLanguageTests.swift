@@ -119,6 +119,14 @@ private func canonical(_ s: String, dates: DateReader = .none) -> String { line(
         #expect(!q.includeHidden && q.matchCase && q.regex)
     }
 
+    @Test func newestFirst() {
+        #expect(parse("sort:Created").sort == .created && parse("sort:size").sort == nil)
+        #expect(canonical("sort:modified kind:pdf case:yes") == "kind:pdf case:yes sort:modified")
+        #expect(!parse("sort:modified").isEmpty, "a list of the newest files needs no words")
+        #expect(parse("sort:modified in:~ kind:pdf").isRecents(home: home))
+        for s in ["sort:modified", "sort:modified in:~ invoice", "sort:modified in:~ kind:folder", "in:~ kind:pdf"] { #expect(!parse(s).isRecents(home: home), "\(s)") }
+    }
+
     /// Saved files and links have no current folder, so they always say where to look.
     @Test func savedFormAlwaysHasAScope() {
         #expect(line(parse("invoice"), current: nil) == "invoice in:~/Projects/app")
@@ -148,7 +156,7 @@ private func canonical(_ s: String, dates: DateReader = .none) -> String { line(
     }
 
     @Test func keysAndSuggestions() {
-        #expect(SearchKey.allCases.map(\.rawValue) == ["in", "kind", "ext", "modified", "size", "name", "content", "hidden", "case", "regex"])
+        #expect(SearchKey.allCases.map(\.rawValue) == ["in", "kind", "ext", "modified", "size", "name", "content", "hidden", "case", "sort", "regex"])
         #expect(SearchKey(named: "TYPE") == .kind && SearchKey(named: "note") == nil)
         #expect(SearchKey.modified.valueSuggestions.starts(with: ["today", "yesterday", "thisweek", "lastweek", "thismonth", "thisyear"]))
         #expect(SearchKey.kind.valueSuggestions.contains("diskimage") && FileKind(queryName: "diskimage") == .diskImage)

@@ -69,6 +69,17 @@ This app is what Finder would be if it were built for the person who keeps three
   <br><sub>Medium icons · large icons in dark mode</sub>
 </p>
 
+### Your newest files, without waiting
+
+**Recents**, at the top of the sidebar (<kbd>⇧⌘F</kbd>), lists the files in your home folder you changed or made last, newest first, under Today, Yesterday and so on. Switch between **Recently modified** and **Recently created**, or show only images, PDFs or any other kind. It opens at once, because the app keeps the list ready in the background, and it stays current while you look at it. `node_modules`, build caches and dot folders don't clutter it up.
+
+The same list works in any search: `invoice sort:modified` or `sort:created kind:pdf` ([more](docs/search-queries.md#the-newest-files)).
+
+<p align="center">
+  <img src="docs/images/screenshots/recents.png" alt="Recents: the newest files in the sample home folder, grouped under Today, Yesterday and earlier" width="100%">
+  <br><sub>Recents, by date modified</sub>
+</p>
+
 ### Preview panel
 
 Images, movies, audio, PDFs, documents, code and 3D models, right next to the list. Models (glTF/GLB, USDZ/USD, OBJ, STL, PLY, Collada and Alembic) get a camera you can orbit with a drag, pan with ⌥-drag or a right-drag, and zoom with scroll or pinch. Double-click to reset the view; double-click a picture to open it in its app. Models sit on a gray backdrop under softbox lighting, with their color, roughness, metal and normal maps. `.env` files, `.envrc` and shell startup files like `.zshrc` get a list of their variables: copy a value, a name or the whole `NAME=value` line in one click. Values that look like passwords or tokens stay hidden until you ask, and a stray space at the end of a value is flagged instead of silently pasted or lost. Choose which kinds open the panel on their own in Settings, or toggle it with <kbd>⌥⌘P</kbd>. <kbd>Space</kbd> is still Quick Look.
@@ -334,6 +345,7 @@ That builds `build/Apple Finder Sucks.app` and opens it. Builds in the project's
 | Open Terminal here | <kbd>⌃⌘T</kbd> |
 | Add to favorites | <kbd>⌃⇧⌘T</kbd> |
 | New folder / duplicate / Get Info | <kbd>⇧⌘N</kbd> / <kbd>⌘D</kbd> / <kbd>⌘I</kbd> |
+| Recents | <kbd>⇧⌘F</kbd> |
 | Disk Space | <kbd>⌥⌘I</kbd> |
 | Copy path | <kbd>⌥⌘C</kbd> |
 | Move to Trash / Empty Trash | <kbd>⌘⌫</kbd> / <kbd>⇧⌘⌫</kbd> |

@@ -164,10 +164,10 @@ import StateMachine
         for p in app.recentFolders where p != here && !places.contains(p) && places.count < 6 { places.append(p) }
         let rows = places.map { PathMachine.Row(.place, $0, title: app.displayName($0), detail: PathInput.abbreviate($0, home: home), folder: true) }
             + app.searches.prefix(4).map { PathMachine.Row(.saved, $0.id, title: $0.name, detail: $0.file.query) }
-        pathEditor.send(.open(current: here, home: home, recents: rows, text: text ?? tab.search.map { $0.query.formatted(home: home, currentFolder: $0.query.folder) }))
+        pathEditor.send(.open(current: here, home: home, recents: rows, text: text ?? tab.search.map { $0.query.formatted(home: home, currentFolder: here) }))
     }
     /// ⌘F: the bar, ready for a search. On a search page it starts from that search.
-    func findInBar() { editPath(text: tab.search.map { $0.query.formatted(home: AppState.shared.source.home, currentFolder: $0.query.folder) } ?? "") }
+    func findInBar() { editPath(text: tab.search.map { $0.query.formatted(home: AppState.shared.source.home, currentFolder: tab.path) } ?? "") }
 
     private func perform(_ e: PathMachine.Effect, _ send: @escaping PathMachine.Runner.Send) -> (() -> Void)? {
         let app = AppState.shared, tab = tab
@@ -286,6 +286,13 @@ import StateMachine
         let tab = tab
         if let query { if query != tab.search?.query { tab.find(query) } }
         else if tab.search == nil { tab.find(SearchQuery(folder: tab.path)) }
+        searchFocus += 1
+    }
+    /// The newest files, from the sidebar or the Go menu.
+    func showRecents(newTab: Bool = false) {
+        let app = AppState.shared
+        app.startRecents(asked: true)
+        if newTab { openSearchTab(app.recentsQuery) } else if tab.search?.query.isRecents(home: app.source.home) != true { startSearch(app.recentsQuery) }
         searchFocus += 1
     }
     /// Back to the page the search was started from.

@@ -21,6 +21,10 @@ struct SearchView: View {
         .background(Color(nsColor: .controlBackgroundColor))
         // A search from the bar hands the keyboard to the results, so the arrow keys move through them.
         .onChange(of: model.searchFocus) { _, _ in listFocus = true }
+        // The newest files stay current while they show, and catch up when the page comes back.
+        .onAppear { search.refresh() }
+        .onChange(of: AppState.shared.recents.version) { _, _ in search.refresh() }
+        .onChange(of: search.running) { _, on in if !on { search.refresh() } }
     }
 
     /// The chips wrap onto more lines when the column is narrow, so none are cut off and the row never pushes the
@@ -45,7 +49,26 @@ struct SearchView: View {
         }
         .font(.system(size: 12))
     }
+    private var isRecents: Bool { search.query.isRecents(home: home) }
     @ViewBuilder private var chips: some View {
+        if isRecents { recentChips } else { searchChips }
+        MenuChip("Filter", help: "Add a filter", symbol: "plus", on: false) {
+            Menu("Date modified") { ages }
+            Menu("Kind") { kinds }
+            Menu("Size") { sizes }
+            if !isRecents { Menu("Newest first") { sorts } }
+        }
+    }
+    /// Recents has one question: changed or made. What words match doesn't matter until there are some.
+    @ViewBuilder private var recentChips: some View {
+        ForEach(SearchQuery.Sort.allCases, id: \.self) { s in
+            Chip(s.label, on: search.query.sort == s, help: s == .modified ? "Show the files changed last" : "Show the files made last") { AppState.shared.settings.recentSort = s; search.query.sort = s }
+        }
+        if search.query.kinds.isEmpty { MenuChip("All kinds", help: "Kind", on: false) { kinds } }
+        filterChips
+    }
+    private var sorts: some View { ForEach(SearchQuery.Sort.allCases, id: \.self) { s in Button(s.label) { search.query.sort = s } } }
+    @ViewBuilder private var searchChips: some View {
         MenuChip(scopeLabel, help: "Where to search", on: true) {
             let spots = [tab.path, home, "/"]
             ForEach(Array(Set(spots + [search.query.folder])).sorted(), id: \.self) { p in Button("\(AppState.shared.displayName(p))  (\(PathInput.abbreviate(p, home: home)))") { searchIn(p) } }
@@ -55,6 +78,14 @@ struct SearchView: View {
             ForEach(AppState.shared.locations.filter { $0.path != "/" }) { l in Button(l.name) { searchIn(l.path) } }
         }
         MenuChip(search.query.target.label, help: "What to search", on: true) { ForEach(SearchQuery.Target.allCases, id: \.self) { t in Button(t.label) { search.query.target = t } } }
+        if let s = search.query.sort { MenuChip(s.label, help: "Newest first", on: true, remove: { search.query.sort = nil }) { sorts } }
+        filterChips
+        Chip("Aa", on: search.query.matchCase, help: "Match case") { search.query.matchCase.toggle() }
+        Chip(".* Regex", on: search.query.regex, help: regexHelp) { search.query.regex.toggle() }
+            .disabled(!regexAllowed).opacity(regexAllowed ? 1 : 0.4)
+        Chip(search.query.includeHidden ? "Dot files included" : "Dot files skipped", on: search.query.includeHidden, help: "Include or skip dot files and folders") { search.query.includeHidden.toggle() }
+    }
+    @ViewBuilder private var filterChips: some View {
         if let m = search.query.modified {
             MenuChip(m.label(), help: "Date modified", on: true, remove: { search.query.modified = nil }) { ages }
         }
@@ -63,15 +94,6 @@ struct SearchView: View {
             MenuChip(label, help: "Kind", on: true, remove: { search.query.kinds = [] }) { kinds }
         }
         if let m = search.query.size { MenuChip(m.label, help: "Size", on: true, remove: { search.query.size = nil }) { sizes } }
-        Chip("Aa", on: search.query.matchCase, help: "Match case") { search.query.matchCase.toggle() }
-        Chip(".* Regex", on: search.query.regex, help: regexHelp) { search.query.regex.toggle() }
-            .disabled(!regexAllowed).opacity(regexAllowed ? 1 : 0.4)
-        Chip(search.query.includeHidden ? "Dot files included" : "Dot files skipped", on: search.query.includeHidden, help: "Include or skip dot files and folders") { search.query.includeHidden.toggle() }
-        MenuChip("Filter", help: "Add a filter", symbol: "plus", on: false) {
-            Menu("Date modified") { ages }
-            Menu("Kind") { kinds }
-            Menu("Size") { sizes }
-        }
     }
     private static let datePresets: [DateFilter] = DateKeyword.allCases.map { .keyword($0) } + [.age(.less, 7, .day), .age(.less, 30, .day), .age(.less, 1, .year)]
     private var ages: some View { ForEach(Self.datePresets, id: \.self) { d in Button(d.label()) { search.query.modified = d } } }
@@ -105,11 +127,13 @@ struct SearchView: View {
     }
 
     /// Exact name matches first, then other names, then matches inside files.
-    private var ordered: [SearchHit] { SearchHit.ranked(search.hits, words: search.query.nameWords) }
+    /// The newest files are in the order they came.
+    private var ordered: [SearchHit] { search.query.sort != nil ? search.hits : SearchHit.ranked(search.hits, words: search.query.nameWords) }
 
     @ViewBuilder private var results: some View {
         if let e = search.error { message("exclamationmark.triangle", e) }
         else if search.query.isEmpty { message("magnifyingglass", "Type to search names and the text inside files.") }
+        else if search.hits.isEmpty, isRecents, AppState.shared.recents.reading != nil { message("clock", "Reading your folders for the first time. Your newest files will show up here.") }
         else if search.hits.isEmpty, !search.running {
             VStack(spacing: 14) {
                 let root = search.query.root
@@ -120,8 +144,15 @@ struct SearchView: View {
         else {
             let all = ordered, names = all.filter { $0.place == .name }, inside = all.filter { $0.place == .contents }
             List(selection: $tab.selection) {
-                if !names.isEmpty { Section(search.query.terms.contains { !$0.excluded } ? "Name matches" : "Files") { ForEach(names) { NameRow(hit: $0, home: home).tag($0.id).onDrag(provider($0)) } } }
-                if !inside.isEmpty { Section("Inside files") { ForEach(inside) { TextRow(hit: $0, home: home).tag($0.id).onDrag(provider($0)) } } }
+                if let sort = search.query.sort {
+                    ForEach(SearchHit.byAge(all, sort)) { g in
+                        Section(g.title) { ForEach(g.hits) { h in
+                            Group { if h.place == .name { NameRow(hit: h, home: home, sort: sort) } else { TextRow(hit: h, home: home, sort: sort) } }.tag(h.id).onDrag(provider(h))
+                        } }
+                    }
+                }
+                else if !names.isEmpty { Section(search.query.terms.contains { !$0.excluded } ? "Name matches" : "Files") { ForEach(names) { NameRow(hit: $0, home: home).tag($0.id).onDrag(provider($0)) } } }
+                if search.query.sort == nil, !inside.isEmpty { Section("Inside files") { ForEach(inside) { TextRow(hit: $0, home: home).tag($0.id).onDrag(provider($0)) } } }
             }
             .focused($listFocus).listStyle(.inset).scrollContentBackground(.hidden)
             .contextMenu(forSelectionType: String.self) { ids in menu(ids) } primaryAction: { _ in FileActions(model: model).open(tab.selectedItems) }
@@ -173,6 +204,7 @@ struct SearchView: View {
 
 private struct NameRow: View {
     let hit: SearchHit, home: String
+    var sort = SearchQuery.Sort.modified
     var body: some View {
         HStack(spacing: 10) {
             Image(nsImage: Artwork.best(hit.item)).resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
@@ -182,12 +214,13 @@ private struct NameRow: View {
             }
             Spacer()
             if hit.item.size != nil { Text(Format.size(of: hit.item, folderSizes: true)).foregroundStyle(.secondary) }
-            Text(Format.date(hit.item.modified)).foregroundStyle(.secondary).lineLimit(1).frame(width: 130, alignment: .trailing)
+            Text(Format.date(sort.date(of: hit.item))).foregroundStyle(.secondary).lineLimit(1).frame(width: 130, alignment: .trailing)
         }.font(.system(size: 13)).monospacedDigit().frame(height: 40)
     }
 }
 private struct TextRow: View {
     let hit: SearchHit, home: String
+    var sort = SearchQuery.Sort.modified
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(nsImage: Artwork.best(hit.item)).resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
@@ -196,7 +229,7 @@ private struct TextRow: View {
                     Text(hit.item.name).lineLimit(1)
                     Text(PathInput.abbreviate(hit.item.parent, home: home)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Text(Format.date(hit.item.modified)).foregroundStyle(.secondary).fixedSize()
+                    Text(Format.date(sort.date(of: hit.item))).foregroundStyle(.secondary).fixedSize()
                 }
                 Text(highlighted(hit.pieces)).font(.system(size: 12)).lineLimit(1)
             }
