@@ -9,6 +9,15 @@ private let start = Date(timeIntervalSince1970: 1_780_000_000)
 private func file(_ path: String, _ m: Double, _ c: Double? = nil) -> FileItem {
     FileItem(path: path, isDirectory: false, size: 10, modified: start.addingTimeInterval(m * 3600), created: start.addingTimeInterval((c ?? m) * 3600))
 }
+/// Folder number `d` of many, with 40 files, each changed an hour after the one before. `backwards`: and made an hour before it.
+private func swiftFiles(_ d: Int, backwards: Bool = false) -> RecentStore.Listing {
+    var out = RecentStore.Listing(folder: "/h/\(d)")
+    for n in (d * 40)..<(d * 40 + 40) {
+        let changed = Double(n), made: Double = backwards ? 5000 - changed : changed
+        out.files.append(file("/h/\(d)/\(n).swift", changed, made))
+    }
+    return out
+}
 /// What a list says. Changes are made before `#expect`, which can't make them.
 private struct Answer: Equatable { var names: [String], complete: Bool; init(_ n: [String], _ c: Bool) { names = n; complete = c } }
 private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort = .modified, limit: Int = 1000) throws -> Answer {
@@ -57,18 +66,19 @@ private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort
         var s = RecentStore(cap: 100)
         _ = s.set(.init(folder: "/h", files: [file("/h/ancient.pdf", -5000)]))
         // Made in the opposite order they were changed in.
-        for d in 0..<50 { _ = s.set(.init(folder: "/h/\(d)", files: (0..<40).map { n in file("/h/\(d)/\(d * 40 + n).swift", Double(d * 40 + n), Double(5000 - d * 40 - n)) })) }
+        for d in 0..<50 { _ = s.set(swiftFiles(d, backwards: true)) }
         #expect(s.count <= 301 && s.count >= 201, "\(s.count)")
         #expect(try ask(s, "kind:pdf") == Answer(["ancient.pdf"], true))
-        #expect(try ask(s, limit: 100) == Answer((0..<100).map { "\(1999 - $0).swift" }, true))
-        #expect(try ask(s, "", .created, limit: 100) == Answer((0..<100).map { "\($0).swift" }, true))
+        let last: [String] = (1900..<2000).reversed().map { "\($0).swift" }, first: [String] = (0..<100).map { "\($0).swift" }
+        #expect(try ask(s, limit: 100) == Answer(last, true))
+        #expect(try ask(s, "", .created, limit: 100) == Answer(first, true))
         #expect(try !ask(s, "name:1 kind:code").complete, "older ones that match may have been dropped")
         #expect(try !ask(s).complete)
     }
 
     @Test func noticesWhenItRunsThin() {
         var s = RecentStore(cap: 100)
-        for d in 0..<10 { _ = s.set(.init(folder: "/h/\(d)", files: (0..<40).map { file("/h/\(d)/\($0).swift", Double(d * 40 + $0)) })) }
+        for d in 0..<10 { _ = s.set(swiftFiles(d)) }
         #expect(!s.isThin)
         _ = s.set(.init(folder: "/h/9")); #expect(!s.isThin)
         // What came in after the last trim is a reserve. Losing it leaves the newest 100, as many as it promises.
@@ -80,7 +90,7 @@ private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort
     @Test func survivesSaving() throws {
         var s = RecentStore(cap: 100)
         _ = s.set(.init(folder: "/h", files: [file("/h/a.pdf", 1)], folders: ["0", "1"]))
-        for d in 0..<10 { _ = s.set(.init(folder: "/h/\(d)", files: (0..<40).map { file("/h/\(d)/\($0).swift", Double(d * 40 + $0)) })) }
+        for d in 0..<10 { _ = s.set(swiftFiles(d)) }
         let d = try PropertyListEncoder().encode(s.saved)
         var back = try #require(RecentStore(PropertyListDecoder().decode(RecentStore.Saved.self, from: d)))
         #expect(back.count == s.count && back.folderCount == s.folderCount && back.floors == s.floors)
@@ -92,7 +102,8 @@ private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort
     @Test func newestHits() {
         var n = NewestHits(.modified, limit: 10)
         for i in 0..<100 { n.add(SearchHit(item: file("/h/\(i)", Double((i * 37) % 100)), place: .name, pieces: [])) }
-        #expect(n.hits.map { $0.item.modified } == (0..<10).map { start.addingTimeInterval(Double(99 - $0) * 3600) })
+        let newest: [Date] = (90..<100).reversed().map { (h: Int) -> Date in start.addingTimeInterval(Double(h) * 3600) }
+        #expect(n.hits.map(\.item.modified) == newest)
         n.add(SearchHit(item: file("/h/0", 500), place: .name, pieces: []))
         #expect(n.hits.first?.id == "/h/0" && Set(n.hits.map(\.id)).count == 10, "a file that changed is there once")
         let g = SearchHit.byAge(n.hits, .modified, now: start.addingTimeInterval(500 * 3600))
