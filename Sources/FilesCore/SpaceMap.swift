@@ -28,7 +28,7 @@ public enum SpaceMap {
             switch FileKind.from(extension: ext) {
             case .image, .movie, .audio: return .media
             case .archive, .diskImage: return .archives
-            default: return ["pkg", "xip", "ipsw", "sparseimage"].contains(ext) ? .archives : .other
+            default: return ["img", "pkg", "xip", "ipsw", "sparseimage", "vmdk", "vdi", "qcow2"].contains(ext) ? .archives : .other
             }
         }
     }

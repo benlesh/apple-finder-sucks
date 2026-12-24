@@ -80,11 +80,11 @@ struct SpaceMapView: View {
             Text(Format.size(t.bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
             Text(name(t)).lineLimit(2).truncationMode(.middle)
             let within = t.id == t.path ? (t.path as NSString).deletingLastPathComponent : t.path
-            Text("In \(model.short(within))").foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            Text("In \(model.short(within))").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             if t.modified != .distantPast { Text("Changed \(Format.date(t.modified))").foregroundStyle(.secondary) }
         }
         .font(.system(size: 11)).padding(8).frame(width: 240, alignment: .leading)
-        .background(.regularMaterial, in: .rect(cornerRadius: 7))
+        .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: 7))
         .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.separator))
         .shadow(color: .black.opacity(0.18), radius: 5, y: 2)
         .fixedSize(horizontal: false, vertical: true)
@@ -145,15 +145,16 @@ private struct SpaceMapBoxes: View, Equatable {
         guard t.rect.width >= 46, t.rect.height >= 18 else { return }
         let r = t.rect.insetBy(dx: 5, dy: 2)
         write(name, weight: .medium, color: color, in: CGRect(x: r.minX, y: r.minY, width: r.width, height: 14), c)
-        if t.rect.height >= 34 { write(Format.size(t.bytes), weight: .regular, color: color, in: CGRect(x: r.minX, y: r.minY + 14, width: r.width, height: 14), c) }
+        if t.rect.height >= 34 { write(Format.size(t.bytes), weight: .regular, color: color, whole: true, in: CGRect(x: r.minX, y: r.minY + 14, width: r.width, height: 14), c) }
     }
 
-    /// One line, cut in the middle to fit, so the end of a file's name still shows.
-    private func write(_ s: String, weight: Font.Weight, color: Color, in r: CGRect, _ c: GraphicsContext) {
+    /// One line, cut in the middle to fit, so the end of a file's name still shows. A size shows whole or not at all.
+    private func write(_ s: String, weight: Font.Weight, color: Color, whole: Bool = false, in r: CGRect, _ c: GraphicsContext) {
         func text(_ s: String) -> GraphicsContext.ResolvedText { c.resolve(Text(s).font(.system(size: 11, weight: weight)).foregroundStyle(color)) }
         func fits(_ t: GraphicsContext.ResolvedText) -> Bool { t.measure(in: CGSize(width: 10_000, height: 100)).width <= r.width }
         var out = text(s)
         if !fits(out) {
+            if whole { return }
             // Halving finds the most letters that fit in a few steps.
             var low = 0, high = s.count - 1
             while low < high {

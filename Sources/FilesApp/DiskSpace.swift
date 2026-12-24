@@ -259,7 +259,7 @@ import SwiftUI
         let a = NSAlert()
         a.messageText = "Ask \(who) if \(rows.count == 1 ? "\u{201C}\(rows[0].name)\u{201D} is" : "these \(rows.count.formatted()) items are") safe to delete?"
         a.informativeText = "It opens in Terminal with this question, which you can edit, and starts in a mode for looking and not changing. What you send and what it reads go to the company that runs it."
-        let scroll = NSTextView.scrollableTextView(); scroll.frame = NSRect(x: 0, y: 0, width: 460, height: 230); scroll.borderType = .bezelBorder
+        let scroll = NSTextView.scrollableTextView(); scroll.frame = NSRect(x: 0, y: 0, width: 460, height: 264); scroll.borderType = .bezelBorder
         let text = scroll.documentView as? NSTextView
         text?.string = SpaceQuestion.text(rows); text?.font = .systemFont(ofSize: 12); text?.isRichText = false; text?.allowsUndo = true
         text?.textContainerInset = NSSize(width: 4, height: 6); text?.setAccessibilityLabel("Question")
@@ -451,7 +451,7 @@ struct DiskSpaceView: View {
             if let more = model.listing, model.view == .folders, more.more > 0 {
                 Text("And \(Format.count(more.more, "smaller item")), \(Format.size(more.moreBytes))").foregroundStyle(.secondary)
             } else if model.view == .largest {
-                Text(model.state == .measuring ? "The largest so far, anywhere in this folder" : "The \(model.rows.count.formatted()) largest files anywhere in this folder").foregroundStyle(.secondary)
+                Text(model.state == .measuring ? "The largest so far, anywhere in this folder" : model.rows.count < 200 ? "Every file in this folder, biggest first" : "The \(model.rows.count.formatted()) largest files anywhere in this folder").foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             if !model.selectedRows.isEmpty {
