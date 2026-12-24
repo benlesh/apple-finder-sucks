@@ -145,7 +145,8 @@ struct RecentStore {
         for s in SearchQuery.Sort.allCases {
             let dates = all.map { $0.date(s) }.sorted(by: >)
             guard dates.count > cap else { continue }
-            floors[s]?[kind] = max(dates[cap], floors[s]?[kind] ?? .distantPast)
+            let was = floors[s]?[kind] ?? .distantPast
+            floors[s]?[kind] = max(dates[cap], was)
             balance[s]?[kind] = 0
         }
         var left = 0

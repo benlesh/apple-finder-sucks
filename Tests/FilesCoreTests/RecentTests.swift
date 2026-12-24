@@ -47,6 +47,7 @@ private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort
         r = s.set(.init(folder: "/h", folders: ["ab", "b"])); #expect(r.unread == ["/h/b"] && r.changed)
         #expect(try ask(s).names == ["3.txt"], "only what was in a is gone, not in ab")
         #expect(!s.knows("/h/a/deep"))
+        _ = s.set(.init(folder: "/h/b"))
         r = s.set(.init(folder: "/h", folders: ["a", "ab", "b"])); #expect(r.unread == ["/h/a"], "and read again when it comes back")
         s.remove("/h/ab"); #expect(try ask(s).names.isEmpty && !s.knows("/h/ab") && s.count == 0)
     }
@@ -70,7 +71,10 @@ private func ask(_ s: RecentStore, _ line: String = "", _ sort: SearchQuery.Sort
         for d in 0..<10 { _ = s.set(.init(folder: "/h/\(d)", files: (0..<40).map { file("/h/\(d)/\($0).swift", Double(d * 40 + $0)) })) }
         #expect(!s.isThin)
         _ = s.set(.init(folder: "/h/9")); #expect(!s.isThin)
-        _ = s.set(.init(folder: "/h/8")); #expect(s.isThin, "too many of the newest are gone")
+        // What came in after the last trim is a reserve. Losing it leaves the newest 100, as many as it promises.
+        _ = s.set(.init(folder: "/h/8")); #expect(!s.isThin && s.count == 100)
+        _ = s.set(.init(folder: "/h/7")); #expect(!s.isThin)
+        _ = s.set(.init(folder: "/h/6")); #expect(s.isThin, "more than half of the newest are gone")
     }
 
     @Test func survivesSaving() throws {
