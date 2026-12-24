@@ -9,12 +9,14 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
     public let isSample = false
     private let watcher: DiskWatcher
     private let gitReader = GitReader()
+    private let recentIndex: RecentIndex
     private var fm: FileManager { .default }
 
     /// `watching` is the folder whose changes are reported, with everything inside it.
     public init(home: String = NSHomeDirectory(), watching root: String = "/") {
         self.home = home
         watcher = DiskWatcher(root: root)
+        recentIndex = RecentIndex(home: home)
     }
 
     // MARK: Reading
@@ -130,11 +132,24 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
 
     private static let searchLimit = 1000
 
-    /// Reads the disk as it goes; there is no index yet. Matches arrive in batches.
+    public func startRecents(skipping: Set<String>, file: URL?) { Task { await recentIndex.start(skipping: skipping, file: file) } }
+    public func recents() -> AsyncStream<RecentStatus> { recentIndex.statuses() }
+
+    /// Reads the disk as it goes. Matches arrive in batches. Only the newest files of the home folder are known beforehand, for `sort:`.
     public func search(_ query: SearchQuery) -> AsyncThrowingStream<[SearchHit], Error> {
         AsyncThrowingStream { c in
             let task = Task.detached(priority: .userInitiated) { [self] in
-                do { try walk(query, SearchMatcher(query)) { c.yield($0) }; c.finish() } catch { c.finish(throwing: error) }
+                do {
+                    let matcher = try SearchMatcher(query)
+                    if query.sort != nil, matcher.root == home, !query.kinds.contains(.folder), !matcher.needsTextForNames,
+                       let known = await recentIndex.newest(query, matcher, limit: Self.searchLimit) {
+                        if !known.hits.isEmpty { c.yield(known.hits) }
+                        // Words can also be inside files, and older files aren't kept. Then the disk has the rest.
+                        if known.complete, !query.needsContents { c.finish(); return }
+                    }
+                    try walk(query, matcher) { c.yield($0) }
+                    c.finish()
+                } catch { c.finish(throwing: error) }
             }
             c.onTermination = { _ in task.cancel() }
         }
@@ -149,6 +164,8 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
                                          options: .skipsPackageDescendants, errorHandler: { _, _ in true }) else { return }
         var batch: [SearchHit] = [], names = 0, contents = 0, sent = Date()
         var more = true
+        // The newest can be anywhere, so then every file is looked at, however many match.
+        var top = query.sort.map { NewestHits($0, limit: Self.searchLimit) }
         while more {
             try Task.checkCancellation()
             more = autoreleasepool {
@@ -156,6 +173,10 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
                 let path = root == scope ? url.path : scope + url.path.dropFirst(root.count)
                 if skipped.contains(path) { walker.skipDescendants(); return true }
                 if !query.includeHidden, url.lastPathComponent.hasPrefix(".") { walker.skipDescendants(); return true }
+                if top != nil, RecentRules.skipsFolder(url.lastPathComponent) {
+                    // A dot file can be listed. What is in a dot folder can't.
+                    walker.skipDescendants()
+                }
                 // Reading a file's details is the slow part, so skip it when nothing could match.
                 let byName = names < Self.searchLimit && matcher.couldMatch(name: url.lastPathComponent)
                 guard byName || (wantsText && contents < Self.searchLimit), let item = Self.read(url, as: path) else { return true }
@@ -166,6 +187,7 @@ public final class DiskFileSource: FileSource, @unchecked Sendable {
                 if hit == nil, readable, contents < Self.searchLimit || (byName && mustRead), let text = Self.text(path, limit: 2_000_000) {
                     hit = matcher.match(item, text: text)
                 }
+                if let h = hit, top != nil { if top?.add(h) == true { batch.append(h) }; return true }
                 if let h = hit, (h.place == .name ? names : contents) >= Self.searchLimit { hit = nil }
                 if let hit { batch.append(hit); if hit.place == .name { names += 1 } else { contents += 1 } }
                 return names < Self.searchLimit || (wantsText && contents < Self.searchLimit)

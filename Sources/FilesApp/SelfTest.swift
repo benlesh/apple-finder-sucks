@@ -140,6 +140,7 @@ import FilesLogic
         if let job { ArchiveJob.start(job, m) }; await look("compressing"); m.archives.first?.stop()
         m.editPath(); await look("typing a path"); m.pathEditor.send(.cancel); await wait()
         var q = SearchQuery(folder: h); q.terms = [.init("invoice")]; q.modified = .age(.less, 1, .year); q.size = .compare(.greaterOrEqual, 1); m.startSearch(q); await look("search"); m.leaveSearch(); await wait()
+        m.showRecents(); await look("recents"); m.leaveSearch(); await wait()
         m.tab.sort.levels = [SortLevel(.size), SortLevel(.name)]; m.toggleSortOptions(); await wait(600)
         if let p = w.childWindows?.first { await look("sort popover", p) } else { check("sort popover has a window", false) }
         m.sortOpen = false; await wait(600)
@@ -302,10 +303,11 @@ import FilesLogic
         await click(152, 68); check("clicking a crumb goes there", m.tab.path == h, m.tab.path)
 
         print("-- sidebar")
-        m.tab.go(h + "/Music"); await wait(); await click(75, 226); check("favorite opens", m.tab.path == dl, m.tab.path)
-        await click(85, 434); check("drive opens", m.tab.path == "/Volumes/SanDisk 64GB", m.tab.path)
-        await click(190, 434); await wait(); check("eject removes the drive and leaves it", !app.locations.contains { $0.name == "SanDisk 64GB" } && m.tab.path == h, m.tab.path)
-        m.tab.go(h + "/Projects"); await wait(); await click(187, 113); check("plus keeps one copy of a favorite", app.settings.favorites.filter { $0 == h + "/Projects" }.count == 1)
+        await click(75, 113); await wait(700); check("Recents opens", m.tab.search?.query.isRecents(home: h) == true && m.tab.search?.hits.isEmpty == false); m.leaveSearch(); await wait()
+        m.tab.go(h + "/Music"); await wait(); await click(75, 262); check("favorite opens", m.tab.path == dl, m.tab.path)
+        await click(85, 470); check("drive opens", m.tab.path == "/Volumes/SanDisk 64GB", m.tab.path)
+        await click(190, 470); await wait(); check("eject removes the drive and leaves it", !app.locations.contains { $0.name == "SanDisk 64GB" } && m.tab.path == h, m.tab.path)
+        m.tab.go(h + "/Projects"); await wait(); await click(187, 149); check("plus keeps one copy of a favorite", app.settings.favorites.filter { $0 == h + "/Projects" }.count == 1)
 
         print("-- files")
         m.tab.go(dl); await wait()

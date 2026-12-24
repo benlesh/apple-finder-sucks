@@ -30,6 +30,8 @@ struct Settings: Codable {
     var defaultSort = SortSpec()
     var folderSorts: [String: SortSpec] = [:]
     var viewMode = ViewMode.details
+    /// Which files Recents shows: the side last looked at.
+    var recentSort = SearchQuery.Sort.modified
 
     /// The names of every stored setting, to check that reading saved settings misses none.
     static var storedNames: Set<String> { Set(Mirror(reflecting: Settings()).children.compactMap(\.label)) }
@@ -50,7 +52,7 @@ struct Settings: Codable {
         read(.showHidden, &showHidden); read(.confirmTrash, &confirmTrash); read(.returnKey, &returnKey)
         read(.previewOnSelect, &previewOnSelect); read(.previewKinds, &previewKinds); read(.terminal, &terminal)
         read(.favorites, &favorites); read(.savedSearches, &savedSearches); read(.searchesInFiles, &searchesInFiles); read(.defaultSort, &defaultSort)
-        read(.folderSorts, &folderSorts); read(.viewMode, &viewMode)
+        read(.folderSorts, &folderSorts); read(.viewMode, &viewMode); read(.recentSort, &recentSort)
         // A new setting has to be read above too, or it would go back to its default every time the app opens.
         assert(seen == Self.storedNames, "Settings.init(from:) doesn't read \(Self.storedNames.subtracting(seen).sorted())")
         // Before this switch existed the preview opened only for pictures, media, documents and 3D models. Opening it for every file is the new default.
@@ -77,6 +79,10 @@ struct Settings: Codable {
     var settings: Settings { didSet { save() } }
     var locations: [Location] = []
     var recentFolders: [String] = []
+    /// How far the list of the newest files is. Its version goes up when they change.
+    private(set) var recents = RecentStatus()
+    /// Set once someone has opened Recents, so later launches get it ready beforehand.
+    @ObservationIgnored private let recentsKey = "recents.used"
     /// Where this person goes most, for the path bar. Kept apart from the settings and never synced, because it says where they have been.
     private(set) var frecency = Frecency() { didSet { saveFrecency() } }
     @ObservationIgnored private let frecencyKey = "frecency.v1"
@@ -123,6 +129,7 @@ struct Settings: Codable {
         if s.viewMode.isGrid { lastGrid = s.viewMode }
         findTools()
         Task { await reloadLocations() }
+        Task { [weak self, source] in for await s in source.recents() { self?.recents = s } }
         for n in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { _ in Task { @MainActor in await AppState.shared.reloadLocations() } }
         }
@@ -236,6 +243,23 @@ struct Settings: Codable {
         let folders = CommandLineTool.searchFolders(home: NSHomeDirectory(), path: ProcessInfo.processInfo.environment["PATH"] ?? "")
         let found = Dictionary(uniqueKeysWithValues: CommandLineTool.allCases.compactMap { t in t.find(in: folders).map { (t, $0) } })
         if found != tools { tools = found }
+    }
+
+    // MARK: Recents
+
+    /// The newest files of the home folder.
+    var recentsQuery: SearchQuery { var q = SearchQuery(folder: source.home); q.sort = settings.recentSort; return q }
+
+    /// Gets the list of the newest files ready. At launch, that reads the whole home folder in the background, so it waits until macOS
+    /// won't ask about folders because of it: Full Disk Access is on, or the person has opened Recents before. `asked`: they are opening it now.
+    func startRecents(asked: Bool) {
+        guard persists else { return }
+        let full = FolderAccess.hasFullDiskAccess()
+        if asked { UserDefaults.standard.set(true, forKey: recentsKey) } else if !full, !UserDefaults.standard.bool(forKey: recentsKey) { return }
+        // Without Full Disk Access, reading the media libraries brings up a question about Apple Music.
+        let libraries = ["Music/Music", "Music/iTunes", "Movies/TV"].map { source.home + "/" + $0 }
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        source.startRecents(skipping: full ? [] : Set(libraries), file: caches?.appendingPathComponent(Bundle.main.bundleIdentifier ?? AppInfo.name, isDirectory: true).appendingPathComponent("recent-files.plist"))
     }
 
     func reloadLocations() async { locations = await source.locations() }

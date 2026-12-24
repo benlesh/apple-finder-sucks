@@ -50,6 +50,7 @@ private func values(_ s: String) -> [Omnibox.Completion] { Omnibox.valueCompleti
         #expect(values("in:e").map(\.text) == ["in:everywhere "])
         let sizes = values("size:1").map(\.text)
         #expect(sizes.count == 5 && sizes.contains("size:>10MB "))
+        #expect(values("sort:c").map(\.text) == ["sort:created "])
         #expect(values("name:rea").isEmpty)
     }
 

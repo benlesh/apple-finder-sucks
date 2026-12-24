@@ -89,6 +89,12 @@ public protocol FileSource: Sendable {
     func restore(_ items: [TrashedItem]) async throws
     func emptyTrash() async throws
 
+    /// Starts keeping the newest files ready for `sort:` searches of the home folder, saved in `file` between launches.
+    /// Reads every folder in it that isn't in `skipping`, so macOS may ask about some of them.
+    func startRecents(skipping: Set<String>, file: URL?)
+    /// How far that is, now and whenever it or the newest files change.
+    func recents() -> AsyncStream<RecentStatus>
+
     /// Folders whose contents changed, for any reason.
     func changes() -> AsyncStream<Set<String>>
 }

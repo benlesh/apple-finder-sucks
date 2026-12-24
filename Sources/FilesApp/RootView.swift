@@ -116,8 +116,10 @@ struct StatusBar: View {
     }
     private func summary(_ t: BrowserTab) -> String {
         let total = t.search?.hits.count ?? t.sections.reduce(0) { $0 + $1.items.count }
-        var s = Format.count(total, t.search == nil ? "item" : "result")
-        if let sec = t.search?.seconds { s += String(format: " in %.2f s", sec) }
+        let newest = t.search?.query.sort != nil, reading = AppState.shared.recents.reading
+        var s = Format.count(total, t.search == nil ? "item" : newest ? "file" : "result")
+        if newest { if total >= 1000 { s = "The newest \(s)" } } else if let sec = t.search?.seconds { s += String(format: " in %.2f s", sec) }
+        if newest, let reading { s += ". Reading your folders for the first time, \(reading.formatted()) so far" }
         if !t.selection.isEmpty {
             let sel = t.selectedItems, bytes = sel.compactMap(\.size).reduce(0, +)
             s += ", \(sel.count.formatted()) selected" + (bytes > 0 ? ", \(Format.size(bytes))" : "")

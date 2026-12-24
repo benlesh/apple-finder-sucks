@@ -13,7 +13,7 @@ import FilesCore
         if BrowserWindowController.all.isEmpty { newWindow() }
         NSApp.activate()
         // In this order, so the first-launch questions come one after the other. Folder access goes first, before anything opens a protected folder.
-        Task { await FolderAccess.shared.start(); await TerminalIntegration.shared.start(); await HideFinder.shared.start() }
+        Task { await FolderAccess.shared.start(); AppState.shared.startRecents(asked: false); await TerminalIntegration.shared.start(); await HideFinder.shared.start() }
         Updater.startChecking()
     }
     /// Folders and files from Finder and `open`, plus saved searches (.afsearch) and `afs:search?q=` links.
@@ -74,7 +74,7 @@ import FilesCore
         _ = add("Go", [
             e("Back", "[", #selector(back)), e("Forward", "]", #selector(forward)), e("Enclosing Folder", up, #selector(parentFolder)), line,
             e("Edit Path", "l", #selector(editPath)), e("Go to Folder\u{2026}", "g", #selector(editPath), [.command, .shift]), line,
-            e("Home", "h", #selector(goTo(_:)), [.command, .shift]), e("Desktop", "d", #selector(goTo(_:)), [.command, .shift]), e("Documents", "o", #selector(goTo(_:)), [.command, .shift]), e("Downloads", "l", #selector(goTo(_:)), [.command, .option])])
+            e("Recents", "f", #selector(showRecents), [.command, .shift]), e("Home", "h", #selector(goTo(_:)), [.command, .shift]), e("Desktop", "d", #selector(goTo(_:)), [.command, .shift]), e("Documents", "o", #selector(goTo(_:)), [.command, .shift]), e("Downloads", "l", #selector(goTo(_:)), [.command, .option])])
         NSApp.windowsMenu = add("Window", [
             e("Minimize", "m", #selector(NSWindow.performMiniaturize(_:))), e("Zoom", "", #selector(NSWindow.performZoom(_:))), line,
             e("Next Tab", "\t", #selector(nextTab), .control), e("Previous Tab", "\u{19}", #selector(previousTab), [.control, .shift]), line,
@@ -87,7 +87,7 @@ import FilesCore
 
     func validateMenuItem(_ i: NSMenuItem) -> Bool {
         guard let a = i.action else { return false }
-        if [#selector(showAbout), #selector(checkForUpdates), #selector(showSettings), #selector(terminalIntegration), #selector(newWindow), #selector(diskSpace)].contains(a) { return true }
+        if [#selector(showAbout), #selector(checkForUpdates), #selector(showSettings), #selector(terminalIntegration), #selector(newWindow), #selector(diskSpace), #selector(showRecents)].contains(a) { return true }
         if a == #selector(newTab) { return true }
         if a == #selector(claude) { i.isHidden = AppState.shared.tools[.claude] == nil }
         if a == #selector(codex) { i.isHidden = AppState.shared.tools[.codex] == nil }
@@ -160,6 +160,7 @@ import FilesCore
     @objc func parentFolder() { model?.tab.goUp() }
     @objc func editPath() { model?.editPath() }
     @objc func goTo(_ i: NSMenuItem) { let h = AppState.shared.source.home; if model == nil { newWindow() }; model?.tab.go(i.title == "Home" ? h : h + "/" + i.title) }
+    @objc func showRecents() { if model == nil { newWindow() }; model?.showRecents() }
     @objc func nextTab() { model?.step(1) }
     @objc func previousTab() { model?.step(-1) }
 }

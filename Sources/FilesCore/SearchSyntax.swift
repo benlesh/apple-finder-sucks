@@ -16,7 +16,7 @@ extension SearchQuery {
             case missingValue(SearchKey)
             /// `-modified:today`: searched for as text, since there's no way to leave a date out.
             case cannotExclude(SearchKey)
-            /// A second `in:`, `modified:` or `size:`: the last one counts.
+            /// A second `in:`, `modified:`, `size:` or `sort:`: the last one counts.
             case repeated(SearchKey)
             /// A `"` with no closing one: read to the end of the line.
             case unclosedQuote
@@ -45,7 +45,7 @@ extension SearchQuery {
             func literal(_ p: Note.Problem) { notes.append(Note(problem: p, range: t.range)); terms.append(Term(t.literal, excluded: t.excluded)) }
             if t.value.isEmpty, !t.quoted { notes.append(Note(problem: .missingValue(key), range: t.range)); continue }
             if t.excluded, !key.allowsExclusion { literal(.cannotExclude(key)); continue }
-            if [.`in`, .modified, .size].contains(key), !seen.insert(key).inserted { notes.append(Note(problem: .repeated(key), range: t.range)) }
+            if [.`in`, .modified, .size, .sort].contains(key), !seen.insert(key).inserted { notes.append(Note(problem: .repeated(key), range: t.range)) }
             switch key {
             case .`in`:
                 let v = t.value.trimmingCharacters(in: .whitespaces)
@@ -71,6 +71,9 @@ extension SearchQuery {
             case .size:
                 guard let s = SizeFilter.parse(t.value) else { literal(.unknownValue(key)); continue }
                 q.size = s
+            case .sort:
+                guard let s = Sort(rawValue: t.value.lowercased()) else { literal(.unknownValue(key)); continue }
+                q.sort = s
             case .name, .content, .regex:
                 guard !t.value.isEmpty else { notes.append(Note(problem: .missingValue(key), range: t.range)); continue }
                 terms.append(Term(t.value, field: key == .name ? .name : key == .content ? .content : .anywhere, excluded: t.excluded, isRegex: key == .regex))
@@ -104,6 +107,7 @@ extension SearchQuery {
         for t in terms where t.group == 2 { put(.content, t.text, excluded: t.excluded) }
         if !includeHidden { put(.hidden, "no") }
         if matchCase { put(.`case`, "yes") }
+        if let sort { put(.sort, sort.rawValue) }
         for t in terms where t.group == 3 { put(.regex, t.text, excluded: t.excluded) }
         return out.joined(separator: " ")
     }

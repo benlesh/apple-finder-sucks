@@ -20,6 +20,12 @@ struct Sidebar: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 1) {
+                SideRow(icon: "clock", title: "Recents", tip: "Your newest files, by date modified or created (\u{21E7}\u{2318}F)", selected: model.tab.search?.query.isRecents(home: app.source.home) == true) {
+                    model.showRecents(newTab: NSEvent.modifierFlags.contains(.command))
+                } trailing: { EmptyView() }
+                    .contextMenu { Button("Open in New Tab") { model.showRecents(newTab: true) } }
+                Color.clear.frame(height: 6)
+
                 header("Favorites") {
                     Button { app.addFavorite(model.tab.path); model.say("\(app.displayName(model.tab.path)) added to Favorites") } label: { Image(systemName: "plus").font(.system(size: 10, weight: .semibold)).frame(width: 18, height: 18).contentShape(Rectangle()) }
                         .buttonStyle(.plain).help("Add the current folder to Favorites").accessibilityLabel("Add the current folder to Favorites")

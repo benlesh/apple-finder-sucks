@@ -98,9 +98,9 @@ struct PathBar: View {
     private func searching(_ search: SearchModel) -> some View {
         let home = AppState.shared.source.home
         return HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.accentColor).accessibilityHidden(true)
+            Image(systemName: search.query.isRecents(home: home) ? "clock" : "magnifyingglass").foregroundStyle(Color.accentColor).accessibilityHidden(true)
             Text(search.query.formatted(home: home, currentFolder: search.query.folder)).lineLimit(1).truncationMode(.tail)
-            if search.running { ProgressView().controlSize(.small).accessibilityLabel("Searching") }
+            if search.running, !search.refreshing { ProgressView().controlSize(.small).accessibilityLabel("Searching") }
             Spacer(minLength: 12)
         }
         .font(.system(size: 13)).padding(.horizontal, 11).frame(maxWidth: .infinity, maxHeight: .infinity)

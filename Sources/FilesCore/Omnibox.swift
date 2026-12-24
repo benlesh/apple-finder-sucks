@@ -116,6 +116,7 @@ public enum Omnibox {
                 .map { Completion(text: replacingLast(s, t, with: $0), title: keyPart + ":" + $0, detail: ($0.hasPrefix(">") ? "Over " : "Under ") + $0.dropFirst()) }
         case .hidden: return list([("yes", "Include dot files"), ("no", "Skip dot files")])
         case .`case`: return list([("yes", "Match case"), ("no", "Ignore case")])
+        case .sort: return list([("modified", "Recently modified files first"), ("created", "Recently created files first")])
         case .`in`: return list([(".", "This folder"), ("repo", "The Git repository this folder is in"), ("everywhere", "The whole disk"), ("~", "Your home folder")])
         case .modified: return dates(s, t, now: now, calendar: calendar, locale: locale, reader: reader)
         case .ext, .name, .content, .regex: return []
