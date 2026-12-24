@@ -11,8 +11,7 @@ struct SearchView: View {
     @FocusState private var listFocus: Bool
     /// Set when the question changes, until the new answer is there and the list has gone to its top.
     @State private var goToTop = false
-    /// Whether the list is at its top. New files then come into view, and otherwise the list stays where someone scrolled it.
-    @State private var atTop = true
+    @State private var place = ListPlace()
     private var home: String { AppState.shared.source.home }
 
     var body: some View {
@@ -147,7 +146,8 @@ struct SearchView: View {
         }
         else {
             let all = ordered, names = all.filter { $0.place == .name }, inside = all.filter { $0.place == .contents }
-            ScrollViewReader { scroller in List(selection: $tab.selection) {
+            let _ = place.note()
+            List(selection: $tab.selection) {
                 if let sort = search.query.sort {
                     ForEach(SearchHit.byAge(all, sort)) { g in
                         Section(g.title) { ForEach(g.hits) { h in
@@ -165,16 +165,12 @@ struct SearchView: View {
                 switch k.key { case .space: a.quickLook(); case .escape: if QuickLook.isOpen { QuickLook.close() } else { model.findInBar() }; default: a.trash() }
                 return .handled
             }
-            // A list keeps the row at its top in place when rows come in above it, which would hide the newest files.
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 2 } action: { _, top in atTop = top }
+            .background(ListProbe(place: place))
             .onChange(of: search.query) { _, _ in if search.query.sort != nil { goToTop = true } }
-            .onChange(of: all.first?.id) { _, first in if search.query.sort != nil, atTop || goToTop { show(first, scroller) } }
-            .onChange(of: search.running) { _, on in if !on, goToTop { goToTop = false; show(all.first?.id, scroller) } }
-            }
+            .onChange(of: search.hits) { old, new in if let sort = search.query.sort { if goToTop { place.goToTop() } else { place.keep(SearchHit.byAge(old, sort), SearchHit.byAge(new, sort)) } } }
+            .onChange(of: search.running) { _, on in if !on, goToTop { goToTop = false; place.goToTop() } }
         }
     }
-    /// Once the list has its new rows.
-    private func show(_ id: String?, _ scroller: ScrollViewProxy) { if let id { DispatchQueue.main.async { scroller.scrollTo(id, anchor: .bottom); scroller.scrollTo(id, anchor: .top) } } }
     private func provider(_ h: SearchHit) -> () -> NSItemProvider {
         { let p = NSItemProvider(); p.registerDataRepresentation(forTypeIdentifier: "com.benlesh.apple-finder-sucks.path", visibility: .ownProcess) { $0(Data(h.item.path.utf8), nil); return nil }; return p }
     }
