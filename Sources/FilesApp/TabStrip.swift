@@ -58,7 +58,7 @@ final class TabStripView: NSView {
         for (id, c) in cells where !ids.contains(id) { c.removeFromSuperview(); cells[id] = nil }
         for t in model.tabs {
             let c = cells[t.id] ?? { let c = TabCell(id: t.id, strip: self); cells[t.id] = c; addSubview(c); return c }()
-            c.show(title: t.title, active: t.id == model.activeID)
+            c.show(title: t.title, symbol: t.symbol, active: t.id == model.activeID)
         }
         needsLayout = true
     }
@@ -174,7 +174,9 @@ private final class TabCell: NSView {
     @objc private func closeTab() { strip.close(id) }
     override func accessibilityPerformPress() -> Bool { strip.model.activeID = id; return true }
 
-    func show(title: String, active: Bool) {
+    private var symbol = "folder"
+    func show(title: String, symbol: String, active: Bool) {
+        if symbol != self.symbol { self.symbol = symbol; icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
         label.stringValue = title; toolTip = title; self.active = active
         label.font = .systemFont(ofSize: 13, weight: active ? .medium : .regular)
         label.textColor = active ? .labelColor : .secondaryLabelColor

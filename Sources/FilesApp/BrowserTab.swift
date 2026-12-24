@@ -67,6 +67,8 @@ import StateMachine
         if let search { if search.query.isRecents(home: app.source.home) { return "Recents" }; let t = search.query.formatted(home: app.source.home, currentFolder: path); return t.isEmpty ? "Search" : "Search: \(t)" }
         return app.displayName(path)
     }
+    /// The picture on the tab.
+    var symbol: String { search?.query.isRecents(home: app.source.home) == true ? "clock" : "folder" }
     var visibleItems: [FileItem] { sections.flatMap(\.items) }
     var selectedItems: [FileItem] {
         let chosen = selection

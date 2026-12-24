@@ -405,11 +405,11 @@ private struct Builder {
 
     func ago(_ days: Double) -> Date { now.addingTimeInterval(-days * 86400) }
 
-    mutating func file(_ path: String, _ kb: Double, _ days: Double, art: Int? = nil, text: String? = nil, _ details: [String: String] = [:]) {
+    mutating func file(_ path: String, _ kb: Double, _ days: Double, art: Int? = nil, text: String? = nil, _ details: [String: String] = [:], madeBefore: Double = 2) {
         folder((path as NSString).deletingLastPathComponent, days: days)
         var d = details
         if let art { d["art"] = String(art) }
-        items[path] = FileItem(path: path, isDirectory: false, size: Int64(kb * 1000), modified: ago(days), created: ago(days + 2), details: d)
+        items[path] = FileItem(path: path, isDirectory: false, size: Int64(kb * 1000), modified: ago(days), created: ago(days + madeBefore), details: d)
         children[(path as NSString).deletingLastPathComponent, default: []].insert(path)
         if let text { texts[path] = text }
     }
@@ -422,15 +422,15 @@ private struct Builder {
 
         let photo = ["Dimensions": "4032 × 3024", "Camera": "iPhone 17 Pro"]
         let d = home + "/Downloads"
-        file("\(d)/ridge-sunset.heic", 3800, 0.1, art: 1, photo)
-        file("\(d)/lease-renewal-2027.pdf", 412, 0.15, text: "Lease Renewal\nThis renewal extends the current lease for twelve months, beginning January 1, 2027.\n1. Rent. Rent is due on the first day of each month.\n2. Notice. Either party may end the lease with sixty days of written notice.\n3. Repairs. The landlord will handle repairs to heating and plumbing.", ["Pages": "6"])
-        file("\(d)/node-v26.2.0.dmg", 84100, 0.8)
+        file("\(d)/ridge-sunset.heic", 3800, 0.1, art: 1, photo, madeBefore: 0)
+        file("\(d)/lease-renewal-2027.pdf", 412, 0.15, text: "Lease Renewal\nThis renewal extends the current lease for twelve months, beginning January 1, 2027.\n1. Rent. Rent is due on the first day of each month.\n2. Notice. Either party may end the lease with sixty days of written notice.\n3. Repairs. The landlord will handle repairs to heating and plumbing.", ["Pages": "6"], madeBefore: 0)
+        file("\(d)/node-v26.2.0.dmg", 84100, 0.8, madeBefore: 0)
         file("\(d)/harbor.jpg", 2400, 1.0, art: 4, photo)
         file("\(d)/.env.example", 1, 2, text: "API_URL=http://localhost:3000\nLOG_LEVEL=info")
         folder("\(d)/.cache", days: 2, bytes: 340_000_000)
         file("\(d)/.cache/thumbnails.db", 340_000, 2)
-        file("\(d)/standup-notes.md", 6, 2.3, text: "# Standup\n- Search filters are done\n- Path bar needs tab completion\n- Ask about the invoice for Acme")
-        file("\(d)/budget-2027.xlsx", 58, 3)
+        file("\(d)/standup-notes.md", 6, 2.3, text: "# Standup\n- Search filters are done\n- Path bar needs tab completion\n- Ask about the invoice for Acme", madeBefore: 40)
+        file("\(d)/budget-2027.xlsx", 58, 3, madeBefore: 25)
         file("\(d)/voice-memo-14.m4a", 5200, 3.2, ["Duration": "3:05", "Sample rate": "48 kHz, mono", "Bit rate": "224 kbps"])
         folder("\(d)/fonts", days: 4, bytes: 18_600_000)
         for (i, n) in ["Inter.ttf", "Inter-Bold.ttf", "JetBrainsMono.ttf"].enumerated() { file("\(d)/fonts/\(n)", 6200, 4 + Double(i)) }
@@ -462,7 +462,7 @@ private struct Builder {
         file("\(doc)/Family/letter-to-bug.docx", 14, 210, text: "Dear Bug, happy birthday. Love, Dad and Mom")
         file("\(doc)/Taxes/2025-return.pdf", 900, 236, text: "Federal return 2025\nDependents: Maya", ["Pages": "28"])
         file("\(doc)/Manuals/dishwasher.pdf", 5100, 274, text: "Dishwasher manual", ["Pages": "40"])
-        file("\(doc)/bug-triage.md", 14, 1, text: "# Bug triage\n- Bug 14: crash when a drive is ejected\n- Bug 19: wrong sort order for dates")
+        file("\(doc)/bug-triage.md", 14, 1, text: "# Bug triage\n- Bug 14: crash when a drive is ejected\n- Bug 19: wrong sort order for dates", madeBefore: 90)
         file("\(doc)/car-insurance.pdf", 310, 155, text: "Auto policy", ["Pages": "12"])
         file("\(doc)/holiday-list.txt", 1, 3, text: "Maya: art set, new boots\nDad: coffee grinder\nMom: garden gloves")
         file("\(doc)/house-measurements.xlsx", 22, 195)
