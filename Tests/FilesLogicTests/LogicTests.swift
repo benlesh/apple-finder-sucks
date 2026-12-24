@@ -32,7 +32,7 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
             let saved = try? String(contentsOf: dir.appendingPathComponent("\(g.id).dot"), encoding: .utf8)
             #expect(saved == g.dot, "\(g.id) changed. Run scripts/graphs.sh and look at the new graph.")
         }
-        #expect(Set(AllMachines.graphs.map(\.id)).count == 19)
+        #expect(Set(AllMachines.graphs.map(\.id)).count == 20)
     }
 
     @Test func folder() {
@@ -220,6 +220,29 @@ private func file(_ p: String) -> FileItem { FileItem(path: p, isDirectory: fals
         let m = JobMachine.machine
         for e in [.start(askFirst: true), .start(askFirst: false), .no, .worked, .failed(""), .dismissed] as [JobMachine.Event] { #expect(m.next(.asking, .init(), e)?.state != .working) }
         for s in [JobMachine.State.done, .cancelled] { #expect(m.next(s, .init(), .start(askFirst: false)) == nil, "a job runs once") }
+    }
+
+    @Test func diskSpace() {
+        typealias S = SpaceMachine
+        prove(S.machine, from: .init(root: "/r"), events: { _, c in
+            var e: [S.Event] = [.finished, .failed("no"), .stop, .again, .back, .view(.largest), .view(.folders), .open("/elsewhere"), .open("/rx")]
+            if c.back.count < 2 { e += [.open("/r/a"), .open("/r/a/b")] }
+            return e
+        }, promise: { s, c, _ in
+            if !c.isInside(c.folder) { return "showing a folder that wasn't measured" }
+            if s == .failed, c.error == nil { return "failed without saying why" }
+            if s != .failed, c.error != nil { return "an old error left over" }
+            if c.back.last == c.folder { return "Back would go to the folder already showing" }
+            return nil
+        })
+        let m = S.machine
+        var c = S.Context(root: "/")
+        #expect(c.isInside("/Users") && !S.Context(root: "/r").isInside("/rx"))
+        c.view = .largest
+        let opened = m.next(.done, c, .open("/Users"))!
+        #expect(opened.context.folder == "/Users" && opened.context.back == ["/"] && opened.context.view == .folders, "opening a folder from the largest files shows its folders")
+        #expect(m.next(.done, opened.context, .again)?.context.folder == "/", "measuring again starts from the top")
+        #expect(m.next(.measuring, c, .again) == nil, "one measure at a time")
     }
 
     @Test func archive() {

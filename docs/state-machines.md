@@ -29,6 +29,7 @@ Anything with more than a simple on and off goes in a finite state machine, in t
 | Side panel | Preview open, closed or automatic |
 | App update | Check for Updates, or a quiet daily check: ask, download, install, restart |
 | Installer | The app installing itself: dragging or clicking, settings, throwing away the download |
+| Disk space | Measuring a folder once, going in and out of its folders, the largest files |
 | Sort options, Notice, Player | Small ones |
 
 Left as plain values: settings, the list of tabs, panel widths, hover and drop highlights, and Quick Look being open.

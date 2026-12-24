@@ -232,17 +232,22 @@ import SwiftUI
         let folder = workingFolder
         guard let command = app.tools[tool] else { return }
         if app.source.isSample { model.say("\(tool.title) would open in \(PathInput.abbreviate(folder, home: app.source.home)). That is a sample folder, so it can\u{2019}t."); return }
-        attempt {
-            let file = FileManager.default.temporaryDirectory.appending(path: "\(tool.title) \(UUID().uuidString.prefix(8)).command")
-            try CommandLineTool.script(command: command, folder: folder).write(to: file, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
-            try await NSWorkspace.shared.open([file], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"), configuration: .init())
-        }
+        attempt { try await tool.start(command, in: folder) }
     }
     func addFavorites() { for i in tab.selectedItems where i.isDirectory { app.addFavorite(i.path) } }
     func notYet(_ what: String) { model.say("\(what) isn\u{2019}t built yet.") }
     func quickLook() { if !tab.selectedItems.isEmpty || QuickLook.isOpen { QuickLook.toggle(model) } }
     func getInfo() { for i in tab.selectedItems.prefix(5) { InfoWindow.show(i) } }
+}
+
+extension CommandLineTool {
+    /// Opens a new Terminal window running the tool in a folder, with a question already asked if there is one.
+    @MainActor func start(_ command: String, in folder: String, asking question: String? = nil) async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(title) \(UUID().uuidString.prefix(8)).command")
+        try CommandLineTool.script(command: command, folder: folder, arguments: question.map(asking) ?? []).write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+        _ = try await NSWorkspace.shared.open([file], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"), configuration: .init())
+    }
 }
 
 /// The right-click menu. The same actions back the menu bar.
@@ -271,6 +276,7 @@ import SwiftUI
             m.addItem(.separator())
             add("Quick Look", " ", []) { a.quickLook() }
             add("Get Info", "i") { a.getInfo() }
+            if items.count == 1, items[0].isDirectory { add("Disk Space\u{2026}", "i", [.option, .command]) { DiskSpaceWindow.show(items[0].path) } }
             add(FileActions.copyPathTitle(items.count), "c", [.option, .command]) { a.copyPath() }
             m.addItem(.separator())
             add("Cut", "x") { a.copy(cut: true) }
@@ -297,6 +303,7 @@ import SwiftUI
             add("Open Terminal Here", "t", [.control, .command]) { a.terminal() }
             for t in AppState.shared.installedTools { add("Open \(t.title) Here") { a.open(t) } }
             add("Copy Path", "c", [.option, .command]) { a.copyPath() }
+            add("Disk Space\u{2026}", "i", [.option, .command]) { DiskSpaceWindow.show(tab.path) }
             if tab.path == AppState.shared.source.trashPath { m.addItem(.separator()); add("Empty Trash") { a.emptyTrash() } }
         }
         return m

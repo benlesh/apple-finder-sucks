@@ -183,5 +183,29 @@ import FilesLogic
             let w = UpdateWindow.show(.init(UpdateMachine.machine, state: s, context: u)); await wait(); save(w, "17-update-\(s)", out)
         }
         UpdateWindow.window?.close()
+        await diskSpace(out)
+    }
+
+    /// Disk Space on a sample drive: the map and list, the pointer over a box, a folder inside, the largest files, and the questions before an agent and the Trash.
+    private static func diskSpace(_ out: URL) async {
+        let drive = "/Volumes/Backup Drive"
+        let w = DiskSpaceWindow.show(drive)
+        w.appearance = NSAppearance(named: .aqua)
+        await wait(2500)
+        guard let m = DiskSpaceWindow.models[drive] else { print("no Disk Space model"); return }
+        print("disk space: \(m.state) \(m.totalBytes) bytes in \(m.totalFiles) files, \(m.tiles.count) boxes")
+        save(w, "26-disk-space", out)
+        if let t = m.tiles.first(where: { $0.name == "old-windows.img" }) {
+            m.click(t, adding: false); m.pointer = CGPoint(x: t.rect.midX, y: t.rect.midY); m.hover = t
+            await wait(); save(w, "26-disk-space-pointer", out); m.hover = nil
+        }
+        m.ask(); await wait(1000); if let s = w.attachedSheet { save(s, "26-disk-space-ask", out); w.endSheet(s) }
+        await wait(); m.go(drive + "/Photos"); await wait(); save(w, "26-disk-space-folder", out)
+        m.goBack(); m.view = .largest; await wait(); save(w, "26-disk-space-largest", out)
+        m.select(Set(m.rows.prefix(2).map(\.path))); await wait()
+        m.trash(); await wait(1000); if let s = w.attachedSheet { save(s, "26-disk-space-trash", out); w.endSheet(s) }
+        await wait(); m.view = .folders; m.select([])
+        w.appearance = NSAppearance(named: .darkAqua); await wait(); save(w, "26-disk-space-dark", out)
+        w.close()
     }
 }

@@ -124,6 +124,20 @@ Open a folder that's in a Git repository and the window knows:
   <br><sub>Diff · History · Blame</sub>
 </p>
 
+### What's taking up all the space
+
+**File > Disk Space** (<kbd>⌥⌘I</kbd>), or right-click any folder or drive, measures everything inside it once and draws it as a map: every file and folder is a box as big as the space it takes, colored by what it is. Under the map is the same folder as a list, biggest first. Selecting in one selects in the other. Double-click a folder in either to drill in, and Back or the path at the top to come out again, without measuring again. **Largest Files** lists the 200 biggest files anywhere inside. Select what you don't need and move it to the Trash, with a confirmation that says how much it frees and <kbd>⌘Z</kbd> to put it back.
+
+**Not sure if something is safe to delete?** If you have Claude or Codex installed, **Ask Claude…** opens it in Terminal with the question already written: what each selected item is, what made it, and whether you'd miss it. You see the question first and can edit it. The agent starts in a mode for looking and not changing, and is asked only to advise, so the Trash stays up to you. It's optional, and hidden if you have neither.
+
+Sizes are the space files really take on the disk, so files that are only in iCloud count as nothing and a file with several hard links counts once. Apps and other packages count as one item. Other drives inside the folder, macOS's own folders and the top of your Library can't be moved to the Trash from here. Folders macOS won't let it read are counted and named instead of silently left out.
+
+<p align="center">
+  <img src="docs/images/screenshots/disk-space.png" alt="The Disk Space window for a sample drive: a map of colored boxes sized by the space they take, above a list of the folders, biggest first" width="58%">
+  <img src="docs/images/screenshots/disk-space-ask.png" alt="A question about a selected file, ready to edit, with buttons to open Claude or Codex" width="40%">
+  <br><sub>A map and a list of what takes the space · asking an agent before you delete</sub>
+</p>
+
 ### Made for the terminal crowd
 
 - **Open Terminal Here** (<kbd>⌃⌘T</kbd>) in Terminal, iTerm, Ghostty or Warp.
@@ -320,6 +334,7 @@ That builds `build/Apple Finder Sucks.app` and opens it. Builds in the project's
 | Open Terminal here | <kbd>⌃⌘T</kbd> |
 | Add to favorites | <kbd>⌃⇧⌘T</kbd> |
 | New folder / duplicate / Get Info | <kbd>⇧⌘N</kbd> / <kbd>⌘D</kbd> / <kbd>⌘I</kbd> |
+| Disk Space | <kbd>⌥⌘I</kbd> |
 | Copy path | <kbd>⌥⌘C</kbd> |
 | Move to Trash / Empty Trash | <kbd>⌘⌫</kbd> / <kbd>⇧⌘⌫</kbd> |
 | Home / Desktop / Documents / Downloads | <kbd>⇧⌘H</kbd> / <kbd>⇧⌘D</kbd> / <kbd>⇧⌘O</kbd> / <kbd>⌥⌘L</kbd> |
