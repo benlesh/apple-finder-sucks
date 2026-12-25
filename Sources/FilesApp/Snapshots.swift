@@ -66,7 +66,7 @@ import FilesLogic
     /// The Print button under a preview, and the pages a script, some Markdown and a picture make. No print dialog, which would name the Mac's own printers.
     private static func printing(_ m: WindowModel, _ w: NSWindow, _ out: URL) async {
         let files = ["deploy.sh", "standup-notes.md", "aurora.jpg"].compactMap { n in m.tab.visibleItems.first { $0.name == n } }
-        if let f = files.first { m.tab.selection = [f.path]; if !m.previewOpen { m.togglePreview() } }
+        if let f = files.first { m.tab.selection = [f.path] }
         await wait(1000); save(w, "28-print-button", out)
         if let pages = try? await PrintPages.document(files, paper: CGSize(width: 612, height: 792)) {
             for n in 0..<pages.pageCount {
@@ -75,7 +75,7 @@ import FilesLogic
                 if let t = image.tiffRepresentation { try? NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("28-print-page-\(n + 1).png")) }
             }
         }
-        m.togglePreview(); m.tab.selection = []
+        m.tab.selection = []
     }
 
     /// Recents by date modified, by date created, and only the images.
