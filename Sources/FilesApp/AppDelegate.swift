@@ -60,6 +60,7 @@ import FilesCore
             e("Open", down, #selector(openItems)), e("Open in New Tab", "\r", #selector(openInTab)), e("Open Terminal Here", "t", #selector(terminal), [.command, .control]),
             e("Open Claude Here", "", #selector(claude)), e("Open Codex Here", "", #selector(codex)), line,
             e("Quick Look", "y", #selector(quickLook)), e("Get Info", "i", #selector(getInfo)), e("Disk Space\u{2026}", "i", #selector(diskSpace), [.command, .option]), e("Rename", "", #selector(renameItem)), e("Duplicate", "d", #selector(duplicateItems)), e("Compress", "", #selector(compressItems)), e("Extract", "", #selector(extractItems)), e("Add to Favorites", "t", #selector(addFavorite), [.command, .control, .shift]), line,
+            e("Print\u{2026}", "p", #selector(printItems)), line,
             e("Move to Trash", "\u{8}", #selector(trashItems)), e("Empty Trash\u{2026}", "\u{8}", #selector(emptyTrash), [.command, .shift]), line,
             e("Close Tab", "w", #selector(closeTab)), e("Close Window", "w", #selector(NSWindow.performClose(_:)), [.command, .shift]), e("Reopen Closed Tab", "t", #selector(reopenTab), [.command, .shift])])
         _ = add("Edit", [
@@ -97,6 +98,7 @@ import FilesCore
         case #selector(openItems), #selector(openInTab), #selector(trashItems): return some && !typing
         case #selector(quickLook), #selector(getInfo), #selector(duplicateItems), #selector(compressItems), #selector(addFavorite), #selector(copy(_:)), #selector(cut(_:)): return some
         case #selector(extractItems): return some && tab.selectedItems.allSatisfy(Archive.canExtract)
+        case #selector(printItems): return some && FileActions.canPrint(tab.selectedItems)
         case #selector(renameItem): return tab.selection.count == 1
         case #selector(paste(_:)): return folder && AppState.shared.clipboard != nil
         case #selector(newFolder), #selector(sortAndGroup): return folder
@@ -134,6 +136,8 @@ import FilesCore
     @objc func duplicateItems() { files?.duplicate() }
     @objc func compressItems() { files?.compress() }
     @objc func extractItems() { files?.extract() }
+    // Not `print:`, which the text views in the preview would answer themselves.
+    @objc func printItems() { files?.printItems() }
     @objc func addFavorite() { files?.addFavorites() }
     @objc func trashItems() { files?.trash() }
     @objc func emptyTrash() { files?.emptyTrash() }

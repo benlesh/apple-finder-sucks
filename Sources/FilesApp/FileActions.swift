@@ -14,7 +14,7 @@ import SwiftUI
     private var undo: UndoManager? { model.window?.undoManager }
 
     /// Runs one change to files: asks first when there is a question, and shows the error if it fails.
-    private func attempt(asking ask: ((@escaping (Bool) -> Void) -> Void)? = nil, _ work: @escaping @MainActor () async throws -> Void) {
+    func attempt(asking ask: ((@escaping (Bool) -> Void) -> Void)? = nil, _ work: @escaping @MainActor () async throws -> Void) {
         let run = JobMachine.Runner(JobMachine.machine, context: .init())
         run.start { e, send in
             _ = run // stays alive until it reaches a final state, which lets go of this closure
@@ -275,6 +275,7 @@ extension CommandLineTool {
             if let s = a.model.gitSelection { addGit(to: m, s) }
             m.addItem(.separator())
             add("Quick Look", " ", []) { a.quickLook() }
+            if FileActions.canPrint(items) { add("Print\u{2026}", "p") { a.printItems(items) } }
             add("Get Info", "i") { a.getInfo() }
             if items.count == 1, items[0].isDirectory { add("Disk Space\u{2026}", "i", [.option, .command]) { DiskSpaceWindow.show(items[0].path) } }
             add(FileActions.copyPathTitle(items.count), "c", [.option, .command]) { a.copyPath() }

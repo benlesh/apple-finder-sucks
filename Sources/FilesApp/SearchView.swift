@@ -185,6 +185,8 @@ struct SearchView: View {
             ForEach(AppState.shared.installedTools, id: \.self) { t in Button("Open \(t.title) Here") { act { a.open(t) } } }
             Divider()
             Button("Quick Look") { act { a.quickLook() } }
+            let chosen = ids.count <= PrintRoute.mostFiles ? search.hits.filter { ids.contains($0.id) }.map(\.item) : []
+            if FileActions.canPrint(chosen) { Button("Print\u{2026}") { act { a.printItems(chosen) } } }
             Button("Get Info") { act { a.getInfo() } }
             Button(FileActions.copyPathTitle(ids.count)) { act { a.copyPath() } }
             Divider()

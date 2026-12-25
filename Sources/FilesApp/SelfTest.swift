@@ -339,6 +339,16 @@ import FilesLogic
         check("and copies what is in it", script != nil && pb.string(forType: .string) == script, pb.string(forType: .string) ?? "-"); pb.releaseGlobally()
         p = spot("aurora.jpg"); await click(p.0, p.1); check("a picture does not", !menu().contains("Copy Content"))
 
+        print("-- printing")
+        p = spot("aurora.jpg"); await click(p.0, p.1); check("a picture offers Print", menu().contains("Print\u{2026}"), "\(menu())")
+        p = spot("deploy.sh"); await click(p.0, p.1, 1, .command); check("so do a picture and a script together", menu().contains("Print\u{2026}"), "\(menu())")
+        p = spot("fonts"); await click(p.0, p.1, 1, .command); check("but not with a folder", !menu().contains("Print\u{2026}"), "\(menu())")
+        p = spot("photo-export.zip"); await click(p.0, p.1); check("and not an archive", !menu().contains("Print\u{2026}"), "\(menu())")
+        let letter = CGSize(width: 612, height: 792)
+        let sheets = try? await PrintPages.document(m.tab.visibleItems.filter { ["aurora.jpg", "deploy.sh"].contains($0.name) }, paper: letter)
+        check("several files make one job, pictures on a turned page", sheets?.pageCount == 2 && sheets?.page(at: 0)?.bounds(for: .mediaBox).width == 792 && sheets?.page(at: 1)?.bounds(for: .mediaBox).width == 612)
+        check("and text stays text", sheets?.page(at: 1)?.string?.contains("npm run build") == true && sheets?.page(at: 1)?.string?.contains("1 of 1") == true, sheets?.page(at: 1)?.string ?? "-")
+
         print("-- archives")
         func idle() async { for _ in 0..<40 where !m.archives.isEmpty { await wait(100) }; await wait(500) }
         p = spot("deploy.sh"); await click(p.0, p.1)
