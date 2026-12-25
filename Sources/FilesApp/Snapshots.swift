@@ -63,6 +63,21 @@ import FilesLogic
         m.tab.selection = []
     }
 
+    /// The Print button under a preview, and the pages a script, some Markdown and a picture make. No print dialog, which would name the Mac's own printers.
+    private static func printing(_ m: WindowModel, _ w: NSWindow, _ out: URL) async {
+        let files = ["deploy.sh", "standup-notes.md", "aurora.jpg"].compactMap { n in m.tab.visibleItems.first { $0.name == n } }
+        if let f = files.first { m.tab.selection = [f.path] }
+        await wait(1000); save(w, "28-print-button", out)
+        if let pages = try? await PrintPages.document(files, paper: CGSize(width: 612, height: 792)) {
+            for n in 0..<pages.pageCount {
+                guard let page = pages.page(at: n) else { continue }
+                let size = page.bounds(for: .mediaBox).size, image = page.thumbnail(of: CGSize(width: size.width * 2, height: size.height * 2), for: .mediaBox)
+                if let t = image.tiffRepresentation { try? NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("28-print-page-\(n + 1).png")) }
+            }
+        }
+        m.tab.selection = []
+    }
+
     /// Recents by date modified, by date created, and only the images.
     private static func recents(_ m: WindowModel, _ w: NSWindow, _ out: URL) async {
         m.showRecents(); await wait(1000); save(w, "27-recents-modified", out)
@@ -106,7 +121,7 @@ import FilesLogic
         await wait(); save(w, "09-rename", out); w.makeFirstResponder(nil); await wait(200)
         m.tab.selection = Set(m.tab.visibleItems.prefix(3).map(\.path)); FileActions(model: m).trash()
         await wait(1000); if let s = w.attachedSheet { save(s, "10-trash", out); w.endSheet(s) }
-        await wait(); await archives(m, w, out)
+        await wait(); await printing(m, w, out); await archives(m, w, out)
         var q = SearchQuery(folder: h); q.terms = [.init("invoice")]; q.modified = .age(.less, 1, .year)
         m.startSearch(q); await wait(1000); if let i = m.tab.search?.hits.first { m.tab.selection = [i.id] }
         await wait(); save(w, "11-search", out); m.leaveSearch()

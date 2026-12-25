@@ -35,6 +35,7 @@ struct PreviewPanel: View {
                 if Archive.canExtract(i) { Button("Extract") { a.extract([i]) } } else { Button("Open") { a.open([i]) } }
                 if model.tab.search != nil { Button("Show in folder") { a.showInFolder(i) } } else { Button("Share") { a.notYet("Sharing") } }
                 Button("Copy path") { a.copyPath() }
+                PrintButton(item: i, model: model)
             }
         }
         .font(.system(size: 13)).padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -283,7 +284,10 @@ private struct Player: View {
             VStack(spacing: 14) {
                 if let i = items.first {
                     PreviewContent(item: i, height: 500, open: { FileActions(model: model).open([i]) }).id(i.path).frame(maxHeight: .infinity)
-                    Text(items.count > 1 ? "\(i.name) and \(items.count - 1) more" : i.name).font(.system(size: 13, weight: .medium))
+                    HStack(spacing: 12) {
+                        Text(items.count > 1 ? "\(i.name) and \(items.count - 1) more" : i.name).font(.system(size: 13, weight: .medium))
+                        if items.count == 1 { PrintButton(item: i, model: model) }
+                    }
                 } else { Text("Nothing selected").foregroundStyle(.secondary) }
             }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
