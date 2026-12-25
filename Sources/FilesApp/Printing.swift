@@ -167,7 +167,7 @@ private enum PageMaker {
     /// Text over as many pages as it needs, with the file's name and the page number under it.
     static func text(_ text: NSAttributedString, _ name: String, _ paper: CGSize) throws -> PDFDocument {
         let area = CGRect(x: margin, y: margin, width: paper.width - margin * 2, height: paper.height - margin * 2 - 14)
-        let storage = NSTextStorage(attributedString: text), layout = NSLayoutManager()
+        let storage = NSTextStorage(attributedString: wrapped(text, area.width)), layout = NSLayoutManager()
         storage.addLayoutManager(layout)
         var pages: [NSRange] = [], done = 0
         repeat {
@@ -200,6 +200,28 @@ private enum PageMaker {
                 }
             }
         }
+    }
+
+    /// Very long lines, as in minified code, broken where they would wrap anyway. The layout looks through the whole line
+    /// again for each row of it, which took half a minute for a megabyte.
+    private static func wrapped(_ text: NSAttributedString, _ width: CGFloat) -> NSAttributedString {
+        let s = text.string as NSString
+        var cuts: [Int] = [], at = 0
+        while at < s.length {
+            let line = s.paragraphRange(for: NSRange(location: at, length: 0))
+            if line.length > 10_000 {
+                let setter = CTTypesetterCreateWithAttributedString(text.attributedSubstring(from: line))
+                var n = 0
+                while n < line.length - 1 { n += max(1, CTTypesetterSuggestLineBreak(setter, n, width)); if n < line.length - 1 { cuts.append(line.location + n) } }
+            }
+            at = NSMaxRange(line)
+        }
+        guard !cuts.isEmpty else { return text }
+        let out = NSMutableAttributedString(attributedString: text)
+        out.beginEditing()
+        for c in cuts.reversed() { out.insert(NSAttributedString(string: "\n", attributes: text.attributes(at: c - 1, effectiveRange: nil)), at: c) }
+        out.endEditing()
+        return out
     }
 
     /// A PDF whose pages are all `size`. `draw` calls its second argument to start each page.
