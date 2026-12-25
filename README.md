@@ -94,6 +94,11 @@ Images, movies, audio, PDFs, documents, code and 3D models, right next to the li
 
 Right-click a file and choose **Print…**, press <kbd>⌘P</kbd>, or use the button under the preview. PDFs, pictures and text print from here: Markdown comes out as a formatted page, code keeps its colors, and pictures turn to fit the paper. Select several files and they go out as one job. Word documents, spreadsheets and presentations are handed to the app that opens them, because only it knows how they should look. Print shows up only when everything selected can be printed.
 
+<p align="center">
+  <img src="docs/images/screenshots/print.png" alt="A shell script in the preview panel, with Open, Share, Copy path and Print buttons under it" width="100%">
+  <br><sub>The Print button under the preview</sub>
+</p>
+
 ### Zip, RAR and 7-Zip, without another app
 
 - **Extract** zip, RAR, 7z, tar (also `.tar.gz`, `.tar.bz2` and `.tar.xz`), gz, bz2, xz, cab, lha and cpio files: double-click one, press <kbd>Return</kbd>, or choose Extract in the right-click menu, also for several at once. One item comes out as itself; more than one goes in a folder named after the archive. Zip files with a password ask for it.
